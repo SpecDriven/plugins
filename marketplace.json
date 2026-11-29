@@ -22,6 +22,14 @@
       "api": "1"
     },
     {
+      "name": "qtest",
+      "source": "./plugins/qtest",
+      "description": "A feature's scenarios published as qTest test cases, with the qTest token in Settings — formerly built in",
+      "version": "1.0.0",
+      "category": "integrations",
+      "api": "1"
+    },
+    {
       "name": "hello-tab",
       "source": "./plugins/hello-tab",
       "description": "A sample tab: the scaffold `specdriven plugin new` writes, built to dist/",

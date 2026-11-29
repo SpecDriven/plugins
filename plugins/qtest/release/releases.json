@@ -1,0 +1,15 @@
+{
+  "plugin": "qtest",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "file": "qtest-1.0.0.zip",
+      "sha256": "78ef47566f31c2c8b795d46b8bb91fdeffb935b8422afce8f80b8f1805cce349",
+      "size": 20017,
+      "date": "2026-11-29",
+      "api": "1",
+      "minAppVersion": "0.1.306",
+      "notes": "qTest leaves the app: publishing a feature's scenarios as test cases, the qTest token and both publish dialogs, as built into SpecDriven 0.1.306"
+    }
+  ]
+}
