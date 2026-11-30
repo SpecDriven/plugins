@@ -2,6 +2,16 @@
   "plugin": "agent-claude",
   "releases": [
     {
+      "version": "1.23.0",
+      "file": "agent-claude-1.23.0.zip",
+      "sha256": "7f1d211379fff4790e399dacfb32af5018d5a71be5afb1c0f1d2e7745fc8f76c",
+      "size": 523141,
+      "date": "2026-11-30",
+      "api": "1",
+      "minAppVersion": "0.1.196",
+      "notes": "An earlier session opened from the pane's Earlier sessions list is carried on by its next message: Claude Code resumes the conversation in the folder and on the model it ran in"
+    },
+    {
       "version": "1.22.1",
       "file": "agent-claude-1.22.1.zip",
       "sha256": "6c0c9ead98347497c6d45fa2f2c55648272bd82d255b1c0241053c611d85b692",
@@ -90,16 +100,6 @@
       "api": "1",
       "minAppVersion": "0.1.196",
       "notes": "A silent API proxy gets three tries before the turn fails"
-    },
-    {
-      "version": "1.17.0",
-      "file": "agent-claude-1.17.0.zip",
-      "sha256": "0390c4a80dec9bc76f84de26b68c3f6159ad1d09ca0b5c3625068ad64fdd513a",
-      "size": 511798,
-      "date": "2026-11-09",
-      "api": "1",
-      "minAppVersion": "0.1.196",
-      "notes": "A folder switch checks the API proxy again"
     }
   ]
 }

@@ -40,6 +40,12 @@ What it adds to the app: the `claude` provider on the agent registry; the
 `/api/claude/*` routes behind Settings → Claude; the Claude section of the
 Settings page.
 
+An earlier session opened from the pane's Earlier sessions list is carried
+on by its next message: the provider says it resumes conversations
+(`capabilities.resume`), and a start that names one (`resume`, the id Claude
+Code gave the conversation) runs Claude Code on it, in the folder and on
+the model it ran in. An app from before that list never asks.
+
 ## Layout
 
 ```
