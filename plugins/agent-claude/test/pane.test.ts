@@ -964,13 +964,20 @@ test("Claude exiting on its own ends the session with a note", async () => {
   expect(snap.events.find((e) => e.kind === "note" && e.code === "ended")).toMatchObject({
     text: expect.stringContaining("exited"),
   });
-  const res = await api(`/api/agent/chat/${id}/message`, "POST", { text: "hello?" });
-  expect(res.status).toBe(409);
   // A final session still shows its transcript, and its stream closes at once.
   const events = await api(`/api/agent/chat/${id}/events`);
   const text = await events.text();
   const last = JSON.parse(text.trim().split("\n").at(-1)!) as ChatEvent;
   expect(last).toMatchObject({ kind: "status", status: "ended" });
+  // An app that opens earlier sessions carries an ended one on with the
+  // next message (below); one from before refuses it.
+  const res = await api(`/api/agent/chat/${id}/message`, "POST", { text: "hello?" });
+  if (appOpensEarlierSessions) {
+    expect(res.status).toBe(200);
+    expect((await until(async () => fakes[1], (f) => f !== undefined))!.options.resume).toBe("claude-1");
+  } else {
+    expect(res.status).toBe(409);
+  }
 });
 
 test("a Claude that cannot start is a 502 with its words", async () => {
@@ -1955,4 +1962,67 @@ test.if(appListsMcpServers)("a Claude Code that cannot start an MCP sign-in says
 test.if(appListsMcpServers)("the Claude agent says it lists its MCP servers", async () => {
   const state = (await (await api("/api/state")).json()) as { agents: { id: string; capabilities: { mcpServers?: boolean } }[] };
   expect(state.agents.find((a) => a.id === "claude")!.capabilities.mcpServers).toBe(true);
+});
+
+// --- an earlier session carried on --------------------------------------------
+// (specs/agents/agent-pane.feature.md "An ended session continues with the
+// next message"): the pane opens a closed session as a tab, and a message to
+// it starts Claude again on the conversation it had — `resume`, in the
+// folder it ran in, on the model it ran on. An app from before earlier
+// sessions never asks; there the capability says nothing.
+
+const appOpensEarlierSessions = typeof (engine as { reopenChatSession?: unknown }).reopenChatSession === "function";
+
+test("the provider says Claude carries a conversation on", () => {
+  expect((agents.get("claude")!.capabilities as { resume?: boolean }).resume).toBe(true);
+});
+
+test.if(appOpensEarlierSessions)("a message to an earlier session starts Claude again on its conversation, in its folder and on its model", async () => {
+  const { id, fake } = await idleSession();
+  await api(`/api/agent/chat/${id}/message`, "POST", { text: "fix the login bug" });
+  await fake.input(1);
+  fake.emit(result());
+  await untilStatus(id, "idle");
+  expect((await api(`/api/agent/chat/${id}`, "DELETE")).status).toBe(200);
+
+  // Opened to be read, nothing starts.
+  const opened = await api(`/api/agent/history/${id}/open`, "POST");
+  expect(opened.status).toBe(200);
+  expect(((await opened.json()) as ChatSessionMeta).status).toBe("ended");
+  expect(fakes).toHaveLength(1);
+
+  expect((await api(`/api/agent/chat/${id}/message`, "POST", { text: "and the logout?" })).status).toBe(200);
+  const next = (await until(async () => fakes[1], (f) => f !== undefined))!;
+  expect(next.options.resume).toBe("claude-1");
+  expect(next.options.cwd).toBe(data);
+  // The conversation keeps the model Claude Code said it ran on.
+  expect(next.options.model).toBe("claude-opus-5");
+  expect((await next.input(1)).message.content).toBe("and the logout?");
+
+  next.emit(init());
+  next.emit(result());
+  const after = await untilStatus(id, "idle");
+  expect(after.meta.agentSessionId).toBe("claude-1");
+  expect(after.events.filter((e) => e.kind === "user").map((e) => (e as { text: string }).text)).toEqual([
+    "fix the login bug",
+    "and the logout?",
+  ]);
+  // A sign-in change after that carries the same conversation on again.
+  if (appTellsSignInChanges) {
+    signInChanged();
+    const third = (await until(async () => fakes[2], (f) => f !== undefined))!;
+    expect(third.options.resume).toBe("claude-1");
+  }
+});
+
+test.if(appOpensEarlierSessions)("an earlier session Claude never named has no conversation to carry on", async () => {
+  // Claude Code sends init with the first message: a session closed before
+  // any has no id of its own.
+  const res = await api("/api/agent/chat", "POST", { name: "quiet" });
+  const meta = (await res.json()) as ChatSessionMeta;
+  await untilStatus(meta.id, "idle");
+  await api(`/api/agent/chat/${meta.id}`, "DELETE");
+  expect((await api(`/api/agent/history/${meta.id}/open`, "POST")).status).toBe(200);
+  expect((await api(`/api/agent/chat/${meta.id}/message`, "POST", { text: "hello?" })).status).toBe(409);
+  expect(fakes).toHaveLength(1);
 });

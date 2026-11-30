@@ -553,8 +553,10 @@ class ClaudeSession implements AgentSession {
   query: QueryLike | null = null;
   /** Starts a run; set by start(). */
   launch: Launcher | null = null;
-  /** Claude Code's id for the conversation (init), which a new run resumes. */
-  private claudeSessionId: string | null = null;
+  /** Claude Code's id for the conversation — what init said, or the earlier
+      conversation the session was started on (start's `resume`) — which a
+      new run resumes. */
+  claudeSessionId: string | null = null;
   /** The model Claude Code said it runs on (init), which a new run keeps. */
   private model: string | null = null;
   /** The effort the session runs at (start, then the pane's switch), which
@@ -1167,6 +1169,7 @@ export function createClaudeProvider(options: ClaudeProviderOptions = {}): PaneP
       contextUsage: "breakdown",
       thinking: true,
       mcpServers: true,
+      resume: true,
     },
     defaultPermissionMode: "auto",
     loginHint: {
@@ -1225,8 +1228,17 @@ export function createClaudeProvider(options: ClaudeProviderOptions = {}): PaneP
         session.lastMessage = userMessage(opts.prompt ?? "", opts.images);
         session.input.push(session.lastMessage);
       }
+      // An earlier session carried on (PaneStartOptions.resume): the first
+      // run resumes that conversation, as a run after a sign-in change
+      // resumes this one. The model and effort it ran on come as opts.
+      if (opts.resume) session.claudeSessionId = opts.resume;
       try {
-        const run = await session.launch({ input: session.input, abort: session.abort, permissionMode: opts.permissionMode });
+        const run = await session.launch({
+          input: session.input,
+          abort: session.abort,
+          permissionMode: opts.permissionMode,
+          ...(opts.resume ? { resume: opts.resume } : {}),
+        });
         session.query = run.query;
         session.apiBaseUrl = run.apiBaseUrl;
         session.firstResponseMs = run.firstResponseMs;

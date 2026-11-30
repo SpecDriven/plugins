@@ -60,6 +60,9 @@ export type PaneStartOptions = AgentStartOptions & {
   effort?: ClaudeEffort;
   images?: PastedImage[];
   mcpServers?: AgentMcpServer[];
+  /** Carry an earlier conversation on instead of starting a new one
+      (earlier sessions, below): Claude Code's id of it. */
+  resume?: string;
 };
 
 export type PaneCapabilities = AgentProvider["capabilities"] & {
@@ -74,7 +77,18 @@ export type PaneCapabilities = AgentProvider["capabilities"] & {
   /** Whether the agent manages its MCP servers before a session, and
       where it can add one (below). */
   mcpManage?: McpManageCapability;
+  /** Whether the agent carries an earlier conversation on in a new run
+      (earlier sessions, below). */
+  resume?: boolean;
 };
+
+// --- Earlier sessions (the app that lists them, and later) -------------------
+//
+// The pane lists the sessions that are closed and opens one as a tab; a
+// message to it starts the agent again with `resume` — the id the session
+// reported as `agentSessionId` — and `prompt` as that conversation's next
+// turn, in the folder it ran in (Claude Code keeps conversations by
+// folder). An older app never passes `resume`, and ignores the capability.
 
 export type PaneProvider = Omit<AgentProvider, "capabilities" | "start"> & {
   capabilities: PaneCapabilities;

@@ -4,16 +4,29 @@ if (!m)
   throw new Error("SpecDriven did not publish @specdriven/client for plugins");
 var client_default = m.default ?? m;
 var Breadcrumbs = m.Breadcrumbs;
+var CONFLUENCE_PUBLISH_SCOPES = m.CONFLUENCE_PUBLISH_SCOPES;
 var CORE_SETTINGS_ORDER = m.CORE_SETTINGS_ORDER;
+var ConfluenceConflictNotice = m.ConfluenceConflictNotice;
+var FailureLine = m.FailureLine;
 var Menu = m.Menu;
 var PageSkeleton = m.PageSkeleton;
+var PromptChoices = m.PromptChoices;
 var SaveIndicator = m.SaveIndicator;
 var Tooltip = m.Tooltip;
+var backdropDismiss = m.backdropDismiss;
+var confluenceParentUrlProblem = m.confluenceParentUrlProblem;
 var createPromiseQueue = m.createPromiseQueue;
 var featurePath = m.featurePath;
+var fetchConfluenceTokens = m.fetchConfluenceTokens;
 var markText = m.markText;
+var normalizeQtestBase = m.normalizeQtestBase;
+var parseModuleUrl = m.parseModuleUrl;
+var postConfluencePublish = m.postConfluencePublish;
+var sameQtestBase = m.sameQtestBase;
 var slugify = m.slugify;
 var toast = m.toast;
+var useAppDialog = m.useAppDialog;
+var useFocusTrap = m.useFocusTrap;
 
 // specdriven-shim:react
 var m2 = globalThis.__specdriven?.modules?.["react"];
@@ -963,5 +976,5 @@ export {
   CLAUDE_SETTINGS_ORDER
 };
 
-//# debugId=AAE53C9B13349CB864756E2164756E21
+//# debugId=567D39F219BF232164756E2164756E21
 //# sourceMappingURL=client.js.map
