@@ -2,6 +2,16 @@
   "plugin": "agent-codex",
   "releases": [
     {
+      "version": "1.5.1",
+      "file": "agent-codex-1.5.1.zip",
+      "sha256": "34fe4327a660b3f8b9aed67a165c91d1be955ccf55cc0a8992ad1718765cfd94",
+      "size": 29532,
+      "date": "2026-11-30",
+      "api": "1",
+      "minAppVersion": "0.1.196",
+      "notes": "A Codex whose thread will not start is stopped, not left running"
+    },
+    {
       "version": "1.5.0",
       "file": "agent-codex-1.5.0.zip",
       "sha256": "3795a87fe5a0f5a55ab4455e6630c2a5a1eb57f3f259dadd804dc44fd56d6772",
