@@ -165,6 +165,9 @@ class CodexSession implements AgentSession {
   private failed(why: string): void {
     const tail = this.stderrTail.join("\n");
     this.host.failed(tail ? `Could not start Codex: ${why}\n${tail}` : `Could not start Codex: ${why}`, "spawn_failed");
+    // The host closes a session it holds; one that failed before start()
+    // resolved it does not hold yet, so Codex is stopped here.
+    this.close();
   }
 
   /**

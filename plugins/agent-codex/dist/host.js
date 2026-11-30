@@ -8,33 +8,57 @@ if (!m)
 var host_default = m.default ?? m;
 var A = m.A;
 var AgentError = m.AgentError;
+var BODY_EXCERPT_CHARS = m.BODY_EXCERPT_CHARS;
 var EFFORT_LEVELS = m.EFFORT_LEVELS;
 var HOSTED_REFUSAL = m.HOSTED_REFUSAL;
+var QTEST_PROGRAM = m.QTEST_PROGRAM;
 var agents = m.agents;
+var bodyExcerpt = m.bodyExcerpt;
 var commitAndPush = m.commitAndPush;
 var createFeature = m.createFeature;
 var createFileDoc = m.createFileDoc;
+var escapeXml = m.escapeXml;
+var failureAttributes = m.failureAttributes;
 var fileDocDirRel = m.fileDocDirRel;
 var fileExists = m.fileExists;
 var getLogger = m.getLogger;
 var hasFileDoc = m.hasFileDoc;
 var isDemoMode = m.isDemoMode;
 var isHostedMode = m.isHostedMode;
+var isJiraIssueKey = m.isJiraIssueKey;
+var isPublishScope = m.isPublishScope;
 var json = m.json;
 var jsonlReader = m.jsonlReader;
 var listFileDocs = m.listFileDocs;
 var loadFileDoc = m.loadFileDoc;
+var moduleIdFromUrl = m.moduleIdFromUrl;
+var moduleWebUrl = m.moduleWebUrl;
 var newFileDoc = m.newFileDoc;
 var normalizeEffort = m.normalizeEffort;
 var normalizeModel = m.normalizeModel;
 var normalizePermissionMode = m.normalizePermissionMode;
+var normalizeQtestBase = m.normalizeQtestBase;
+var onQtestBase = m.onQtestBase;
+var parseJiraIssueUrl = m.parseJiraIssueUrl;
+var parseModuleUrl = m.parseModuleUrl;
+var readFeatureView = m.readFeatureView;
 var readTextFile = m.readTextFile;
 var removeAndPush = m.removeAndPush;
 var removeFileDoc = m.removeFileDoc;
+var requirementWebUrl = m.requirementWebUrl;
 var run = m.run;
+var sameQtestBase = m.sameQtestBase;
+var saveFeature = m.saveFeature;
 var saveFileDoc = m.saveFileDoc;
+var saveQtestModule = m.saveQtestModule;
+var scenarioAnchorUrl = m.scenarioAnchorUrl;
+var scenarioNumbers = m.scenarioNumbers;
+var serializeFeature = m.serializeFeature;
 var sessionWorkDir = m.sessionWorkDir;
+var siteTokens = m.siteTokens;
 var slugify = m.slugify;
+var testCaseIdFromUrl = m.testCaseIdFromUrl;
+var testCaseWebUrl = m.testCaseWebUrl;
 var titleFromFileName = m.titleFromFileName;
 var which = m.which;
 var withSpan = m.withSpan;
@@ -1523,6 +1547,7 @@ class CodexSession {
 `);
     this.host.failed(tail ? `Could not start Codex: ${why}
 ${tail}` : `Could not start Codex: ${why}`, "spawn_failed");
+    this.close();
   }
   async ready(prompt, images) {
     const client = this.client;
@@ -2151,5 +2176,5 @@ export {
   DEMO_REFUSAL
 };
 
-//# debugId=F728BDA87D922F4764756E2164756E21
+//# debugId=7A8E7BAAA2C0B60464756E2164756E21
 //# sourceMappingURL=host.js.map
