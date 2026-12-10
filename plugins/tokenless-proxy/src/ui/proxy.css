@@ -1,0 +1,180 @@
+/* The Tokenless proxy tab. The app's own classes carry the layout (the
+   page shell, the settings rows, the sidebar rows); what is here is the
+   state dot, the command line and the form's widths. */
+
+.tp-pane .app-page-body {
+  padding-top: 0.5rem;
+}
+
+.tp-content {
+  max-width: 46rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.tp-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tp-status p {
+  margin: 0;
+}
+
+.tp-state {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.tp-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+
+.tp-dot-open {
+  background: var(--status-published);
+}
+
+.tp-dot-opening,
+.tp-dot-setting-up {
+  background: var(--status-proposed);
+}
+
+.tp-dot-error {
+  background: var(--danger-solid);
+}
+
+.tp-curl {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tp-code {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-1);
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  white-space: pre;
+}
+
+.tp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.tp-form .settings-row input[type="text"],
+.tp-form .settings-row textarea {
+  width: 22rem;
+  max-width: 55%;
+}
+
+/* The app styles a page's inputs but not its textareas: the same box. */
+.tp-form .settings-row textarea {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.tp-form .settings-row textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.tp-form .settings-row input[type="number"] {
+  width: 6.5rem;
+}
+
+.tp-row-top {
+  align-items: flex-start;
+}
+
+.tp-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tp-spacer {
+  flex: 1;
+}
+
+.tp-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tp-entry-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tp-entry-port {
+  flex: none;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.tp-welcome {
+  max-width: 34rem;
+  margin: 12vh auto 0;
+  padding: 0 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+  color: var(--text-2);
+}
+
+.tp-welcome h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--text-1);
+}
+
+.tp-welcome p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.tp-welcome .tp-code {
+  flex: none;
+  align-self: stretch;
+}
+
+.tp-welcome-actions {
+  display: flex;
+  gap: 0.5rem;
+}
