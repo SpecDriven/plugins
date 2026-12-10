@@ -2,6 +2,16 @@
   "plugin": "agent-claude",
   "releases": [
     {
+      "version": "1.23.1",
+      "file": "agent-claude-1.23.1.zip",
+      "sha256": "26ad40111e287a4223bb3bcb8375bd15e092e964c7268b2443894cbbb455d399",
+      "size": 537042,
+      "date": "2026-12-07",
+      "api": "1",
+      "minAppVersion": "0.1.196",
+      "notes": "Agent SDK 0.3.337 (Claude Code 2.1.337)"
+    },
+    {
       "version": "1.23.0",
       "file": "agent-claude-1.23.0.zip",
       "sha256": "7f1d211379fff4790e399dacfb32af5018d5a71be5afb1c0f1d2e7745fc8f76c",
@@ -90,16 +100,6 @@
       "api": "1",
       "minAppVersion": "0.1.196",
       "notes": "Claude's thinking reaches the pane's transcript views"
-    },
-    {
-      "version": "1.18.0",
-      "file": "agent-claude-1.18.0.zip",
-      "sha256": "ae0014864d814507d5d905e1e080dc298f224e9cbee961d6dd672117bd06022d",
-      "size": 512288,
-      "date": "2026-11-10",
-      "api": "1",
-      "minAppVersion": "0.1.196",
-      "notes": "A silent API proxy gets three tries before the turn fails"
     }
   ]
 }
