@@ -259,16 +259,16 @@ var Icon = forwardRef(({
 // plugins/tokenless-proxy/node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   const iconData = typeof iconDataOrName === "string" ? toLucideIconData(iconDataOrName, iconNode, aliases) : iconDataOrName;
-  const Component = forwardRef(({ className, ...props }, ref) => createElement(Icon, {
+  const Component2 = forwardRef(({ className, ...props }, ref) => createElement(Icon, {
     ref,
     icon: iconData,
     className,
     ...props
   }));
   if (iconData.name) {
-    Component.displayName = toPascalCase(iconData.name);
+    Component2.displayName = toPascalCase(iconData.name);
   }
-  return Component;
+  return Component2;
 }
 
 // plugins/tokenless-proxy/node_modules/lucide-react/dist/esm/icons/ellipsis.mjs
@@ -742,12 +742,12 @@ var STATE_LABEL = {
   open: "Open",
   error: "Could not open"
 };
-var busy = (state) => state === "opening" || state === "setting-up";
-function StateDot({ state }) {
+var busy = (state2) => state2 === "opening" || state2 === "setting-up";
+function StateDot({ state: state2 }) {
   return /* @__PURE__ */ jsx("span", {
-    className: `tp-dot tp-dot-${state}`,
+    className: `tp-dot tp-dot-${state2}`,
     role: "img",
-    "aria-label": STATE_LABEL[state]
+    "aria-label": STATE_LABEL[state2]
   });
 }
 async function newSession(prompt) {
@@ -1144,7 +1144,7 @@ function ProxySidebar({ active, prompt, confirm, onNavigate, onClosed }) {
                 "aria-label": `Menu for ${session.name}`,
                 "aria-haspopup": "menu",
                 "aria-expanded": menu === session.id,
-                onClick: () => setMenu((m) => m === session.id ? null : session.id),
+                onClick: () => setMenu((m4) => m4 === session.id ? null : session.id),
                 children: /* @__PURE__ */ jsx(Ellipsis, {
                   size: 14,
                   "aria-hidden": "true"
@@ -1303,5 +1303,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=42B679C3B8C2DF5C64756E2164756E21
+//# debugId=467E999EAB24383064756E2164756E21
 //# sourceMappingURL=client.js.map

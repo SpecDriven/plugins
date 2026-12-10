@@ -464,7 +464,7 @@ function wrap(context, label) {
     }
   };
 }
-var launchInstalled = async ({ profileDir, startUrl, playwrightPath, onSettingUp }) => {
+var launchInstalled = async ({ profileDir: profileDir2, startUrl, playwrightPath, onSettingUp }) => {
   const runtime = { path: playwrightPath, onDownload: onSettingUp };
   const playwright = await loadPlaywright(runtime);
   const headless = process.env.TOKENLESS_PROXY_HEADLESS === "1";
@@ -472,7 +472,7 @@ var launchInstalled = async ({ profileDir, startUrl, playwrightPath, onSettingUp
   let label = "";
   for (const candidate of CHANNELS) {
     try {
-      context = await playwright.chromium.launchPersistentContext(profileDir, {
+      context = await playwright.chromium.launchPersistentContext(profileDir2, {
         channel: candidate.channel,
         headless,
         args: ["--restore-last-session"],
@@ -632,19 +632,19 @@ async function answerCall(call, session, browser) {
   return returnedAnswer(response, target, session, header(call, "host"), call.method === "HEAD");
 }
 function readBody(req) {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve2, reject) => {
     const chunks = [];
     let size = 0;
     req.on("data", (chunk) => {
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {
-        resolve(null);
+        resolve2(null);
         req.destroy();
         return;
       }
       chunks.push(chunk);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("end", () => resolve2(Buffer.concat(chunks)));
     req.on("error", reject);
   });
 }
@@ -670,19 +670,19 @@ function send(res, answer, head) {
 class PortInUseError extends Error {
 }
 function listen(server, port, address) {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve2, reject) => {
     server.once("error", reject);
     server.listen(port, address, () => {
       server.off("error", reject);
-      resolve();
+      resolve2();
     });
   });
 }
 function shut(server) {
-  return new Promise((resolve) => {
+  return new Promise((resolve2) => {
     if (!server.listening)
-      return resolve();
-    server.close(() => resolve());
+      return resolve2();
+    server.close(() => resolve2());
     server.closeAllConnections?.();
   });
 }
@@ -741,7 +741,7 @@ function createManager(options = {}) {
     queue = next.catch(() => {});
     return next;
   };
-  const load = async () => records ??= await readSessions();
+  const load2 = async () => records ??= await readSessions();
   const save = async (next) => {
     await writeSessions(next);
     records = next;
@@ -756,7 +756,7 @@ function createManager(options = {}) {
     };
   };
   const find = async (id) => {
-    const record = (await load()).find((s) => s.id === id);
+    const record = (await load2()).find((s) => s.id === id);
     if (!record)
       throw new NotFoundError("There is no such session.");
     return record;
@@ -806,11 +806,11 @@ function createManager(options = {}) {
   };
   return {
     async list() {
-      return (await load()).map(view);
+      return (await load2()).map(view);
     },
     create(draft) {
       return serial(async () => {
-        const existing = await load();
+        const existing = await load2();
         const record = draftSession(draft, existing, await nextPort(existing));
         await save([...existing, record]);
         return view(record);
@@ -818,7 +818,7 @@ function createManager(options = {}) {
     },
     update(id, draft) {
       return serial(async () => {
-        const existing = await load();
+        const existing = await load2();
         const record = await find(id);
         const next = patchSession(record, draft, existing);
         const state = live.get(id)?.state ?? "closed";
@@ -856,7 +856,7 @@ function createManager(options = {}) {
     },
     remove(id) {
       return serial(async () => {
-        const existing = await load();
+        const existing = await load2();
         await find(id);
         await release(id);
         live.delete(id);
@@ -948,9 +948,9 @@ var plugin = {
 };
 var host_default2 = plugin;
 export {
-  ROUTE,
-  host_default2 as default
+  host_default2 as default,
+  ROUTE
 };
 
-//# debugId=676F3124B9215E4164756E2164756E21
+//# debugId=D5EA0BA5F968331B64756E2164756E21
 //# sourceMappingURL=host.js.map
