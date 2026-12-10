@@ -2,6 +2,16 @@
   "plugin": "event-storming",
   "releases": [
     {
+      "version": "1.0.1",
+      "file": "event-storming-1.0.1.zip",
+      "sha256": "f8ce6944bf9cbe23b752055830dce1d2d132268429ea827cb04519bf44bdd986",
+      "size": 118069,
+      "date": "2026-12-10",
+      "api": "1",
+      "minAppVersion": "0.1.87",
+      "notes": "Built with Bun 1.4.5; the plugin's own code is unchanged"
+    },
+    {
       "version": "1.0.0",
       "file": "event-storming-1.0.0.zip",
       "sha256": "394246c4e75d6daa386b609ae36e261d62ac52843dca3c6deac1507a6082bf57",

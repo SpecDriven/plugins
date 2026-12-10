@@ -50,6 +50,27 @@ versions and puts the version on the plugin's row in `marketplace.json`.
 Commit `dist/`, `release/` and `marketplace.json` in the same pull request
 as the change.
 
+Lockfiles and release bundles must be produced with the Bun version CI
+pins: `BUN_VERSION` in `.github/workflows/ci.yml`. CI rebuilds each plugin
+with that Bun and compares the result with the committed `dist/`, and it
+installs with `--frozen-lockfile`; another Bun bundles differently and may
+write a lockfile the pinned one cannot read. `scripts/release.ts` therefore
+refuses to run under any other version, and says how to get the pinned one
+without changing the Bun the computer has: install it in a scratch folder
+and put it first on `PATH`.
+
+```bash
+mkdir -p /tmp/bun-1.4.5 && (cd /tmp/bun-1.4.5 && bun add --exact bun@1.4.5)
+```
+
+```bash
+PATH="/tmp/bun-1.4.5/node_modules/.bin:$PATH" bun scripts/release.ts plugins/event-model --notes "…"
+```
+
+Raising the pin is a release of its own: every plugin whose bundle the new
+Bun builds differently needs a new version, released with the new Bun in
+the same pull request (`scripts/check-dist.ts` names them).
+
 A released version is never written again. A change to a plugin's code or
 manifest therefore needs a new version: CI refuses a zip that differs from
 the one `main` has, and a newest zip that is not the plugin as committed.
@@ -101,6 +122,7 @@ checkout:
 bun scripts/check-index.ts
 bun scripts/check-dist.ts plugins/event-model
 bun scripts/check-release.ts plugins/event-model
+bun test scripts
 ```
 
 Against an app from before release folders the release checks say they

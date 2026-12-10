@@ -2,6 +2,16 @@
   "plugin": "agent-pi",
   "releases": [
     {
+      "version": "1.1.1",
+      "file": "agent-pi-1.1.1.zip",
+      "sha256": "8d1863776e65fd496d026aa000e7c8983aa26316e182ad1d449987febe810012",
+      "size": 6469,
+      "date": "2026-12-10",
+      "api": "1",
+      "minAppVersion": "0.1.186",
+      "notes": "Built with Bun 1.4.5; the plugin's own code is unchanged"
+    },
+    {
       "version": "1.1.0",
       "file": "agent-pi-1.1.0.zip",
       "sha256": "7e7f0ccd98e9764a7c25f77b73afaf7cc39e5a53271ac060992fc22460193407",

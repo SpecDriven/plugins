@@ -1,6 +1,6 @@
 {
   "name": "@specdriven/plugin-agent-opencode",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Apache-2.0",
   "description": "OpenCode in the coding agent pane, over its Agent Client Protocol server, with permission cards for edits and commands",
   "type": "module",

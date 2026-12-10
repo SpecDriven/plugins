@@ -13,9 +13,14 @@
 //
 // Commit dist/, release/ and marketplace.json together. Merging them to
 // `main` is what publishes the version.
+//
+// Run it with the Bun that .github/workflows/ci.yml pins (`BUN_VERSION`):
+// lockfiles and release bundles must be produced with that version, and
+// another one is refused before anything is written (scripts/bun-pin.ts).
 
 import { join, relative, resolve } from "node:path";
 import { $ } from "bun";
+import { bunPinRefusal, readBunPin } from "./bun-pin";
 
 const root = resolve(import.meta.dir, "..");
 const app = resolve(process.env.SPECDRIVEN_APP ?? join(root, "..", "specdriven-app"));
@@ -23,6 +28,11 @@ const [arg, ...options] = process.argv.slice(2);
 if (!arg || arg.startsWith("--")) {
   console.error("usage: bun scripts/release.ts plugins/<name> [--notes <text>] [--keep <n>]");
   process.exit(2);
+}
+const refusal = bunPinRefusal(await readBunPin(root), Bun.version);
+if (refusal) {
+  console.error(refusal);
+  process.exit(1);
 }
 const dir = resolve(root, arg);
 const source = `./${relative(root, dir).split("\\").join("/")}`;
@@ -37,7 +47,8 @@ if (!row) {
   process.exit(1);
 }
 
-const released = await $`bun ${join(app, "src/index.ts")} plugin release ${dir} ${options}`.nothrow();
+// The Bun that was just checked does the build, not whichever `bun` PATH finds.
+const released = await $`${process.execPath} ${join(app, "src/index.ts")} plugin release ${dir} ${options}`.nothrow();
 if (released.exitCode !== 0) process.exit(released.exitCode);
 
 const version: string = (await Bun.file(join(dir, "package.json")).json()).version;

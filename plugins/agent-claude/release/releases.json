@@ -2,6 +2,16 @@
   "plugin": "agent-claude",
   "releases": [
     {
+      "version": "1.23.1",
+      "file": "agent-claude-1.23.1.zip",
+      "sha256": "bc450128b589635c74027d15434f8cd8972c47b04c9a3ac7b1adc17cb5f2e467",
+      "size": 406078,
+      "date": "2026-12-10",
+      "api": "1",
+      "minAppVersion": "0.1.196",
+      "notes": "Built with Bun 1.4.5; the plugin's own code is unchanged"
+    },
+    {
       "version": "1.23.0",
       "file": "agent-claude-1.23.0.zip",
       "sha256": "7f1d211379fff4790e399dacfb32af5018d5a71be5afb1c0f1d2e7745fc8f76c",
@@ -90,16 +100,6 @@
       "api": "1",
       "minAppVersion": "0.1.196",
       "notes": "Claude's thinking reaches the pane's transcript views"
-    },
-    {
-      "version": "1.18.0",
-      "file": "agent-claude-1.18.0.zip",
-      "sha256": "ae0014864d814507d5d905e1e080dc298f224e9cbee961d6dd672117bd06022d",
-      "size": 512288,
-      "date": "2026-11-10",
-      "api": "1",
-      "minAppVersion": "0.1.196",
-      "notes": "A silent API proxy gets three tries before the turn fails"
     }
   ]
 }

@@ -32,7 +32,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BUN_VERSION: 1.3.14
+  # Lockfiles and release bundles must be produced with this Bun version:
+  # scripts/release.ts refuses any other (scripts/bun-pin.ts). Raising it
+  # changes what src/ builds to, so every plugin whose bundle changes needs a
+  # new version, released with the new Bun in the same pull request.
+  BUN_VERSION: 1.4.5
 
 jobs:
   matrix:
@@ -73,6 +77,9 @@ jobs:
       - name: Check marketplace.json and the release folders
         working-directory: plugins
         run: bun scripts/check-index.ts
+      - name: Test the scripts
+        working-directory: plugins
+        run: bun test scripts
 
   plugin:
     needs: matrix

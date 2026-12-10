@@ -83,7 +83,7 @@ var EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"];
 function narrowModels(all, listed) {
   if (listed.length === 0)
     return [...all];
-  return listed.map((name) => all.find((m3) => m3.value === name) ?? { value: name, displayName: name, description: "" });
+  return listed.map((name) => all.find((m) => m.value === name) ?? { value: name, displayName: name, description: "" });
 }
 function modelLabel(model) {
   return model.displayName && model.displayName !== model.value ? `${model.displayName} — ${model.value}` : model.value;
@@ -138,7 +138,7 @@ function codexModelsOf(settings) {
   if (!all || typeof all !== "object" || Array.isArray(all))
     return null;
   const list = all.codex;
-  return Array.isArray(list) ? list.filter((m4) => typeof m4 === "string") : [];
+  return Array.isArray(list) ? list.filter((m) => typeof m === "string") : [];
 }
 function CodexSettings({ models = null } = {}) {
   const [info, setInfo] = useState(null);
@@ -326,7 +326,7 @@ function DefaultModel({
   if (offered && offered.length > 0 || narrowed) {
     const menu = narrowModels(offered ?? [], listed);
     const shown = narrowed ? draft && listed.includes(draft) ? draft : menu[0].value : draft;
-    const options = !shown || menu.some((m4) => m4.value === shown) ? menu : [...menu, { value: shown, displayName: shown, description: "" }];
+    const options = !shown || menu.some((m) => m.value === shown) ? menu : [...menu, { value: shown, displayName: shown, description: "" }];
     return /* @__PURE__ */ jsxs("label", {
       className: "settings-row",
       children: [
@@ -355,11 +355,11 @@ function DefaultModel({
               value: "",
               children: "Codex's default"
             }),
-            options.map((m4) => /* @__PURE__ */ jsx("option", {
-              value: m4.value,
-              title: m4.description || undefined,
-              children: modelLabel(m4)
-            }, m4.value))
+            options.map((m) => /* @__PURE__ */ jsx("option", {
+              value: m.value,
+              title: m.description || undefined,
+              children: modelLabel(m)
+            }, m.value))
           ]
         })
       ]
@@ -830,9 +830,9 @@ var plugin = {
 };
 var client_default2 = plugin;
 export {
-  client_default2 as default,
-  CODEX_SETTINGS_ORDER
+  CODEX_SETTINGS_ORDER,
+  client_default2 as default
 };
 
-//# debugId=802051589CDDC8ED64756E2164756E21
+//# debugId=6627332F5F18A5CD64756E2164756E21
 //# sourceMappingURL=client.js.map

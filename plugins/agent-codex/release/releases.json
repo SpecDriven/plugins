@@ -2,6 +2,16 @@
   "plugin": "agent-codex",
   "releases": [
     {
+      "version": "1.5.2",
+      "file": "agent-codex-1.5.2.zip",
+      "sha256": "c5faad0583615d5b09091a9c61adba7cfefd5e1a9c175566ead4565ee602391a",
+      "size": 29500,
+      "date": "2026-12-10",
+      "api": "1",
+      "minAppVersion": "0.1.196",
+      "notes": "Built with Bun 1.4.5; the plugin's own code is unchanged"
+    },
+    {
       "version": "1.5.1",
       "file": "agent-codex-1.5.1.zip",
       "sha256": "34fe4327a660b3f8b9aed67a165c91d1be955ccf55cc0a8992ad1718765cfd94",
