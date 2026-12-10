@@ -1,0 +1,53 @@
+{
+  "name": "@specdriven/plugin-tokenless-proxy",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "description": "Call a site with a signed-in browser's cookies: one local port per browser session",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./dist/host.js",
+    "./client": "./dist/client.js"
+  },
+  "scripts": {
+    "build": "specdriven plugin build",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "specdriven": {
+    "id": "tokenless-proxy",
+    "api": "1",
+    "displayName": "Tokenless proxy",
+    "description": "Call a site with the cookies of a browser you signed in to, without holding a token: each browser session has its own profile and its own local port",
+    "host": "./dist/host.js",
+    "client": "./dist/client.js",
+    "src": {
+      "host": "./src/host.ts",
+      "client": "./src/client.tsx"
+    },
+    "minAppVersion": "0.1.320",
+    "defaultEnabled": true,
+    "paths": [
+      "/tokenless-proxy"
+    ],
+    "permissions": [
+      "process:spawn",
+      "network:listen"
+    ]
+  },
+  "dependencies": {
+    "lucide-react": "^1.39.0"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "playwright-core": "1.62.1",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "^5"
+  }
+}

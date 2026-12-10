@@ -30,6 +30,14 @@
       "api": "1"
     },
     {
+      "name": "tokenless-proxy",
+      "source": "./plugins/tokenless-proxy",
+      "description": "Call a site with the cookies of a browser you signed in to, without holding a token: each browser session has its own profile and its own local port",
+      "version": "1.0.0",
+      "category": "integrations",
+      "api": "1"
+    },
+    {
       "name": "hello-tab",
       "source": "./plugins/hello-tab",
       "description": "A sample tab: the scaffold `specdriven plugin new` writes, built to dist/",
