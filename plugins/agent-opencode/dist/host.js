@@ -5,39 +5,63 @@ if (!m)
 var host_default = m.default ?? m;
 var A = m.A;
 var AgentError = m.AgentError;
+var BODY_EXCERPT_CHARS = m.BODY_EXCERPT_CHARS;
 var EFFORT_LEVELS = m.EFFORT_LEVELS;
 var HOSTED_REFUSAL = m.HOSTED_REFUSAL;
+var QTEST_PROGRAM = m.QTEST_PROGRAM;
 var agents = m.agents;
+var bodyExcerpt = m.bodyExcerpt;
 var commitAndPush = m.commitAndPush;
 var createFeature = m.createFeature;
 var createFileDoc = m.createFileDoc;
+var escapeXml = m.escapeXml;
+var failureAttributes = m.failureAttributes;
 var fileDocDirRel = m.fileDocDirRel;
 var fileExists = m.fileExists;
 var getLogger = m.getLogger;
 var hasFileDoc = m.hasFileDoc;
 var isDemoMode = m.isDemoMode;
 var isHostedMode = m.isHostedMode;
+var isJiraIssueKey = m.isJiraIssueKey;
+var isPublishScope = m.isPublishScope;
 var json = m.json;
 var jsonlReader = m.jsonlReader;
 var listFileDocs = m.listFileDocs;
 var loadFileDoc = m.loadFileDoc;
+var moduleIdFromUrl = m.moduleIdFromUrl;
+var moduleWebUrl = m.moduleWebUrl;
 var newFileDoc = m.newFileDoc;
 var normalizeEffort = m.normalizeEffort;
 var normalizeModel = m.normalizeModel;
 var normalizePermissionMode = m.normalizePermissionMode;
+var normalizeQtestBase = m.normalizeQtestBase;
+var onQtestBase = m.onQtestBase;
+var parseJiraIssueUrl = m.parseJiraIssueUrl;
+var parseModuleUrl = m.parseModuleUrl;
+var readFeatureView = m.readFeatureView;
 var readTextFile = m.readTextFile;
 var removeAndPush = m.removeAndPush;
 var removeFileDoc = m.removeFileDoc;
+var requirementWebUrl = m.requirementWebUrl;
 var run = m.run;
+var sameQtestBase = m.sameQtestBase;
+var saveFeature = m.saveFeature;
 var saveFileDoc = m.saveFileDoc;
+var saveQtestModule = m.saveQtestModule;
+var scenarioAnchorUrl = m.scenarioAnchorUrl;
+var scenarioNumbers = m.scenarioNumbers;
+var serializeFeature = m.serializeFeature;
 var sessionWorkDir = m.sessionWorkDir;
+var siteTokens = m.siteTokens;
 var slugify = m.slugify;
+var testCaseIdFromUrl = m.testCaseIdFromUrl;
+var testCaseWebUrl = m.testCaseWebUrl;
 var titleFromFileName = m.titleFromFileName;
 var which = m.which;
 var withSpan = m.withSpan;
 var writeTextFile = m.writeTextFile;
 
-// src/acp.ts
+// plugins/agent-opencode/src/acp.ts
 import { spawn } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 var nodeSpawn = (o) => {
@@ -505,7 +529,7 @@ function finishAcpTurn(outcome, ctx, stream) {
   return events;
 }
 
-// src/cli.ts
+// plugins/agent-opencode/src/cli.ts
 import { accessSync, constants } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -533,7 +557,7 @@ function opencodePath() {
   return findOpencode() ?? OPENCODE_BIN;
 }
 
-// src/config.ts
+// plugins/agent-opencode/src/config.ts
 var ASKED = [
   { key: "edit", action: "edit" },
   { key: "bash", action: "shell" },
@@ -548,7 +572,7 @@ function parseResolvedAgents(stdout) {
   }
   if (!Array.isArray(parsed))
     return null;
-  const agents2 = [];
+  const agents = [];
   for (const entry of parsed) {
     const a = entry;
     if (!a || typeof a.id !== "string" || !Array.isArray(a.permissions))
@@ -560,9 +584,9 @@ function parseResolvedAgents(stdout) {
         rules.push({ action: r.action, resource: r.resource, effect: r.effect });
       }
     }
-    agents2.push({ id: a.id, rules });
+    agents.push({ id: a.id, rules });
   }
-  return agents2.length > 0 ? agents2 : null;
+  return agents.length > 0 ? agents : null;
 }
 var readWithCli = async (cwd, env) => {
   const res = await run(opencodePath(), ["debug", "agents", "--standalone"], { cwd, env });
@@ -585,7 +609,7 @@ function askingRules(rules, action) {
 function object(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
 }
-function sessionConfigContent(existing, agents2 = null) {
+function sessionConfigContent(existing, agents = null) {
   let base = {};
   if (existing?.trim()) {
     try {
@@ -598,9 +622,9 @@ function sessionConfigContent(existing, agents2 = null) {
       permission[key] = "ask";
   }
   const config = { ...base, permission };
-  if (agents2) {
+  if (agents) {
     const agent = object(base.agent);
-    for (const { id, rules } of agents2) {
+    for (const { id, rules } of agents) {
       const own = object(agent[id]);
       const ownPermission = object(own.permission);
       for (const { key, action } of ASKED)
@@ -612,11 +636,11 @@ function sessionConfigContent(existing, agents2 = null) {
   return JSON.stringify(config);
 }
 async function sessionEnv(cwd, env = process.env) {
-  const agents2 = await resolvedAgents(cwd, env);
-  return { ...env, OPENCODE_CONFIG_CONTENT: sessionConfigContent(env.OPENCODE_CONFIG_CONTENT, agents2) };
+  const agents = await resolvedAgents(cwd, env);
+  return { ...env, OPENCODE_CONFIG_CONTENT: sessionConfigContent(env.OPENCODE_CONFIG_CONTENT, agents) };
 }
 
-// src/models.ts
+// plugins/agent-opencode/src/models.ts
 import { readFile } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
 import { join as join2 } from "node:path";
@@ -678,7 +702,7 @@ async function listedModels(dataDir) {
   }
   if (!Array.isArray(list))
     return [];
-  return list.map(normalizeModel).filter((m2) => m2 !== null);
+  return list.map(normalizeModel).filter((m) => m !== null);
 }
 function row(value) {
   return { value, displayName: value };
@@ -688,20 +712,20 @@ function modelMenu(input) {
     return [...new Set(input.listed)].map(row);
   const known = new Set(input.catalog);
   const picks = [];
-  const add = (m2) => {
-    if (m2 && !picks.includes(m2) && (known.size === 0 || known.has(m2)))
-      picks.push(m2);
+  const add = (m) => {
+    if (m && !picks.includes(m) && (known.size === 0 || known.has(m)))
+      picks.push(m);
   };
   add(input.defaultModel);
-  for (const m2 of input.recent)
-    add(m2);
+  for (const m of input.recent)
+    add(m);
   if (picks.length <= (input.defaultModel ? 1 : 0))
-    for (const m2 of input.catalog)
-      add(m2);
+    for (const m of input.catalog)
+      add(m);
   return picks.slice(0, MENU_SIZE).map(row);
 }
 
-// src/oneShot.ts
+// plugins/agent-opencode/src/oneShot.ts
 var STDERR_TAIL = 5;
 function runArgs(model) {
   return ["run", "--standalone", "--format", "json", "--agent", "plan", "--archived", ...model ? ["-m", model] : []];
@@ -716,10 +740,10 @@ ${JSON.stringify(req.schema)}`);
 
 `);
 }
-function parseAnswer(text2) {
-  const fenced = /^```(?:json)?\s*\n([\s\S]*?)\n```\s*$/.exec(text2.trim());
+function parseAnswer(text) {
+  const fenced = /^```(?:json)?\s*\n([\s\S]*?)\n```\s*$/.exec(text.trim());
   try {
-    return JSON.parse(fenced ? fenced[1] : text2);
+    return JSON.parse(fenced ? fenced[1] : text);
   } catch {
     return;
   }
@@ -784,15 +808,15 @@ ${tail}` : ""}`, isError: true });
           return finish({ text: "OpenCode did not answer in time", isError: true });
         if (killed === "abort")
           return finish({ text: "OpenCode was stopped", isError: true });
-        const text2 = texts.join("").trim();
-        if (errors.length > 0 && !text2)
+        const text = texts.join("").trim();
+        if (errors.length > 0 && !text)
           return finish({ text: errors.at(-1), isError: true });
-        if (code !== 0 && code !== null && !text2) {
+        if (code !== 0 && code !== null && !text) {
           return finish({ text: tail || `OpenCode exited with code ${code}`, isError: true });
         }
-        if (!text2)
+        if (!text)
           return finish({ text: tail || "OpenCode gave no answer", isError: true });
-        finish({ text: text2, ...req.schema ? { structured: parseAnswer(text2) } : {}, isError: false });
+        finish({ text, ...req.schema ? { structured: parseAnswer(text) } : {}, isError: false });
       }
     });
     proc = child;
@@ -808,7 +832,7 @@ ${tail}` : ""}`, isError: true });
   });
 }
 
-// src/provider.ts
+// plugins/agent-opencode/src/provider.ts
 var OPENCODE_MISSING = "OpenCode CLI not found — install the `opencode` command (https://opencode.ai)";
 var OPENCODE_MODES = ["default", "acceptEdits", "plan", "bypassPermissions"];
 var str = (value) => typeof value === "string" ? value : null;
@@ -987,12 +1011,12 @@ ${tail}` : `Could not start OpenCode: ${why}`, "spawn_failed");
       }
     }
   }
-  async send(text2, images) {
+  async send(text, images) {
     if (!this.sessionId || this.final)
       throw new Error("OpenCode is not ready");
     const prompt = [];
-    if (text2)
-      prompt.push({ type: "text", text: text2 });
+    if (text)
+      prompt.push({ type: "text", text });
     for (const image of images ?? [])
       prompt.push({ type: "image", data: image.data, mimeType: image.mediaType });
     if (prompt.length === 0)
@@ -1159,8 +1183,8 @@ ${tail}` : `Could not start OpenCode: ${why}`, "spawn_failed");
       return;
     const tail = this.stderrTail.join(`
 `);
-    const detail = (text2) => tail ? `${text2}
-${tail}` : text2;
+    const detail = (text) => tail ? `${text}
+${tail}` : text;
     if (error)
       return this.host.failed(detail(`Could not start OpenCode: ${error.message}`), "spawn_failed");
     if (code === 0 || code === null)
@@ -1248,14 +1272,14 @@ function createOpencodeProvider(options = {}) {
   };
 }
 
-// src/host.ts
+// plugins/agent-opencode/src/host.ts
 var plugin = {
   name: "agent-opencode",
   inject: ["agents"],
   apply(ctx, config) {
-    const agents2 = ctx.need("agents");
+    const agents = ctx.need("agents");
     const provider = createOpencodeProvider({ settings: config.settings });
-    ctx.effect(() => agents2.register(provider));
+    ctx.effect(() => agents.register(provider));
   }
 };
 var host_default2 = plugin;
@@ -1263,5 +1287,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=6F1F38BD5D7261DB64756E2164756E21
+//# debugId=DBE8F03FE67B046264756E2164756E21
 //# sourceMappingURL=host.js.map

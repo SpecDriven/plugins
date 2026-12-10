@@ -643,7 +643,7 @@ function effortFor(level, model) {
 function narrowModels(all, listed) {
   if (listed.length === 0)
     return [...all];
-  return listed.map((name) => all.find((m2) => m2.value === name) ?? { value: name, displayName: name, description: "" });
+  return listed.map((name) => all.find((m) => m.value === name) ?? { value: name, displayName: name, description: "" });
 }
 
 // plugins/agent-codex/src/settings.ts
@@ -758,10 +758,10 @@ function tomlValue(raw) {
   const literal = /^'([^']*)'/.exec(value);
   return literal ? literal[1] : null;
 }
-function readCodexConfig(text2) {
+function readCodexConfig(text) {
   const config = { modelProvider: null, openaiBaseUrl: null, forcedLoginMethod: null, providers: {} };
   let table = "";
-  for (const line of text2.split(`
+  for (const line of text.split(`
 `)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith("#"))
@@ -1004,12 +1004,12 @@ async function startLogin(deps = {}) {
   f.child = child;
   log.info("sign-in started", { codex, pid: child.pid ?? "?" });
   const onData = (data) => {
-    const text2 = String(data);
-    const lines = text2.split(`
+    const text = String(data);
+    const lines = text.split(`
 `).map((l) => l.trim()).filter(Boolean);
     f.output = [...f.output, ...lines].slice(-20);
     if (!f.url) {
-      const match = /https:\/\/[^\s'"<>)\]]+/.exec(text2);
+      const match = /https:\/\/[^\s'"<>)\]]+/.exec(text);
       if (match) {
         f.url = match[0].replace(/[.,;]+$/, "");
         for (const wake of f.urlWaiters.splice(0))
@@ -1116,7 +1116,7 @@ function apiModelsOf(rows) {
     return models;
   for (const row of rows) {
     const value = normalizeModel2(row?.id);
-    if (!value || models.some((m2) => m2.value === value))
+    if (!value || models.some((m) => m.value === value))
       continue;
     const name = typeof row.display_name === "string" && row.display_name.trim() ? row.display_name.trim() : value;
     models.push({ value, displayName: name, description: "" });
@@ -1156,7 +1156,7 @@ function accountModelsOf(rows) {
     return models;
   for (const row of rows) {
     const value = normalizeModel2(row?.model ?? row?.id);
-    if (!value || row.hidden === true || models.some((m2) => m2.value === value))
+    if (!value || row.hidden === true || models.some((m) => m.value === value))
       continue;
     models.push({
       value,
@@ -1183,16 +1183,16 @@ function catalogEffortsOf(catalog) {
 function withCatalogEfforts(models, catalog) {
   if (catalog.size === 0)
     return [...models];
-  return models.map((m2) => ({ ...m2, ...catalog.get(m2.value) ?? { efforts: [] } }));
+  return models.map((m) => ({ ...m, ...catalog.get(m.value) ?? { efforts: [] } }));
 }
 var catalogRead = null;
 function codexCatalog(runner = run) {
   if (runner !== run)
     return readCatalog(runner);
-  catalogRead ??= readCatalog(run).then((m2) => {
-    if (m2.size === 0)
+  catalogRead ??= readCatalog(run).then((m) => {
+    if (m.size === 0)
       catalogRead = null;
-    return m2;
+    return m;
   });
   return catalogRead;
 }
@@ -1286,7 +1286,7 @@ async function listedCodexModels(dataDir) {
   }
   if (!Array.isArray(list))
     return [];
-  return list.map(normalizeModel2).filter((m2) => m2 !== null);
+  return list.map(normalizeModel2).filter((m) => m !== null);
 }
 
 // plugins/agent-codex/src/oneShot.ts
@@ -1351,19 +1351,19 @@ function eventError(line) {
   return null;
 }
 function readableError(raw) {
-  let text2 = raw;
+  let text = raw;
   for (let i = 0;i < 4; i++) {
     try {
-      const parsed = JSON.parse(text2);
+      const parsed = JSON.parse(text);
       const inner = parsed?.error?.message ?? parsed?.message;
       if (typeof inner !== "string")
         break;
-      text2 = inner;
+      text = inner;
     } catch {
       break;
     }
   }
-  return text2.length > 400 ? `${text2.slice(0, 400)}…` : text2;
+  return text.length > 400 ? `${text.slice(0, 400)}…` : text;
 }
 async function codexOneShot(req, launch) {
   if (req.signal?.aborted)
@@ -1389,21 +1389,21 @@ async function codexOneShot(req, launch) {
     if (outcome.code !== 0) {
       return { text: reported || outcome.stderrTail || `Codex exited with code ${outcome.code}`, isError: true };
     }
-    const text2 = (await readFile3(outFile, "utf8").catch(() => "")).trim();
-    if (!text2)
+    const text = (await readFile3(outFile, "utf8").catch(() => "")).trim();
+    if (!text)
       return { text: reported || outcome.stderrTail || "Codex gave no answer", isError: true };
-    return { text: text2, ...req.schema ? { structured: parseJson(text2) } : {}, isError: false };
+    return { text, ...req.schema ? { structured: parseJson(text) } : {}, isError: false };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 }
-function withTail(text2, tail) {
-  return tail ? `${text2}
-${tail}` : text2;
+function withTail(text, tail) {
+  return tail ? `${text}
+${tail}` : text;
 }
-function parseJson(text2) {
+function parseJson(text) {
   try {
-    return JSON.parse(text2);
+    return JSON.parse(text);
   } catch {
     return;
   }
@@ -1418,7 +1418,7 @@ function runExec(req, args, env) {
     let settled = false;
     let grace = null;
     let timer = null;
-    const finish2 = (code, error) => {
+    const finish = (code, error) => {
       if (settled)
         return;
       settled = true;
@@ -1455,14 +1455,14 @@ function runExec(req, args, env) {
         stderrRest = lines.pop() ?? "";
         stderr = [...stderr, ...lines].slice(-STDERR_TAIL);
       },
-      onExit: finish2
+      onExit: finish
     });
     const kill = (why) => {
       if (settled || killed)
         return;
       killed = why;
       child.kill();
-      grace = setTimeout(() => finish2(null), KILL_GRACE_MS);
+      grace = setTimeout(() => finish(null), KILL_GRACE_MS);
     };
     const onAbort = () => kill("abort");
     if (settled)
@@ -1602,7 +1602,7 @@ ${tail}` : `Could not start Codex: ${why}`, "spawn_failed");
       return effortFor(this.effort, info);
     return info?.defaultEffort ?? null;
   }
-  async send(text2, images) {
+  async send(text, images) {
     const client = this.client;
     if (!this.threadId || this.final)
       return;
@@ -1612,7 +1612,7 @@ ${tail}` : `Could not start Codex: ${why}`, "spawn_failed");
       return;
     const res = await client.request("turn/start", {
       threadId: this.threadId,
-      input: codexTextInput(text2, images?.map((image) => image.path)),
+      input: codexTextInput(text, images?.map((image) => image.path)),
       approvalPolicy: policy.approvalPolicy,
       sandboxPolicy: codexSandboxPolicy(policy.sandbox),
       ...this.nextModel ? { model: this.nextModel } : {},
@@ -1679,10 +1679,10 @@ ${tail}` : `Could not start Codex: ${why}`, "spawn_failed");
       this.host.turnStarted();
     if (method === "serverRequest/resolved") {
       const key = String(params.requestId);
-      const pending2 = this.requests.get(key);
-      if (pending2) {
+      const pending = this.requests.get(key);
+      if (pending) {
         this.requests.delete(key);
-        pending2.abort();
+        pending.abort();
       }
       return;
     }
@@ -1692,14 +1692,14 @@ ${tail}` : `Could not start Codex: ${why}`, "spawn_failed");
     if (method === "turn/completed")
       this.host.turnEnded();
   }
-  steer(text2) {
+  steer(text) {
     const turnId = this.stream.turnId;
     if (!this.threadId || !turnId || !this.client)
       return;
     this.client.request("turn/steer", {
       threadId: this.threadId,
       expectedTurnId: turnId,
-      input: codexTextInput(text2)
+      input: codexTextInput(text)
     });
   }
   ask(rpcId, ask) {
@@ -1825,8 +1825,8 @@ ${tail}` : `Could not start Codex: ${why}`, "spawn_failed");
       return;
     const tail = this.stderrTail.join(`
 `);
-    const detail = (text2) => tail ? `${text2}
-${tail}` : text2;
+    const detail = (text) => tail ? `${text}
+${tail}` : text;
     if (error)
       return this.host.failed(detail(`Could not start Codex: ${error.message}`), "spawn_failed");
     if (code === 0 || code === null)
@@ -1880,18 +1880,18 @@ function createCodexProvider(options = {}) {
       text: "Codex is not signed in on this machine: sign in with your ChatGPT account, or enter the API's address and key, in Settings → Codex."
     },
     async start(opts) {
-      const run2 = await launch();
+      const run = await launch();
       const account = await options.signIn?.().catch(() => {
         return;
       });
       const model = opts.model ?? (menus ? await defaultModel() : null);
       const effort = menus ? opts.effort ?? (await settings()).defaultEffort : null;
-      const session = new CodexSession(opts.host, opts.name, opts.cwd, opts.permissionMode, model, account ?? null, effort, async (id) => (await offered()).find((m2) => m2.value === id));
-      const extraArgs = [...run2.args, ...opts.mcpServers?.length ? codexMcpArgs(opts.mcpServers) : []];
+      const session = new CodexSession(opts.host, opts.name, opts.cwd, opts.permissionMode, model, account ?? null, effort, async (id) => (await offered()).find((m) => m.value === id));
+      const extraArgs = [...run.args, ...opts.mcpServers?.length ? codexMcpArgs(opts.mcpServers) : []];
       session.client = new CodexClient({
         cwd: opts.cwd,
         ...extraArgs.length ? { extraArgs } : {},
-        ...options.launch ? { env: run2.env } : {},
+        ...options.launch ? { env: run.env } : {},
         onNotification: (method, params) => session.notification(method, params),
         onServerRequest: (id, method, params) => session.request(id, method, params),
         onStderr: session.stderr,
@@ -1902,21 +1902,21 @@ function createCodexProvider(options = {}) {
       return session;
     },
     oneShot: options.launch ? async (req) => {
-      let run2;
+      let run;
       try {
-        run2 = await launch();
+        run = await launch();
       } catch (e) {
         return { text: e.message, isError: true };
       }
-      return codexOneShot(req, { args: run2.args, env: run2.env, model: await defaultModel() });
+      return codexOneShot(req, { args: run.args, env: run.env, model: await defaultModel() });
     } : codexOneShot,
     ...menus ? {
       async choices() {
-        const models = narrowModels(await offered(), await listedModels()).map((m2) => ({
-          value: m2.value,
-          displayName: m2.displayName,
-          ...m2.description ? { description: m2.description } : {},
-          ...m2.efforts ? { efforts: m2.efforts } : {}
+        const models = narrowModels(await offered(), await listedModels()).map((m) => ({
+          value: m.value,
+          displayName: m.displayName,
+          ...m.description ? { description: m.description } : {},
+          ...m.efforts ? { efforts: m.efforts } : {}
         }));
         const account = await options.signIn?.().catch(() => {
           return;
@@ -1941,7 +1941,7 @@ function createCodexProvider(options = {}) {
       },
       async reportedModels() {
         const models = await offered();
-        return models.length > 0 ? models.map((m2) => m2.value) : null;
+        return models.length > 0 ? models.map((m) => m.value) : null;
       }
     } : {}
   };
@@ -2000,7 +2000,7 @@ var plugin = {
   name: "agent-codex",
   inject: ["routes", "agents", "data"],
   async apply(ctx, config) {
-    const agents2 = ctx.need("agents");
+    const agents = ctx.need("agents");
     const routes = ctx.need("routes");
     const data = ctx.need("data");
     const secrets = config.secrets(KEY_STORE);
@@ -2046,7 +2046,7 @@ ${key ?? ""}`);
         return describeSignIn({ mode: "api", apiUrl: auth.api?.url ?? null, login: null });
       return describeSignIn({ mode: "login", apiUrl: null, login: await chatgptLogin(false, false) });
     };
-    ctx.effect(() => agents2.register(createCodexProvider({
+    ctx.effect(() => agents.register(createCodexProvider({
       settings,
       launch: async () => launchFor(await effective(), (await loginStatus()).loggedIn),
       signIn: currentSignIn,
@@ -2059,14 +2059,14 @@ ${key ?? ""}`);
         await config.settings.write(parsed.patch);
       }
     })));
-    const signInChanged2 = () => {
+    const signInChanged = () => {
       forgetModels();
       signedIn = null;
       signedInAt = -Infinity;
       signInAge += 1;
-      agents2.changed?.("codex");
+      agents.changed?.("codex");
     };
-    ctx.effect(() => onSignInChange(signInChanged2));
+    ctx.effect(() => onSignInChange(signInChanged));
     const answer = async (fresh = false) => json(codexAuthView(await effective(), await chatgptLogin(fresh), await settings()));
     const getAuth = () => answer();
     const postKey = async (req) => {
@@ -2078,12 +2078,12 @@ ${key ?? ""}`);
         return json({ error: "A key is letters, digits and punctuation, with no spaces or line breaks" }, 400);
       }
       await secrets.save({ key: body.key.trim() });
-      signInChanged2();
+      signInChanged();
       return answer();
     };
     const deleteKey = async () => {
       await secrets.clear();
-      signInChanged2();
+      signInChanged();
       return answer();
     };
     const postApiDetect = async () => {
@@ -2094,7 +2094,7 @@ ${key ?? ""}`);
         await config.settings.write({ codexApiUrl: detected.url });
       if (detected.key)
         await secrets.save({ key: detected.key });
-      signInChanged2();
+      signInChanged();
       return answer();
     };
     const postApiCheck = async (req) => {
@@ -2150,7 +2150,7 @@ ${key ?? ""}`);
         return json({ error: parsed.error }, 400);
       await config.settings.write(parsed.patch);
       if ("codexAuth" in parsed.patch || "codexApiUrl" in parsed.patch)
-        signInChanged2();
+        signInChanged();
       return json(await settings());
     };
     const add = (method, pattern, handler) => ctx.effect(() => routes.add(method, pattern, guarded(handler)));
@@ -2171,10 +2171,10 @@ ${key ?? ""}`);
 };
 var host_default2 = plugin;
 export {
-  host_default2 as default,
+  DEMO_REFUSAL,
   KEY_STORE,
-  DEMO_REFUSAL
+  host_default2 as default
 };
 
-//# debugId=7A8E7BAAA2C0B60464756E2164756E21
+//# debugId=C73DB57CD889AA5364756E2164756E21
 //# sourceMappingURL=host.js.map

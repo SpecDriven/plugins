@@ -1,6 +1,6 @@
 {
   "name": "@specdriven/plugin-agent-claude",
-  "version": "1.23.1",
+  "version": "1.23.2",
   "license": "Apache-2.0",
   "description": "Claude Code in the coding agent pane, with its sign-in (your Claude account or the API) in Settings",
   "type": "module",

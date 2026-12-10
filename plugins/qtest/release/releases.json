@@ -2,6 +2,16 @@
   "plugin": "qtest",
   "releases": [
     {
+      "version": "1.0.1",
+      "file": "qtest-1.0.1.zip",
+      "sha256": "bc76c771e00846c461fab8894b84a70ca7ffe35091d5118f28330e971f21c10c",
+      "size": 20012,
+      "date": "2026-12-10",
+      "api": "1",
+      "minAppVersion": "0.1.306",
+      "notes": "Built with Bun 1.4.5; the plugin's own code is unchanged"
+    },
+    {
       "version": "1.0.0",
       "file": "qtest-1.0.0.zip",
       "sha256": "78ef47566f31c2c8b795d46b8bb91fdeffb935b8422afce8f80b8f1805cce349",

@@ -259,16 +259,16 @@ var Icon = forwardRef(({
 // plugins/qtest/node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   const iconData = typeof iconDataOrName === "string" ? toLucideIconData(iconDataOrName, iconNode, aliases) : iconDataOrName;
-  const Component2 = forwardRef(({ className, ...props }, ref) => createElement(Icon, {
+  const Component = forwardRef(({ className, ...props }, ref) => createElement(Icon, {
     ref,
     icon: iconData,
     className,
     ...props
   }));
   if (iconData.name) {
-    Component2.displayName = toPascalCase(iconData.name);
+    Component.displayName = toPascalCase(iconData.name);
   }
-  return Component2;
+  return Component;
 }
 
 // plugins/qtest/node_modules/lucide-react/dist/esm/icons/clipboard-check.mjs
@@ -1073,7 +1073,7 @@ var plugin = {
   inject: ["featureActions", "featureDialogs", "settings"],
   apply(ctx, config) {
     qtestStore.applySettings(config?.settings);
-    ctx.on("settings/changed", (state2) => qtestStore.applySettings(state2));
+    ctx.on("settings/changed", (state) => qtestStore.applySettings(state));
     ctx.effect(() => () => qtestStore.reset());
     if (typeof document !== "undefined") {
       ctx.effect(() => {
@@ -1132,5 +1132,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=64D4208FC70B2C0064756E2164756E21
+//# debugId=14F9DEB80103E64D64756E2164756E21
 //# sourceMappingURL=client.js.map

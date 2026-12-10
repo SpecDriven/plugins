@@ -5,46 +5,70 @@ if (!m)
 var host_default = m.default ?? m;
 var A = m.A;
 var AgentError = m.AgentError;
+var BODY_EXCERPT_CHARS = m.BODY_EXCERPT_CHARS;
 var EFFORT_LEVELS = m.EFFORT_LEVELS;
 var HOSTED_REFUSAL = m.HOSTED_REFUSAL;
+var QTEST_PROGRAM = m.QTEST_PROGRAM;
 var agents = m.agents;
+var bodyExcerpt = m.bodyExcerpt;
 var commitAndPush = m.commitAndPush;
 var createFeature = m.createFeature;
 var createFileDoc = m.createFileDoc;
+var escapeXml = m.escapeXml;
+var failureAttributes = m.failureAttributes;
 var fileDocDirRel = m.fileDocDirRel;
 var fileExists = m.fileExists;
 var getLogger = m.getLogger;
 var hasFileDoc = m.hasFileDoc;
 var isDemoMode = m.isDemoMode;
 var isHostedMode = m.isHostedMode;
+var isJiraIssueKey = m.isJiraIssueKey;
+var isPublishScope = m.isPublishScope;
 var json = m.json;
 var jsonlReader = m.jsonlReader;
 var listFileDocs = m.listFileDocs;
 var loadFileDoc = m.loadFileDoc;
+var moduleIdFromUrl = m.moduleIdFromUrl;
+var moduleWebUrl = m.moduleWebUrl;
 var newFileDoc = m.newFileDoc;
 var normalizeEffort = m.normalizeEffort;
 var normalizeModel = m.normalizeModel;
 var normalizePermissionMode = m.normalizePermissionMode;
+var normalizeQtestBase = m.normalizeQtestBase;
+var onQtestBase = m.onQtestBase;
+var parseJiraIssueUrl = m.parseJiraIssueUrl;
+var parseModuleUrl = m.parseModuleUrl;
+var readFeatureView = m.readFeatureView;
 var readTextFile = m.readTextFile;
 var removeAndPush = m.removeAndPush;
 var removeFileDoc = m.removeFileDoc;
+var requirementWebUrl = m.requirementWebUrl;
 var run = m.run;
+var sameQtestBase = m.sameQtestBase;
+var saveFeature = m.saveFeature;
 var saveFileDoc = m.saveFileDoc;
+var saveQtestModule = m.saveQtestModule;
+var scenarioAnchorUrl = m.scenarioAnchorUrl;
+var scenarioNumbers = m.scenarioNumbers;
+var serializeFeature = m.serializeFeature;
 var sessionWorkDir = m.sessionWorkDir;
+var siteTokens = m.siteTokens;
 var slugify = m.slugify;
+var testCaseIdFromUrl = m.testCaseIdFromUrl;
+var testCaseWebUrl = m.testCaseWebUrl;
 var titleFromFileName = m.titleFromFileName;
 var which = m.which;
 var withSpan = m.withSpan;
 var writeTextFile = m.writeTextFile;
 
-// ../../../../plugins-image-paste/plugins/agent-pi/src/cli.ts
+// plugins/agent-pi/src/cli.ts
 var PI_BIN = "pi";
 var probe = null;
 function piAvailable() {
   return probe ? probe() : which(PI_BIN) !== null;
 }
 
-// ../../../../plugins-image-paste/plugins/agent-pi/src/piChat.ts
+// plugins/agent-pi/src/piChat.ts
 import { spawn } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 var nodeSpawn = (o) => {
@@ -381,7 +405,7 @@ function piState(data) {
   return { ...name ? { model: name } : {}, ...sessionId ? { sessionId } : {} };
 }
 
-// ../../../../plugins-image-paste/plugins/agent-pi/src/provider.ts
+// plugins/agent-pi/src/provider.ts
 var PI_MISSING = "Pi CLI not found — install the `pi` command (https://pi.dev)";
 var PI_NO_PERMISSIONS = "Pi runs its own tools — SpecDriven cannot gate them, so nothing asks for permission.";
 
@@ -433,18 +457,18 @@ class PiSession {
       return;
     const tail = this.stderrTail.join(`
 `);
-    const detail = (text2) => tail ? `${text2}
-${tail}` : text2;
+    const detail = (text) => tail ? `${text}
+${tail}` : text;
     if (error)
       return this.host.failed(detail(`Could not start Pi: ${error.message}`), "spawn_failed");
     if (code === 0 || code === null)
       return this.host.ended("Pi exited.");
     this.host.failed(detail(`Pi exited with code ${code}.`));
   }
-  async send(text2, images) {
+  async send(text, images) {
     this.client.send({
       type: "prompt",
-      message: text2,
+      message: text,
       ...images?.length ? { images: images.map((image) => ({ type: "image", data: image.data, mimeType: image.mediaType })) } : {}
     });
   }
@@ -496,13 +520,13 @@ var piProvider = {
   }
 };
 
-// ../../../../plugins-image-paste/plugins/agent-pi/src/host.ts
+// plugins/agent-pi/src/host.ts
 var plugin = {
   name: "agent-pi",
   inject: ["agents"],
   apply(ctx) {
-    const agents2 = ctx.need("agents");
-    ctx.effect(() => agents2.register(piProvider));
+    const agents = ctx.need("agents");
+    ctx.effect(() => agents.register(piProvider));
   }
 };
 var host_default2 = plugin;
@@ -510,5 +534,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=DC694C66C2EB853264756E2164756E21
+//# debugId=68CA868B3E56C9CB64756E2164756E21
 //# sourceMappingURL=host.js.map

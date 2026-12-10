@@ -9,7 +9,7 @@
       "name": "event-model",
       "source": "./plugins/event-model",
       "description": "Event Models drawn on a canvas, sliced into specs — the Event Models tab, formerly built in",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "category": "modeling",
       "api": "1"
     },
@@ -17,7 +17,7 @@
       "name": "event-storming",
       "source": "./plugins/event-storming",
       "description": "Classic Event Storming: a wall of sticky notes — domain events on a timeline, commands, actors, policies, aggregates, read models, external systems and hotspots",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "modeling",
       "api": "1"
     },
@@ -25,7 +25,7 @@
       "name": "qtest",
       "source": "./plugins/qtest",
       "description": "A feature's scenarios published as qTest test cases, with the qTest token in Settings — formerly built in",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "integrations",
       "api": "1"
     },
@@ -41,7 +41,7 @@
       "name": "agent-claude",
       "source": "./plugins/agent-claude",
       "description": "Claude Code in the coding agent pane — the chat, its permissions and slash commands — with how it signs in (your Claude account or the API) in Settings",
-      "version": "1.23.1",
+      "version": "1.23.2",
       "category": "agents",
       "api": "1",
       "agent": {
@@ -53,7 +53,7 @@
       "name": "agent-codex",
       "source": "./plugins/agent-codex",
       "description": "OpenAI Codex in the coding agent pane, over the Codex CLI's app server — with how it signs in (your ChatGPT account or the API) in Settings",
-      "version": "1.5.1",
+      "version": "1.5.2",
       "category": "agents",
       "api": "1",
       "agent": {
@@ -65,7 +65,7 @@
       "name": "agent-pi",
       "source": "./plugins/agent-pi",
       "description": "Pi in the coding agent pane, over the Pi CLI's RPC mode",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "category": "agents",
       "api": "1",
       "agent": {
@@ -77,7 +77,7 @@
       "name": "agent-opencode",
       "source": "./plugins/agent-opencode",
       "description": "OpenCode in the coding agent pane, over its Agent Client Protocol server — any model it is signed in to, with permission cards for edits and commands",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "agents",
       "api": "1",
       "agent": {

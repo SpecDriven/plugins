@@ -80,8 +80,8 @@ function scenarioBlocks(body) {
       const word = step[1].toLowerCase();
       const text = step[2].trim();
       const kind = word === "and" || word === "but" ? current()?.kind ?? "given" : word;
-      const block2 = kind === current()?.kind && (word === "and" || word === "but") ? current() : open(kind);
-      block2.lines.push(`${capitalize(step[1])} ${text}`.trim());
+      const block = kind === current()?.kind && (word === "and" || word === "but") ? current() : open(kind);
+      block.lines.push(`${capitalize(step[1])} ${text}`.trim());
       continue;
     }
     const item = raw.match(LIST_LINE);
@@ -306,7 +306,7 @@ async function getModule(base, token, projectId, id) {
 }
 async function listChildModules(base, token, projectId, parentId) {
   const raw = await qtest(base, `${project(projectId)}/modules?parentId=${encodeURIComponent(parentId)}`, token);
-  return (Array.isArray(raw) ? raw : []).map((m2) => moduleInfo(base, projectId, m2));
+  return (Array.isArray(raw) ? raw : []).map((m) => moduleInfo(base, projectId, m));
 }
 async function createModule(base, token, projectId, parentId, name) {
   const raw = await qtest(base, `${project(projectId)}/modules?parentId=${encodeURIComponent(parentId)}`, token, {
@@ -448,9 +448,9 @@ async function requirementsFor(p) {
       if (!(e instanceof QtestError) || e.status === 401)
         throw e;
       const left = keys.slice(i);
-      const which2 = left.length === 1 ? `requirement for ${left[0]}` : `requirements for ${left.join(", ")}`;
+      const which = left.length === 1 ? `requirement for ${left[0]}` : `requirements for ${left.join(", ")}`;
       const without = found.length === 0 ? "without one" : "without them";
-      notice(`The qTest ${which2} could not be looked up (${e.message}); the test cases were written ${without}.`, key);
+      notice(`The qTest ${which} could not be looked up (${e.message}); the test cases were written ${without}.`, key);
       break;
     }
     if (!match.match) {
@@ -502,7 +502,7 @@ async function featureModule(p) {
       return { ...await moveModule(p.base, p.token, p.projectId, linked, p.parentId), created: false };
     }
   }
-  const same = (await listChildModules(p.base, p.token, p.projectId, p.parentId)).find((m2) => m2.name.trim().toLowerCase() === p.name.trim().toLowerCase());
+  const same = (await listChildModules(p.base, p.token, p.projectId, p.parentId)).find((m) => m.name.trim().toLowerCase() === p.name.trim().toLowerCase());
   if (same)
     return { ...same, created: false };
   return { ...await createModule(p.base, p.token, p.projectId, p.parentId, p.name), created: true };
@@ -538,8 +538,8 @@ async function deleteLeftovers(p) {
     }
   }
   if (refused.length > 0) {
-    const which2 = refused.length === 1 ? `test case ${refused[0]}` : `test cases ${refused.join(", ")}`;
-    const text = `The ${which2}, no longer a scenario of the feature, could not be deleted from the module: ${reason}`;
+    const which = refused.length === 1 ? `test case ${refused[0]}` : `test cases ${refused.join(", ")}`;
+    const text = `The ${which}, no longer a scenario of the feature, could not be deleted from the module: ${reason}`;
     p.notices.push(text);
     log.warn(text, { project_id: p.projectId, module_id: p.moduleId });
   }
@@ -760,9 +760,9 @@ var plugin = {
 };
 var host_default2 = plugin;
 export {
-  host_default2 as default,
-  PARENT_URL_KEY
+  PARENT_URL_KEY,
+  host_default2 as default
 };
 
-//# debugId=4DC882304BE0689164756E2164756E21
+//# debugId=7759D04C5D58B61064756E2164756E21
 //# sourceMappingURL=host.js.map

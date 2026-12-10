@@ -2,6 +2,16 @@
   "plugin": "agent-opencode",
   "releases": [
     {
+      "version": "1.0.1",
+      "file": "agent-opencode-1.0.1.zip",
+      "sha256": "cb67457ecef8eb4854e8c08cfc48380b2faa7d8febce403196ca0ab26d563b67",
+      "size": 14289,
+      "date": "2026-12-10",
+      "api": "1",
+      "minAppVersion": "0.1.267",
+      "notes": "Built with Bun 1.4.5; the plugin's own code is unchanged"
+    },
+    {
       "version": "1.0.0",
       "file": "agent-opencode-1.0.0.zip",
       "sha256": "dc36e6c64f586e632c3adcfff2c2358530722727cbd71c192ac8f50bc7731bed",

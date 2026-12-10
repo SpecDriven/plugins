@@ -4,27 +4,64 @@ if (!m)
   throw new Error("SpecDriven did not publish @specdriven/host for plugins");
 var host_default = m.default ?? m;
 var A = m.A;
+var AgentError = m.AgentError;
+var BODY_EXCERPT_CHARS = m.BODY_EXCERPT_CHARS;
+var EFFORT_LEVELS = m.EFFORT_LEVELS;
+var HOSTED_REFUSAL = m.HOSTED_REFUSAL;
+var QTEST_PROGRAM = m.QTEST_PROGRAM;
+var agents = m.agents;
+var bodyExcerpt = m.bodyExcerpt;
 var commitAndPush = m.commitAndPush;
 var createFeature = m.createFeature;
 var createFileDoc = m.createFileDoc;
+var escapeXml = m.escapeXml;
+var failureAttributes = m.failureAttributes;
 var fileDocDirRel = m.fileDocDirRel;
 var fileExists = m.fileExists;
 var getLogger = m.getLogger;
 var hasFileDoc = m.hasFileDoc;
+var isDemoMode = m.isDemoMode;
+var isHostedMode = m.isHostedMode;
+var isJiraIssueKey = m.isJiraIssueKey;
+var isPublishScope = m.isPublishScope;
 var json = m.json;
+var jsonlReader = m.jsonlReader;
 var listFileDocs = m.listFileDocs;
 var loadFileDoc = m.loadFileDoc;
+var moduleIdFromUrl = m.moduleIdFromUrl;
+var moduleWebUrl = m.moduleWebUrl;
 var newFileDoc = m.newFileDoc;
+var normalizeEffort = m.normalizeEffort;
+var normalizeModel = m.normalizeModel;
+var normalizePermissionMode = m.normalizePermissionMode;
+var normalizeQtestBase = m.normalizeQtestBase;
+var onQtestBase = m.onQtestBase;
+var parseJiraIssueUrl = m.parseJiraIssueUrl;
+var parseModuleUrl = m.parseModuleUrl;
+var readFeatureView = m.readFeatureView;
 var readTextFile = m.readTextFile;
 var removeAndPush = m.removeAndPush;
 var removeFileDoc = m.removeFileDoc;
+var requirementWebUrl = m.requirementWebUrl;
+var run = m.run;
+var sameQtestBase = m.sameQtestBase;
+var saveFeature = m.saveFeature;
 var saveFileDoc = m.saveFileDoc;
+var saveQtestModule = m.saveQtestModule;
+var scenarioAnchorUrl = m.scenarioAnchorUrl;
+var scenarioNumbers = m.scenarioNumbers;
+var serializeFeature = m.serializeFeature;
+var sessionWorkDir = m.sessionWorkDir;
+var siteTokens = m.siteTokens;
 var slugify = m.slugify;
+var testCaseIdFromUrl = m.testCaseIdFromUrl;
+var testCaseWebUrl = m.testCaseWebUrl;
 var titleFromFileName = m.titleFromFileName;
+var which = m.which;
 var withSpan = m.withSpan;
 var writeTextFile = m.writeTextFile;
 
-// src/storm/types.ts
+// plugins/event-storming/src/storm/types.ts
 var STORM_FORMAT = "specdriven-event-storm/1";
 var STICKY_KINDS = [
   "event",
@@ -137,7 +174,7 @@ function emptyStormFile(name) {
 }
 var MIN_AREA = { width: 160, height: 120 };
 
-// src/storm/serialize.ts
+// plugins/event-storming/src/storm/serialize.ts
 var KEY_ORDER = [
   "format",
   "name",
@@ -293,14 +330,14 @@ function importStorm(raw, name) {
   return file;
 }
 
-// src/route.ts
+// plugins/event-storming/src/route.ts
 var STORMS_FOLDER = "storms";
 var STORM_SUFFIX = ".storm.json";
 
-// src/server/storms.ts
+// plugins/event-storming/src/server/storms.ts
 import { mkdir, readdir } from "node:fs/promises";
 
-// src/server/doc.ts
+// plugins/event-storming/src/server/doc.ts
 var STORM_SCHEMA_VERSION = 1;
 function plain(value) {
   return JSON.parse(JSON.stringify(value));
@@ -331,8 +368,8 @@ function importStormDoc(file) {
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
-function keyed(list2) {
-  return list2.length > 0 && list2.every((item) => isRecord(item) && typeof item.id === "string");
+function keyed(list) {
+  return list.length > 0 && list.every((item) => isRecord(item) && typeof item.id === "string");
 }
 function at(root, path) {
   let node = root;
@@ -378,12 +415,12 @@ function set(root, path, value) {
   parent[path[path.length - 1]] = plain(value);
 }
 function reconcileList(root, path, current, target) {
-  const list2 = at(root, path);
+  const list = at(root, path);
   const wanted = new Set(target.map((item) => item.id));
   const kept = [];
   for (let i = current.length - 1;i >= 0; i--) {
     if (!wanted.has(current[i].id))
-      list2.splice(i, 1);
+      list.splice(i, 1);
     else
       kept.unshift(current[i]);
   }
@@ -391,13 +428,13 @@ function reconcileList(root, path, current, target) {
   target.forEach((item, index) => {
     const have = live.findIndex((k) => k.id === item.id);
     if (have === -1) {
-      list2.splice(index, 0, plain(item));
+      list.splice(index, 0, plain(item));
       live.splice(index, 0, item);
       return;
     }
     if (have !== index) {
-      list2.splice(have, 1);
-      list2.splice(index, 0, plain(item));
+      list.splice(have, 1);
+      list.splice(index, 0, plain(item));
       live.splice(have, 1);
       live.splice(index, 0, item);
       return;
@@ -417,7 +454,7 @@ function reconcileStorm(doc, target) {
   });
 }
 
-// src/storm/example.ts
+// plugins/event-storming/src/storm/example.ts
 var col = (i) => i * 176;
 function exampleStorm(name) {
   return normalizeStormFile({
@@ -457,7 +494,7 @@ function exampleStorm(name) {
   }, name);
 }
 
-// src/server/storms.ts
+// plugins/event-storming/src/server/storms.ts
 var log = getLogger("event-storming");
 function isStormFile(fileName) {
   return fileName.endsWith(STORM_SUFFIX);
@@ -627,7 +664,7 @@ function safe(fileName) {
   return fileName;
 }
 
-// src/server/search.ts
+// plugins/event-storming/src/server/search.ts
 var stormSearch = {
   kind: "storm",
   files: (dataDir) => stormFiles(dataDir, STORMS_FOLDER),
@@ -641,7 +678,7 @@ var stormSearch = {
   }
 };
 
-// src/storm/outline.ts
+// plugins/event-storming/src/storm/outline.ts
 function areaOf(sticky, areas) {
   const { width, height } = STICKY[sticky.kind];
   const cx = sticky.x + width / 2;
@@ -713,7 +750,7 @@ function stormOutline(file) {
 `;
 }
 
-// src/server/session.ts
+// plugins/event-storming/src/server/session.ts
 async function sessionStorms(dataDir, wanted) {
   const views = [];
   for (const fileName of new Set(wanted)) {
@@ -744,7 +781,7 @@ function stormSection(view, withSpecs) {
   };
 }
 
-// src/host.ts
+// plugins/event-storming/src/host.ts
 var guarded = (data) => (handler) => data.withDir(async (dir, req, params) => {
   try {
     return await handler(dir, req, params);
@@ -813,5 +850,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=2C3C4739BFC0E83464756E2164756E21
+//# debugId=208958182720469264756E2164756E21
 //# sourceMappingURL=host.js.map

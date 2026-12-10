@@ -2,6 +2,16 @@
   "plugin": "event-model",
   "releases": [
     {
+      "version": "2.1.1",
+      "file": "event-model-2.1.1.zip",
+      "sha256": "829da237754a54211cfbc8c1bed5f21d1474d4ddabc65eeb33b46e432b4a95b1",
+      "size": 169627,
+      "date": "2026-12-10",
+      "api": "1",
+      "minAppVersion": "0.1.87",
+      "notes": "Built with Bun 1.4.5; the plugin's own code is unchanged"
+    },
+    {
       "version": "2.1.0",
       "file": "event-model-2.1.0.zip",
       "sha256": "aef20a7a1393bcd679794c6d56b74971646a40b5c41e639ddaa6e22770326799",

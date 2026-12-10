@@ -84,7 +84,7 @@ function narrowModels(all, listed) {
     return [...all];
   const out = [];
   for (const name of listed) {
-    const row = all.find((m3) => m3.value === name) ?? all.find((m3) => m3.resolvedModel === name);
+    const row = all.find((m) => m.value === name) ?? all.find((m) => m.resolvedModel === name);
     out.push(row ?? { value: name, displayName: name, description: "" });
   }
   return out;
@@ -94,7 +94,7 @@ function inList(model, all, listed) {
     return true;
   if (all.length === 0)
     return listed.length === 0;
-  return narrowModels(all, listed).some((m3) => m3.value === model || m3.resolvedModel === model);
+  return narrowModels(all, listed).some((m) => m.value === model || m.resolvedModel === model);
 }
 
 // plugins/agent-claude/src/settings.ts
@@ -159,7 +159,7 @@ function claudeModelsOf(settings) {
   if (!all || typeof all !== "object" || Array.isArray(all))
     return null;
   const list = all.claude;
-  return Array.isArray(list) ? list.filter((m4) => typeof m4 === "string") : [];
+  return Array.isArray(list) ? list.filter((m) => typeof m === "string") : [];
 }
 function ClaudeSettings({ models = null } = {}) {
   const [info, setInfo] = useState(null);
@@ -174,9 +174,9 @@ function ClaudeSettings({ models = null } = {}) {
     if (accountKey === null)
       return;
     let live = true;
-    fetchAccountModels().then((models2) => {
+    fetchAccountModels().then((models) => {
       if (live)
-        setAccount(models2);
+        setAccount(models);
     });
     return () => {
       live = false;
@@ -401,9 +401,9 @@ function DefaultModel({
     await refresh();
   };
   if (account && account.length > 0) {
-    const menu = narrowModels(account, models ?? []).map((m4) => ({ description: "", ...m4 }));
+    const menu = narrowModels(account, models ?? []).map((m) => ({ description: "", ...m }));
     const shown = draft && inList(draft, account, models ?? []) ? draft : menu[0].value;
-    const options = menu.some((m4) => m4.value === shown) ? menu : [...menu, account.find((m4) => m4.value === shown) ?? { value: shown, displayName: shown, description: "" }];
+    const options = menu.some((m) => m.value === shown) ? menu : [...menu, account.find((m) => m.value === shown) ?? { value: shown, displayName: shown, description: "" }];
     const narrowed = models !== null && models.length > 0;
     return /* @__PURE__ */ jsxs("label", {
       className: "settings-row",
@@ -428,11 +428,11 @@ function DefaultModel({
           "aria-label": "Default Claude model",
           value: shown,
           onChange: (e) => void commit(e.target.value),
-          children: options.map((m4) => /* @__PURE__ */ jsx("option", {
-            value: m4.value,
-            title: m4.description || undefined,
-            children: accountModelLabel(m4, account)
-          }, m4.value))
+          children: options.map((m) => /* @__PURE__ */ jsx("option", {
+            value: m.value,
+            title: m.description || undefined,
+            children: accountModelLabel(m, account)
+          }, m.value))
         })
       ]
     });
@@ -461,10 +461,10 @@ function DefaultModel({
           "aria-label": "Default Claude model",
           value: shown,
           onChange: (e) => void commit(e.target.value),
-          children: options.map((m4) => /* @__PURE__ */ jsx("option", {
-            value: m4,
-            children: m4
-          }, m4))
+          children: options.map((m) => /* @__PURE__ */ jsx("option", {
+            value: m,
+            children: m
+          }, m))
         }) : /* @__PURE__ */ jsx("select", {
           "aria-label": "Default Claude model",
           value: "",
@@ -524,7 +524,7 @@ function DefaultModel({
   });
 }
 function accountModelLabel(model, account) {
-  const row = !model.description && account.find((m4) => m4.resolvedModel === model.value) || model;
+  const row = !model.description && account.find((m) => m.resolvedModel === model.value) || model;
   const name = row.description.split(" · ")[0]?.trim() || row.displayName;
   return name && name !== model.value ? `${name} — ${model.value}` : model.value;
 }
@@ -972,9 +972,9 @@ var plugin = {
 };
 var client_default2 = plugin;
 export {
-  client_default2 as default,
-  CLAUDE_SETTINGS_ORDER
+  CLAUDE_SETTINGS_ORDER,
+  client_default2 as default
 };
 
-//# debugId=567D39F219BF232164756E2164756E21
+//# debugId=BFD8D20D39AA558164756E2164756E21
 //# sourceMappingURL=client.js.map
