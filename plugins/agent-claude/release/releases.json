@@ -2,6 +2,16 @@
   "plugin": "agent-claude",
   "releases": [
     {
+      "version": "1.23.3",
+      "file": "agent-claude-1.23.3.zip",
+      "sha256": "14f1136f2d10b6b2d351f66364ab6f3d10b6598d8ebabc686a6d9c88381a3a85",
+      "size": 387717,
+      "date": "2026-12-12",
+      "api": "1",
+      "minAppVersion": "0.1.196",
+      "notes": "Agent SDK 0.3.346 (Claude Code 2.1.346)"
+    },
+    {
       "version": "1.23.2",
       "file": "agent-claude-1.23.2.zip",
       "sha256": "6d8227bf89bc0c907efd2b4a6e44a9d5a44fb8961940beaa3ccabca14544680a",
@@ -90,16 +100,6 @@
       "api": "1",
       "minAppVersion": "0.1.196",
       "notes": "The context meter moves while a turn goes on: each request that fills the window is counted"
-    },
-    {
-      "version": "1.19.1",
-      "file": "agent-claude-1.19.1.zip",
-      "sha256": "9186921cd0edf772b8db11490e4f957663c9e33be862685ea890ab43dfe590e2",
-      "size": 512428,
-      "date": "2026-11-13",
-      "api": "1",
-      "minAppVersion": "0.1.196",
-      "notes": "Settings says the API, not the API through a proxy"
     }
   ]
 }
