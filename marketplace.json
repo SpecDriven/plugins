@@ -30,6 +30,14 @@
       "api": "1"
     },
     {
+      "name": "jira",
+      "source": "./plugins/jira",
+      "description": "Jira issues read into a new feature from a folder's ⋯ menu, with a Jira token per site in Settings — formerly built in",
+      "version": "1.0.0",
+      "category": "integrations",
+      "api": "1"
+    },
+    {
       "name": "tokenless-proxy",
       "source": "./plugins/tokenless-proxy",
       "description": "Call a site with the cookies of a browser you signed in to, without holding a token: each browser session has its own profile and its own local port",
