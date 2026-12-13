@@ -2,6 +2,16 @@
   "plugin": "jira",
   "releases": [
     {
+      "version": "1.1.0",
+      "file": "jira-1.1.0.zip",
+      "sha256": "c8463624e573dd1f4deeb38a84b3bbe55c0b7444e7924b42c2f9afb481a12b28",
+      "size": 137591,
+      "date": "2026-12-13",
+      "api": "1",
+      "minAppVersion": "0.1.324",
+      "notes": "A Jira site whose own API takes no token is read through its MCP server: the server's url in Settings, streamable HTTP, signed in to at the browser with the server's OAuth"
+    },
+    {
       "version": "1.0.1",
       "file": "jira-1.0.1.zip",
       "sha256": "36146e546ad0b189b68bdb6f4c4d766cf0dccfbb523c059a4456a624a5745bcb",

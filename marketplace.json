@@ -32,8 +32,8 @@
     {
       "name": "jira",
       "source": "./plugins/jira",
-      "description": "Jira issues read into a new feature from a folder's ⋯ menu, with a Jira token per site in Settings — formerly built in",
-      "version": "1.0.1",
+      "description": "Jira issues read into a new feature from a folder's ⋯ menu, with a Jira token per site in Settings, or through the site's MCP server, signed in to at the browser",
+      "version": "1.1.0",
       "category": "integrations",
       "api": "1"
     },
