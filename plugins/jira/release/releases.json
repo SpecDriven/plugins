@@ -2,6 +2,16 @@
   "plugin": "jira",
   "releases": [
     {
+      "version": "2.0.0",
+      "file": "jira-2.0.0.zip",
+      "sha256": "8e27f033dde51b25310a68535363c68ad956f32732512d92108ff06b282282fc",
+      "size": 334189,
+      "date": "2026-12-13",
+      "api": "1",
+      "minAppVersion": "0.1.324",
+      "notes": "Jira is reached only through a Jira MCP server: the personal access token form, the pause between calls and Jira's REST API are gone (a saved token file is left untouched). New Jira tab: your open issues with the hours logged on each, an issue's worklogs, logging hours and editing or deleting your own worklogs, and a chat field that asks a model — LM Studio or any OpenAI-compatible server, or Anthropic — which shows views and proposes worklogs that are written only when you press the card's button."
+    },
+    {
       "version": "1.1.0",
       "file": "jira-1.1.0.zip",
       "sha256": "c8463624e573dd1f4deeb38a84b3bbe55c0b7444e7924b42c2f9afb481a12b28",

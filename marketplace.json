@@ -32,8 +32,8 @@
     {
       "name": "jira",
       "source": "./plugins/jira",
-      "description": "Jira issues read into a new feature from a folder's ⋯ menu, with a Jira token per site in Settings, or through the site's MCP server, signed in to at the browser",
-      "version": "1.1.0",
+      "description": "Jira through its MCP server, signed in to at the browser: a Jira tab with the hours logged on your issues, worklogs you log, and a chat with a model of your choosing (LM Studio, any OpenAI-compatible server, or Anthropic); and issues read into a new feature from a folder's ⋯ menu",
+      "version": "2.0.0",
       "category": "integrations",
       "api": "1"
     },

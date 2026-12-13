@@ -17,7 +17,7 @@
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { JiraError } from "./jira";
+import { JiraError } from "./errors";
 import { MCP_TIMEOUT_MS, logged, mcpClient, mcpFailure, mcpTools, needsSignIn } from "./mcp";
 import { forgetMcpTokens, mcpAuthProvider } from "./mcpAuth";
 import type { McpServer } from "./mcpServers";
@@ -211,4 +211,9 @@ async function listen(): Promise<{ redirectUrl: string; close(): void }> {
   });
   const { port } = server.address() as AddressInfo;
   return { redirectUrl: `http://127.0.0.1:${port}/callback`, close: () => void server.close() };
+}
+
+/** Note a server's tools, learnt while it was asked for something else. */
+export function noteMcpTools(url: string, tools: string[]): void {
+  known.set(url, { tools });
 }
