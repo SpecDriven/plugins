@@ -8,6 +8,7 @@ var AgentError = m.AgentError;
 var BODY_EXCERPT_CHARS = m.BODY_EXCERPT_CHARS;
 var EFFORT_LEVELS = m.EFFORT_LEVELS;
 var HOSTED_REFUSAL = m.HOSTED_REFUSAL;
+var MAX_PAUSE_SECONDS = m.MAX_PAUSE_SECONDS;
 var QTEST_PROGRAM = m.QTEST_PROGRAM;
 var agents = m.agents;
 var bodyExcerpt = m.bodyExcerpt;
@@ -20,10 +21,13 @@ var fileDocDirRel = m.fileDocDirRel;
 var fileExists = m.fileExists;
 var getLogger = m.getLogger;
 var hasFileDoc = m.hasFileDoc;
+var htmlToMarkdown = m.htmlToMarkdown;
 var isDemoMode = m.isDemoMode;
 var isHostedMode = m.isHostedMode;
 var isJiraIssueKey = m.isJiraIssueKey;
+var isPauseSeconds = m.isPauseSeconds;
 var isPublishScope = m.isPublishScope;
+var jiraIssueUrl = m.jiraIssueUrl;
 var json = m.json;
 var jsonlReader = m.jsonlReader;
 var listFileDocs = m.listFileDocs;
@@ -32,18 +36,21 @@ var moduleIdFromUrl = m.moduleIdFromUrl;
 var moduleWebUrl = m.moduleWebUrl;
 var newFileDoc = m.newFileDoc;
 var normalizeEffort = m.normalizeEffort;
+var normalizeJiraBase = m.normalizeJiraBase;
 var normalizeModel = m.normalizeModel;
 var normalizePermissionMode = m.normalizePermissionMode;
 var normalizeQtestBase = m.normalizeQtestBase;
 var onQtestBase = m.onQtestBase;
 var parseJiraIssueUrl = m.parseJiraIssueUrl;
 var parseModuleUrl = m.parseModuleUrl;
+var pauseBefore = m.pauseBefore;
 var readFeatureView = m.readFeatureView;
 var readTextFile = m.readTextFile;
 var removeAndPush = m.removeAndPush;
 var removeFileDoc = m.removeFileDoc;
 var requirementWebUrl = m.requirementWebUrl;
 var run = m.run;
+var sameJiraBase = m.sameJiraBase;
 var sameQtestBase = m.sameQtestBase;
 var saveFeature = m.saveFeature;
 var saveFileDoc = m.saveFileDoc;
@@ -464,7 +471,7 @@ function wrap(context, label) {
     }
   };
 }
-var launchInstalled = async ({ profileDir: profileDir2, startUrl, playwrightPath, onSettingUp }) => {
+var launchInstalled = async ({ profileDir, startUrl, playwrightPath, onSettingUp }) => {
   const runtime = { path: playwrightPath, onDownload: onSettingUp };
   const playwright = await loadPlaywright(runtime);
   const headless = process.env.TOKENLESS_PROXY_HEADLESS === "1";
@@ -472,7 +479,7 @@ var launchInstalled = async ({ profileDir: profileDir2, startUrl, playwrightPath
   let label = "";
   for (const candidate of CHANNELS) {
     try {
-      context = await playwright.chromium.launchPersistentContext(profileDir2, {
+      context = await playwright.chromium.launchPersistentContext(profileDir, {
         channel: candidate.channel,
         headless,
         args: ["--restore-last-session"],
@@ -632,19 +639,19 @@ async function answerCall(call, session, browser) {
   return returnedAnswer(response, target, session, header(call, "host"), call.method === "HEAD");
 }
 function readBody(req) {
-  return new Promise((resolve2, reject) => {
+  return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     req.on("data", (chunk) => {
       size += chunk.length;
       if (size > MAX_BODY_BYTES) {
-        resolve2(null);
+        resolve(null);
         req.destroy();
         return;
       }
       chunks.push(chunk);
     });
-    req.on("end", () => resolve2(Buffer.concat(chunks)));
+    req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
 }
@@ -670,19 +677,19 @@ function send(res, answer, head) {
 class PortInUseError extends Error {
 }
 function listen(server, port, address) {
-  return new Promise((resolve2, reject) => {
+  return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, address, () => {
       server.off("error", reject);
-      resolve2();
+      resolve();
     });
   });
 }
 function shut(server) {
-  return new Promise((resolve2) => {
+  return new Promise((resolve) => {
     if (!server.listening)
-      return resolve2();
-    server.close(() => resolve2());
+      return resolve();
+    server.close(() => resolve());
     server.closeAllConnections?.();
   });
 }
@@ -741,7 +748,7 @@ function createManager(options = {}) {
     queue = next.catch(() => {});
     return next;
   };
-  const load2 = async () => records ??= await readSessions();
+  const load = async () => records ??= await readSessions();
   const save = async (next) => {
     await writeSessions(next);
     records = next;
@@ -756,7 +763,7 @@ function createManager(options = {}) {
     };
   };
   const find = async (id) => {
-    const record = (await load2()).find((s) => s.id === id);
+    const record = (await load()).find((s) => s.id === id);
     if (!record)
       throw new NotFoundError("There is no such session.");
     return record;
@@ -806,11 +813,11 @@ function createManager(options = {}) {
   };
   return {
     async list() {
-      return (await load2()).map(view);
+      return (await load()).map(view);
     },
     create(draft) {
       return serial(async () => {
-        const existing = await load2();
+        const existing = await load();
         const record = draftSession(draft, existing, await nextPort(existing));
         await save([...existing, record]);
         return view(record);
@@ -818,7 +825,7 @@ function createManager(options = {}) {
     },
     update(id, draft) {
       return serial(async () => {
-        const existing = await load2();
+        const existing = await load();
         const record = await find(id);
         const next = patchSession(record, draft, existing);
         const state = live.get(id)?.state ?? "closed";
@@ -856,7 +863,7 @@ function createManager(options = {}) {
     },
     remove(id) {
       return serial(async () => {
-        const existing = await load2();
+        const existing = await load();
         await find(id);
         await release(id);
         live.delete(id);
@@ -948,9 +955,9 @@ var plugin = {
 };
 var host_default2 = plugin;
 export {
-  host_default2 as default,
-  ROUTE
+  ROUTE,
+  host_default2 as default
 };
 
-//# debugId=D5EA0BA5F968331B64756E2164756E21
+//# debugId=3E62D3AF8C1275D064756E2164756E21
 //# sourceMappingURL=host.js.map
