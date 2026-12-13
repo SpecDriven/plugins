@@ -90,6 +90,243 @@ var Fragment2 = m3.Fragment;
 var jsx = m3.jsx;
 var jsxs = m3.jsxs;
 
+// plugins/jira/src/ui/JiraMcp.tsx
+var SIGN_IN_POLL_MS = 2000;
+async function fetchJiraMcp() {
+  try {
+    const res = await fetch("/api/jira/mcp");
+    if (!res.ok)
+      return [];
+    return (await res.json()).servers ?? [];
+  } catch {
+    return [];
+  }
+}
+async function send(method, path, body, failed) {
+  try {
+    const res = await fetch(path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok || !data.servers)
+      return { error: data.error ?? failed };
+    return { servers: data.servers, ...data.page ? { page: data.page } : {} };
+  } catch {
+    return { error: `${failed} — is the server running?` };
+  }
+}
+var postJiraMcp = (site, url) => send("POST", "/api/jira/mcp", { site, url }, "The MCP server was not added");
+var signInJiraMcp = (site) => send("POST", "/api/jira/mcp/sign-in", { site }, "The MCP server was not reached");
+var putJiraMcpTool = (site, tool) => send("PUT", "/api/jira/mcp/tool", { site, tool }, "The tool was not saved");
+var deleteJiraMcp = (site) => send("DELETE", "/api/jira/mcp", { site }, "The MCP server was not removed");
+function isHttpUrl(text) {
+  try {
+    return /^https?:$/.test(new URL(text.trim()).protocol);
+  } catch {
+    return false;
+  }
+}
+function standing(server) {
+  if (server.page)
+    return "waiting for the sign-in in your browser";
+  return server.signedIn ? "signed in" : "not signed in";
+}
+function JiraMcp({
+  servers,
+  onChange,
+  open = (page) => void window.open(page, "_blank", "noopener")
+}) {
+  const [site, setSite] = useState("");
+  const [url, setUrl] = useState("");
+  const [status, setStatus] = useState(null);
+  const [busy, setBusy] = useState(null);
+  const cleanSite = normalizeJiraBase(site);
+  const ready = cleanSite !== null && isHttpUrl(url);
+  const waits = servers.some((s) => s.page);
+  useEffect(() => {
+    if (!waits)
+      return;
+    const timer = setInterval(() => void fetchJiraMcp().then(onChange), SIGN_IN_POLL_MS);
+    return () => clearInterval(timer);
+  }, [waits, onChange]);
+  const take = (answer) => {
+    if ("error" in answer) {
+      setStatus(answer.error);
+      return false;
+    }
+    onChange(answer.servers);
+    if (answer.page && isHttpUrl(answer.page))
+      open(answer.page);
+    return true;
+  };
+  const act = async (what, call) => {
+    setBusy(what);
+    setStatus(null);
+    const done = take(await call());
+    setBusy(null);
+    return done;
+  };
+  const add = async () => {
+    if (!ready)
+      return;
+    if (await act("add", () => postJiraMcp(cleanSite, url.trim()))) {
+      setSite("");
+      setUrl("");
+    }
+  };
+  return /* @__PURE__ */ jsxs("div", {
+    className: "paste-token confluence-tokens jira-mcp",
+    children: [
+      servers.length > 0 && /* @__PURE__ */ jsx("ul", {
+        className: "confluence-wikis jira-mcp-servers",
+        children: servers.map((s) => /* @__PURE__ */ jsxs("li", {
+          children: [
+            /* @__PURE__ */ jsxs("span", {
+              children: [
+                /* @__PURE__ */ jsx("strong", {
+                  children: s.site
+                }),
+                /* @__PURE__ */ jsxs("span", {
+                  className: "hint",
+                  children: [
+                    " ",
+                    "— through ",
+                    s.url,
+                    ", ",
+                    standing(s)
+                  ]
+                }),
+                s.page && isHttpUrl(s.page) && /* @__PURE__ */ jsxs(Fragment2, {
+                  children: [
+                    /* @__PURE__ */ jsx("br", {}),
+                    /* @__PURE__ */ jsxs("span", {
+                      className: "hint",
+                      children: [
+                        /* @__PURE__ */ jsx("a", {
+                          href: s.page,
+                          target: "_blank",
+                          rel: "noreferrer",
+                          children: "Open the sign-in page"
+                        }),
+                        " ",
+                        "if your browser did not."
+                      ]
+                    })
+                  ]
+                }),
+                s.tools && /* @__PURE__ */ jsxs(Fragment2, {
+                  children: [
+                    /* @__PURE__ */ jsx("br", {}),
+                    /* @__PURE__ */ jsxs("label", {
+                      className: "hint",
+                      children: [
+                        "Reads an issue with",
+                        " ",
+                        /* @__PURE__ */ jsxs("select", {
+                          "aria-label": `The tool that reads an issue of ${s.site}`,
+                          value: s.tool ?? "",
+                          onChange: (e) => void act(`tool ${s.site}`, () => putJiraMcpTool(s.site, e.target.value)),
+                          children: [
+                            /* @__PURE__ */ jsx("option", {
+                              value: "",
+                              children: s.tool || !s.reads ? "the tool found by its name" : `${s.reads} (found by its name)`
+                            }),
+                            s.tools.map((tool) => /* @__PURE__ */ jsx("option", {
+                              value: tool,
+                              children: tool
+                            }, tool))
+                          ]
+                        })
+                      ]
+                    }),
+                    s.reads === null && /* @__PURE__ */ jsxs(Fragment2, {
+                      children: [
+                        /* @__PURE__ */ jsx("br", {}),
+                        /* @__PURE__ */ jsx("span", {
+                          className: "error",
+                          children: s.tool ? `The server has no tool named ${s.tool} — choose another.` : "None of the server's tools is named as one that reads an issue — choose it."
+                        })
+                      ]
+                    })
+                  ]
+                }),
+                s.error && /* @__PURE__ */ jsxs(Fragment2, {
+                  children: [
+                    /* @__PURE__ */ jsx("br", {}),
+                    /* @__PURE__ */ jsx("span", {
+                      className: "error",
+                      children: s.error
+                    })
+                  ]
+                })
+              ]
+            }),
+            /* @__PURE__ */ jsx("button", {
+              className: "link",
+              disabled: busy !== null,
+              onClick: () => void act(`sign in ${s.site}`, () => signInJiraMcp(s.site)),
+              "aria-label": `${s.signedIn ? "Check" : "Sign in to"} the MCP server for ${s.site}`,
+              children: busy === `sign in ${s.site}` ? "Connecting…" : s.signedIn ? "Check" : "Sign in"
+            }),
+            /* @__PURE__ */ jsx("button", {
+              className: "link",
+              disabled: busy !== null,
+              onClick: () => void act(`remove ${s.site}`, () => deleteJiraMcp(s.site)),
+              "aria-label": `Remove the MCP server for ${s.site}`,
+              children: "Remove"
+            })
+          ]
+        }, s.site))
+      }),
+      /* @__PURE__ */ jsxs("span", {
+        className: "settings-row-hint",
+        children: [
+          servers.length > 0 ? "Add another Jira site" : "Add a Jira site",
+          " — its url and its MCP server's:"
+        ]
+      }),
+      /* @__PURE__ */ jsxs("div", {
+        className: "auth-row",
+        children: [
+          /* @__PURE__ */ jsx("input", {
+            "aria-label": "Jira url, for its MCP server",
+            className: "paste-token-host",
+            value: site,
+            onChange: (e) => setSite(e.target.value),
+            placeholder: "https://jira.acme.com"
+          }),
+          /* @__PURE__ */ jsx("input", {
+            "aria-label": "MCP server url",
+            value: url,
+            onChange: (e) => setUrl(e.target.value),
+            onKeyDown: (e) => {
+              if (e.key === "Enter")
+                add();
+            },
+            placeholder: "https://mcp.acme.com/jira/mcp"
+          }),
+          /* @__PURE__ */ jsx("button", {
+            className: "secondary",
+            disabled: busy !== null || !ready,
+            onClick: () => void add(),
+            children: busy === "add" ? "Connecting…" : "Connect"
+          })
+        ]
+      }),
+      /* @__PURE__ */ jsx("span", {
+        className: "hint",
+        children: 'The server is reached over HTTP ("transport": "http"). When it asks for a sign-in, the page opens in your browser; what signs in is kept on this device only. Nothing is ever written to Jira.'
+      }),
+      status && /* @__PURE__ */ jsx("p", {
+        className: "error",
+        children: status
+      })
+    ]
+  });
+}
+
 // plugins/jira/src/ui/JiraPause.tsx
 var DEFAULT_JIRA_PAUSE_SECONDS = 1.5;
 async function fetchJiraPause() {
@@ -307,12 +544,17 @@ function JiraTokens({ sites, onChange }) {
 // plugins/jira/src/ui/JiraSettings.tsx
 function JiraSettings() {
   const [sites, setSites] = useState([]);
+  const [servers, setServers] = useState([]);
   const [pause, setPause] = useState(DEFAULT_JIRA_PAUSE_SECONDS);
   useEffect(() => {
     let live = true;
     fetchJiraTokens().then((next) => {
       if (live)
         setSites(next);
+    });
+    fetchJiraMcp().then((next) => {
+      if (live)
+        setServers(next);
     });
     fetchJiraPause().then((next) => {
       if (live)
@@ -346,6 +588,23 @@ function JiraSettings() {
           ]
         })
       }),
+      /* @__PURE__ */ jsx("div", {
+        className: "settings-row",
+        children: /* @__PURE__ */ jsxs("span", {
+          className: "settings-row-label",
+          children: [
+            "Jira through an MCP server",
+            /* @__PURE__ */ jsx("span", {
+              className: "settings-row-hint",
+              children: "Where Jira's own API takes no token, a Jira MCP server reads the issues instead. A site listed here is read through its server, whether or not it also has a token."
+            }),
+            /* @__PURE__ */ jsx(JiraMcp, {
+              servers,
+              onChange: setServers
+            })
+          ]
+        })
+      }),
       /* @__PURE__ */ jsx(JiraPause, {
         seconds: pause,
         onSave: save
@@ -363,7 +622,7 @@ var plugin = {
     ctx.effect(() => ctx.need("settings").add({
       id: ID,
       title: "Jira",
-      hint: "Read Jira issues into a new feature, from a folder's ⋯ menu. One personal access token per Jira site, kept on this device.",
+      hint: "Read Jira issues into a new feature, from a folder's ⋯ menu. One personal access token per Jira site — or the site's MCP server, signed in to at the browser — kept on this device.",
       order: 750,
       when: ({ demo, hosted }) => !demo && !hosted,
       Component: JiraSettings
@@ -375,5 +634,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=D2EF6E1A11AC314764756E2164756E21
+//# debugId=3D83CF3047FB8E6264756E2164756E21
 //# sourceMappingURL=client.js.map
