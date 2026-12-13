@@ -19,6 +19,7 @@ import { handleApi, reloader } from "@specdriven/app/src/server/api";
 import { createFeature } from "@specdriven/app/src/server/features";
 import { JIRA_OFF } from "@specdriven/app/src/server/jiraWikiImport";
 import { readState, writeState } from "@specdriven/app/src/server/state";
+import { logSource } from "@specdriven/app/src/server/telemetry";
 import { fakeProvider } from "@specdriven/app/tests/helpers/fakeAgent";
 import { issueText } from "../src/server/issueText";
 import { LONGEST_WAIT_SECONDS, PAUSE_KEY, forgetJiraCalls, setJiraClock } from "../src/server/pace";
@@ -486,6 +487,39 @@ describe("Jira says it is being asked too often", () => {
       expect(((await call("GET", "/api/jira/tokens")).body.tokens as unknown[]).length).toBe(1);
     } finally {
       always.stop(true);
+    }
+  });
+
+  test("a wait longer than a day is a refusal with no time to try again, and the log keeps what Jira said of its limit", async () => {
+    // As a Data Center site answers an account its rate limit gives no requests: the largest number it can write.
+    const never = Bun.serve({
+      port: 0,
+      fetch: () =>
+        Response.json(
+          { message: "Rate limit exceeded." },
+          { status: 429, headers: { "Retry-After": "9223372036854775807", "X-RateLimit-Limit": "0", "X-RateLimit-Remaining": "0", "X-Other": "kept out" } },
+        ),
+    });
+    const refusedSite = `http://127.0.0.1:${never.port}`;
+    try {
+      const res = await saveToken(GOOD, refusedSite);
+      expect([res.status, res.body.error]).toEqual([
+        400,
+        "Jira's rate limit is turning this account away and names no time to try again — ask a Jira administrator.",
+      ]);
+      expect(((await call("GET", "/api/jira/tokens")).body.tokens as unknown[]).length).toBe(1);
+      // Asked once: such a wait is not sat out.
+      expect(sleeps).toEqual([]);
+      const source = logSource();
+      const lines = source.kind === "memory" ? source.lines : [];
+      const line = lines.findLast((l) => l.includes(`${refusedSite}/rest/api/2/myself`)) ?? "";
+      expect(line).toContain("WARN  [jira] Jira's rate limit is turning this account away");
+      expect(line).toContain('http.response.header.retry-after="9223372036854775807"');
+      expect(line).toContain('http.response.header.x-ratelimit-limit="0"');
+      expect(line).toContain('http.response.header.x-ratelimit-remaining="0"');
+      expect(line).not.toContain("x-other");
+    } finally {
+      never.stop(true);
     }
   });
 });

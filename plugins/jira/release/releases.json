@@ -2,6 +2,16 @@
   "plugin": "jira",
   "releases": [
     {
+      "version": "1.0.1",
+      "file": "jira-1.0.1.zip",
+      "sha256": "36146e546ad0b189b68bdb6f4c4d766cf0dccfbb523c059a4456a624a5745bcb",
+      "size": 11061,
+      "date": "2026-12-13",
+      "api": "1",
+      "minAppVersion": "0.1.324",
+      "notes": "A wait longer than a day that Jira names is said as its rate limit turning the account away, not as a number of minutes; the log keeps Retry-After and the X-RateLimit headers"
+    },
+    {
       "version": "1.0.0",
       "file": "jira-1.0.0.zip",
       "sha256": "fdb8ea3a442352aa4a85849586a1c7ba0f4e65320a33ff1023ee56a34f3a1c5a",

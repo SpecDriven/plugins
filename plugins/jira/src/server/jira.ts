@@ -8,7 +8,7 @@
 // Nothing is written to Jira.
 
 import { bodyExcerpt, failureAttributes, getLogger, jiraIssueUrl, type FailureDetails } from "@specdriven/host";
-import { LONGEST_WAIT_SECONDS, jiraClock, paced, retryAfterSeconds, waitInWords } from "./pace";
+import { LONGEST_WAIT_SECONDS, isNoWait, jiraClock, paced, retryAfterSeconds, waitInWords } from "./pace";
 
 const log = getLogger("jira");
 
@@ -23,10 +23,28 @@ export class JiraError extends Error {
   }
 }
 
-/** Record a failed call in the app's log: server errors and unreachable sites as errors, refusals as warnings. */
-function logFailure(error: JiraError): JiraError {
+/**
+ * What an answer says about the site's rate limit, as log attributes: the
+ * wait it names (`Retry-After`) and Jira Data Center's `X-RateLimit-*`
+ * headers — the allowance, what is left of it and how fast it refills.
+ */
+export function rateLimitAttributes(headers: Headers): Record<string, string> {
+  const out: Record<string, string> = {};
+  headers.forEach((value, name) => {
+    const header = name.toLowerCase();
+    if (header === "retry-after" || header.startsWith("x-ratelimit-")) out[`http.response.header.${header}`] = value;
+  });
+  return out;
+}
+
+/**
+ * Record a failed call in the app's log: server errors and unreachable
+ * sites as errors, refusals as warnings. `more` is what the answer's
+ * headers add to the details.
+ */
+function logFailure(error: JiraError, more: Record<string, string> = {}): JiraError {
   const d = error.details;
-  const attributes = d ? failureAttributes(d) : undefined;
+  const attributes = d ? { ...failureAttributes(d), ...more } : undefined;
   const serious = d?.status === undefined || d.status >= 500;
   log[serious ? "error" : "warn"](error.message, attributes);
   return error;
@@ -38,7 +56,8 @@ function logFailure(error: JiraError): JiraError {
  * many requests" and names a wait of a minute or less, the call waits that
  * long — keeping its turn, so the site's other calls wait behind it — and
  * asks once more; a second refusal, a longer wait, or none named, is the
- * failure "Jira is busy".
+ * failure "Jira is busy" — or, when the wait named is longer than a day,
+ * that Jira's rate limit is turning the account away.
  */
 export async function jiraRequest(base: string, path: string, token: string): Promise<Response> {
   const headers: Record<string, string> = {
@@ -81,7 +100,7 @@ export async function jiraRequest(base: string, path: string, token: string): Pr
       ),
     );
   }
-  if (!res.ok) throw logFailure(describeFailure(res, await answered(url, res)));
+  if (!res.ok) throw logFailure(describeFailure(res, await answered(url, res)), rateLimitAttributes(res.headers));
   return res;
 }
 
@@ -116,6 +135,10 @@ function describeFailure(res: Response, details: FailureDetails): JiraError {
   if (res.status === 404) return err("Jira reports no such issue, or the token cannot see it.", 404);
   if (res.status === 429) {
     const wait = retryAfterSeconds(res.headers.get("retry-after"), jiraClock().now());
+    // A wait of years is Jira saying "never", not "later".
+    if (isNoWait(wait)) {
+      return err("Jira's rate limit is turning this account away and names no time to try again — ask a Jira administrator.", 429);
+    }
     return err(`Jira is busy — try again in ${waitInWords(wait)}.`, 429);
   }
   return err(`Jira answered HTTP ${res.status}${detail ? `: ${detail}` : ""}`, 502);

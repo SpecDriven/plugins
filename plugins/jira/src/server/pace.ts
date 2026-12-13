@@ -17,6 +17,13 @@ export const DEFAULT_JIRA_PAUSE_SECONDS = 1.5;
 export const PAUSE_KEY = "pauseSeconds";
 /** The longest wait Jira may ask for that the plugin sits out before asking once more. */
 export const LONGEST_WAIT_SECONDS = 60;
+/**
+ * The longest wait Jira may name that is said as a time to try again. Past
+ * a day it is no wait but a refusal: a Jira Data Center site was seen to
+ * name 2^63 − 1 seconds, the largest number it can write, to an account
+ * its rate limit gives no requests.
+ */
+export const LONGEST_NAMED_WAIT_SECONDS = 24 * 60 * 60;
 
 /** Effective pause, in seconds, for a stored value: 0 is no pause, anything unusable is the default. */
 export function jiraPauseSeconds(stored: unknown): number {
@@ -94,6 +101,11 @@ export function retryAfterSeconds(header: string | null, now: number): number | 
   // An HTTP date starts with the day's name; Date.parse alone takes far more than that.
   const at = /^[A-Za-z]{3,}/.test(value) ? Date.parse(value) : Number.NaN;
   return Number.isNaN(at) ? null : Math.max(0, Math.ceil((at - now) / 1000));
+}
+
+/** Whether a wait Jira names is too long to be a time to try again (LONGEST_NAMED_WAIT_SECONDS). */
+export function isNoWait(seconds: number | null): boolean {
+  return seconds !== null && seconds > LONGEST_NAMED_WAIT_SECONDS;
 }
 
 /** A wait as the sentence says it: seconds up to a minute and a half, whole minutes after; "a minute" when Jira did not say. */
