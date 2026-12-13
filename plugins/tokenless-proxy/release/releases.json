@@ -2,6 +2,16 @@
   "plugin": "tokenless-proxy",
   "releases": [
     {
+      "version": "1.0.1",
+      "file": "tokenless-proxy-1.0.1.zip",
+      "sha256": "804e54cd4199e6315659db00a2c3d679ba48357229f3fbbeb16a2b9a28ed9938",
+      "size": 24265,
+      "date": "2026-12-13",
+      "api": "1",
+      "minAppVersion": "0.1.320",
+      "notes": "Built with Bun 1.4.5; the plugin's own code is unchanged"
+    },
+    {
       "version": "1.0.0",
       "file": "tokenless-proxy-1.0.0.zip",
       "sha256": "b1978a1aa6a4a41252ae35a0b9e94b59dd6af5681f71d5c2008fe03497004a48",
