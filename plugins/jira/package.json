@@ -1,6 +1,6 @@
 {
   "name": "@specdriven/plugin-jira",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Apache-2.0",
   "description": "Jira issues read into a new feature, with a Jira token per site in Settings",
   "type": "module",

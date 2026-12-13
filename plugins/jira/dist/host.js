@@ -106,6 +106,7 @@ ${issue.comments.map((c) => `${c.author ? `${c.author}: ` : ""}${md(c.html)}`).j
 var DEFAULT_JIRA_PAUSE_SECONDS = 1.5;
 var PAUSE_KEY = "pauseSeconds";
 var LONGEST_WAIT_SECONDS = 60;
+var LONGEST_NAMED_WAIT_SECONDS = 24 * 60 * 60;
 function jiraPauseSeconds(stored) {
   return isPauseSeconds(stored) ? stored : DEFAULT_JIRA_PAUSE_SECONDS;
 }
@@ -152,6 +153,9 @@ function retryAfterSeconds(header, now) {
   const at = /^[A-Za-z]{3,}/.test(value) ? Date.parse(value) : Number.NaN;
   return Number.isNaN(at) ? null : Math.max(0, Math.ceil((at - now) / 1000));
 }
+function isNoWait(seconds) {
+  return seconds !== null && seconds > LONGEST_NAMED_WAIT_SECONDS;
+}
 function waitInWords(seconds) {
   if (seconds === null)
     return "a minute";
@@ -174,9 +178,18 @@ class JiraError extends Error {
     this.details = details;
   }
 }
-function logFailure(error) {
+function rateLimitAttributes(headers) {
+  const out = {};
+  headers.forEach((value, name) => {
+    const header = name.toLowerCase();
+    if (header === "retry-after" || header.startsWith("x-ratelimit-"))
+      out[`http.response.header.${header}`] = value;
+  });
+  return out;
+}
+function logFailure(error, more = {}) {
   const d = error.details;
-  const attributes = d ? failureAttributes(d) : undefined;
+  const attributes = d ? { ...failureAttributes(d), ...more } : undefined;
   const serious = d?.status === undefined || d.status >= 500;
   log[serious ? "error" : "warn"](error.message, attributes);
   return error;
@@ -216,7 +229,7 @@ async function jiraRequest(base, path, token) {
     throw logFailure(new JiraError("Jira redirected the request — check the site url, and that the token is a personal access token", 401, { ...await answered(url, res), location: res.headers.get("location") ?? undefined }));
   }
   if (!res.ok)
-    throw logFailure(describeFailure(res, await answered(url, res)));
+    throw logFailure(describeFailure(res, await answered(url, res)), rateLimitAttributes(res.headers));
   return res;
 }
 async function answered(url, res) {
@@ -248,6 +261,9 @@ function describeFailure(res, details) {
     return err("Jira reports no such issue, or the token cannot see it.", 404);
   if (res.status === 429) {
     const wait = retryAfterSeconds(res.headers.get("retry-after"), jiraClock().now());
+    if (isNoWait(wait)) {
+      return err("Jira's rate limit is turning this account away and names no time to try again — ask a Jira administrator.", 429);
+    }
     return err(`Jira is busy — try again in ${waitInWords(wait)}.`, 429);
   }
   return err(`Jira answered HTTP ${res.status}${detail ? `: ${detail}` : ""}`, 502);
@@ -419,5 +435,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=AE79BCC31E96827964756E2164756E21
+//# debugId=162601ADEBBC631664756E2164756E21
 //# sourceMappingURL=host.js.map

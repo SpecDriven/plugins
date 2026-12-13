@@ -7,7 +7,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   DEFAULT_JIRA_PAUSE_SECONDS,
+  LONGEST_NAMED_WAIT_SECONDS,
   forgetJiraCalls,
+  isNoWait,
   jiraClock,
   jiraPauseSeconds,
   paced,
@@ -134,4 +136,14 @@ test("a wait Jira names is read from seconds or a date, and said in seconds or m
     "10 minutes",
     "61 minutes",
   ]);
+});
+
+test("a wait Jira names that is longer than a day is no wait", () => {
+  // The largest number Jira can write, as one site named it: 292 billion years.
+  const never = retryAfterSeconds("9223372036854775807", now);
+  expect(never).toBe(2 ** 63);
+  expect(isNoWait(never)).toBe(true);
+  expect(isNoWait(retryAfterSeconds(new Date(now + 2 * 24 * 60 * 60 * 1000).toUTCString(), now))).toBe(true);
+  // A day exactly is still a time to try again, and so is no wait named.
+  expect([null, 0, 600, LONGEST_NAMED_WAIT_SECONDS, LONGEST_NAMED_WAIT_SECONDS + 1].map(isNoWait)).toEqual([false, false, false, false, true]);
 });

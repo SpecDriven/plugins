@@ -25,7 +25,10 @@ What it adds to the app:
   until you change it, 0 for none). When Jira answers "too many requests"
   and names a wait of a minute or less, the plugin waits and asks once
   more; otherwise the import ends saying Jira is busy and when to try
-  again.
+  again. A wait longer than a day is not said as a time: Jira's rate limit
+  is turning the account away, which is a Jira administrator's to change.
+  The app's log keeps what Jira said of its limit (`Retry-After` and the
+  `X-RateLimit-*` headers).
 - The routes behind them: `GET|POST|DELETE /api/jira/tokens` and
   `GET|PUT /api/jira/pause`. Not in the demo or the hosted app.
 
