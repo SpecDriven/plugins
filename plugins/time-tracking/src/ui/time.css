@@ -1,0 +1,354 @@
+/* The Time tracking tab. The app's own classes carry the layout (the page
+   shell, the sidebar rows, the buttons); what is here is the day's three
+   figures, the time-per-task bars and the activity table. */
+
+.tt-pane .app-page-body {
+  padding-top: 0.5rem;
+}
+
+.tt-pane .page-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tt-content {
+  max-width: 56rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.tt-content p {
+  margin: 0;
+}
+
+.tt-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.82rem;
+  color: var(--text-1);
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+}
+
+.tt-problem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.tt-content .tt-note {
+  margin-top: -0.5rem;
+}
+
+/* ---- The day's figures ---- */
+
+.tt-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.tt-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.8rem 0.95rem;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.tt-stat-value {
+  font-size: 1.4rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+.tt-stat-label {
+  font-size: 0.78rem;
+  color: var(--text-2);
+}
+
+.tt-stat-hint {
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+
+/* ---- Time per task ---- */
+
+.tt-heading {
+  margin: 0 0 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.tt-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.tt-heading-row .tt-heading {
+  margin: 0;
+}
+
+.tt-heading-row .btn {
+  font-size: 0.78rem;
+}
+
+.tt-tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.tt-task {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.tt-task-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.tt-task-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-1);
+  text-decoration: none;
+}
+
+a.tt-task-name:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.tt-task-time {
+  flex: none;
+  margin-left: auto;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+}
+
+.tt-chip {
+  flex: none;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.6875rem;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.tt-chip-warn {
+  color: var(--danger-fg);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.tt-bar {
+  display: block;
+  height: 0.4rem;
+  background: var(--surface-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.tt-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.tt-task-sub {
+  font-size: 0.72rem;
+  color: var(--text-3);
+}
+
+/* ---- The activities ---- */
+
+.tt-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.82rem;
+}
+
+.tt-table th {
+  padding: 0 0.5rem 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-align: left;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.tt-table td {
+  padding: 0.45rem 0.5rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+
+.tt-table th:first-child,
+.tt-table td:first-child {
+  padding-left: 0;
+}
+
+.tt-table th:last-child,
+.tt-table td:last-child {
+  padding-right: 0;
+}
+
+.tt-table .tt-col-time {
+  width: 5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.tt-table .tt-col-task {
+  width: 17rem;
+}
+
+.tt-activity {
+  min-width: 0;
+}
+
+.tt-app,
+.tt-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-app {
+  font-weight: 500;
+  color: var(--text-1);
+}
+
+.tt-title {
+  font-size: 0.76rem;
+  color: var(--text-2);
+}
+
+.tt-link {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.app-page select.tt-picker {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.8rem;
+}
+
+.app-page select.tt-picker-undecided {
+  color: var(--text-3);
+}
+
+.tt-by {
+  flex: none;
+  display: inline-flex;
+  width: 0.9rem;
+  color: var(--accent);
+}
+
+.tt-content .tt-short {
+  margin-top: 0.6rem;
+}
+
+/* ---- The sidebar ---- */
+
+.tt-jump input[type="date"] {
+  width: 100%;
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  font-size: 0.8rem;
+  color: var(--text-1);
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.tt-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tt-entry-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-entry-time {
+  flex: none;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.tt-dot {
+  flex: none;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid var(--border-strong);
+}
+
+.tt-dot-linked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* ---- Settings → Time tracking ---- */
+
+.tt-service {
+  color: var(--status-published);
+}
+
+.tt-service-down {
+  color: var(--danger-fg);
+}
+
+@media (max-width: 640px) {
+  .tt-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .tt-table .tt-col-task {
+    width: 9.5rem;
+  }
+}

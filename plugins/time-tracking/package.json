@@ -1,0 +1,53 @@
+{
+  "name": "@specdriven/plugin-time-tracking",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "description": "A day's computer activity from ActivityWatch, linked to tasks by a local model in LM Studio",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./dist/host.js",
+    "./client": "./dist/client.js"
+  },
+  "scripts": {
+    "build": "specdriven plugin build",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "specdriven": {
+    "id": "time-tracking",
+    "api": "1",
+    "displayName": "Time tracking",
+    "description": "The time each task took: a day's computer activity read from ActivityWatch and linked to the Tasks tab's tasks by a local model in LM Studio, to correct by hand",
+    "host": "./dist/host.js",
+    "client": "./dist/client.js",
+    "src": {
+      "host": "./src/host.ts",
+      "client": "./src/client.tsx"
+    },
+    "minAppVersion": "0.1.324",
+    "defaultEnabled": true,
+    "paths": [
+      "/time-tracking"
+    ],
+    "permissions": [
+      "data:read",
+      "settings:write",
+      "network:connect"
+    ]
+  },
+  "dependencies": {
+    "lucide-react": "^1.39.0"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "^5"
+  }
+}

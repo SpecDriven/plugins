@@ -46,6 +46,14 @@
       "api": "1"
     },
     {
+      "name": "time-tracking",
+      "source": "./plugins/time-tracking",
+      "description": "The time each task took: a day's computer activity read from ActivityWatch and linked to the Tasks tab's tasks by a local model in LM Studio, to correct by hand",
+      "version": "1.0.0",
+      "category": "integrations",
+      "api": "1"
+    },
+    {
       "name": "hello-tab",
       "source": "./plugins/hello-tab",
       "description": "A sample tab: the scaffold `specdriven plugin new` writes, built to dist/",
