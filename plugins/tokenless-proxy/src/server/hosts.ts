@@ -44,11 +44,23 @@ export function hostAllowed(url: URL, hosts: readonly string[]): boolean {
 /**
  * The url a request to the port names: everything after the first slash,
  * query included. `https:/host/…` is read as `https://host/…`, since some
- * clients fold the two slashes into one. Null when it is not an absolute
- * http or https url, or carries a user name or password.
+ * clients fold the two slashes into one. A client that percent-encodes the
+ * url as a path segment is read too: `https%3A//host/…` (only the colon
+ * encoded) has its colon decoded and the rest kept as sent, and
+ * `https%3A%2F%2Fhost%2F…` (the whole url encoded) is decoded once. Null
+ * when it is not an absolute http or https url, or carries a user name or
+ * password.
  */
 export function parseTarget(requestUrl: string): URL | null {
-  const raw = requestUrl.replace(/^\/+/, "").replace(/^(https?):\/(?!\/)/i, "$1://");
+  let raw = requestUrl.replace(/^\/+/, "");
+  if (/^https?%3A%2F/i.test(raw)) {
+    try {
+      raw = decodeURIComponent(raw);
+    } catch {
+      return null;
+    }
+  }
+  raw = raw.replace(/^(https?)%3A/i, "$1:").replace(/^(https?):\/(?!\/)/i, "$1://");
   if (!/^https?:\/\//i.test(raw)) return null;
   let url: URL;
   try {

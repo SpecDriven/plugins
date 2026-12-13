@@ -78,6 +78,28 @@ test("a url whose two slashes a client folded into one is still read", () => {
   expect(parseTarget("/https://me:secret@portal.example.com/")).toBeNull();
 });
 
+test("a url a client percent-encoded is still read", () => {
+  // Only the colon encoded: the rest, its own escapes included, is kept as sent.
+  expect(parseTarget("/https%3A//portal.example.com/api/a%2Fb?q=a%20b")!.href).toBe(
+    "https://portal.example.com/api/a%2Fb?q=a%20b",
+  );
+  expect(parseTarget("/HTTPS%3a//portal.example.com/x")!.href).toBe("https://portal.example.com/x");
+  expect(parseTarget("/https%3A/portal.example.com/x")!.href).toBe("https://portal.example.com/x");
+  // The whole url encoded as one segment: decoded once.
+  expect(parseTarget("/https%3A%2F%2Fportal.example.com%2Fapi%2Fitems%3Fq%3Da%2520b")!.href).toBe(
+    "https://portal.example.com/api/items?q=a%20b",
+  );
+  expect(parseTarget("/https%3A%2F%2Fportal.example.com%2F%E0%A4%A")).toBeNull();
+  expect(parseTarget("/https%3A%2F%2Fme%3Asecret%40portal.example.com%2F")).toBeNull();
+});
+
+test("a request whose url's colon is encoded reaches the site", async () => {
+  const { browser, requests } = browserOf(() => response(200, "{}"));
+  const answer = await answerCall(incoming("/https%3A//portal.example.com/api/items"), session, browser);
+  expect(answer.status).toBe(200);
+  expect(requests[0]!.url).toBe("https://portal.example.com/api/items");
+});
+
 test("a request that names no url is told how to call the port", async () => {
   const { browser, requests } = browserOf(() => response(200));
   const answer = await answerCall(incoming("/api/items"), session, browser);

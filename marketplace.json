@@ -41,7 +41,7 @@
       "name": "tokenless-proxy",
       "source": "./plugins/tokenless-proxy",
       "description": "Call a site with the cookies of a browser you signed in to, without holding a token: each browser session has its own profile and its own local port",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "category": "integrations",
       "api": "1"
     },

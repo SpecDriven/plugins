@@ -40,6 +40,7 @@ curl 'http://localhost:8888/https://portal.example.com/api/items?page=2'
 curl -X POST -H 'Content-Type: application/json' -d '{"name":"x"}' http://localhost:8888/https://portal.example.com/api/items
 ```
 
+- A client that percent-encodes the url is understood too: `/https%3A//portal.example.com/…` (the colon encoded, the rest taken as sent) and `/https%3A%2F%2Fportal.example.com%2F…` (the whole url encoded, decoded once).
 - The method, the body and your headers are passed on. `User-Agent` is the browser's, so the site sees the browser it gave the sign-in to.
 - The answer is the site's, status and headers, minus `Set-Cookie`.
 - A redirect is not followed. Its `Location` comes back pointing through the port when the target is one of the session's hosts, so `curl -L` keeps working. A redirect to any other host is returned as the site wrote it; when that host is a sign-in page, the session has expired: open the browser and sign in again.

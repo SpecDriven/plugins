@@ -2,6 +2,16 @@
   "plugin": "tokenless-proxy",
   "releases": [
     {
+      "version": "1.1.1",
+      "file": "tokenless-proxy-1.1.1.zip",
+      "sha256": "c493a76d068796af4e0c7c08bc97479accd57450d1ac1682d36a9eb5c6c8cb12",
+      "size": 29217,
+      "date": "2026-12-13",
+      "api": "1",
+      "minAppVersion": "0.1.320",
+      "notes": "A url a client percent-encoded after the port (https%3A//… or https%3A%2F%2F…) is read, no longer refused as naming no url"
+    },
+    {
       "version": "1.1.0",
       "file": "tokenless-proxy-1.1.0.zip",
       "sha256": "f5fee7672bd28a0100baaed79680dedab0b8bf95f38891400c0945ca569b1094",
