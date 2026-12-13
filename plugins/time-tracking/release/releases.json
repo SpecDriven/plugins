@@ -1,0 +1,15 @@
+{
+  "plugin": "time-tracking",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "file": "time-tracking-1.0.0.zip",
+      "sha256": "477a021debfd1fc0d56d30875685d0bd11ed7b0f645a486d9d8bd52c32c6aca3",
+      "size": 27688,
+      "date": "2026-12-13",
+      "api": "1",
+      "minAppVersion": "0.1.324",
+      "notes": "A day's activity from ActivityWatch, linked to tasks by a model in LM Studio"
+    }
+  ]
+}
