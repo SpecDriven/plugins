@@ -324,8 +324,24 @@ var __iconData3 = {
 };
 __iconData3.node;
 var Cable = createLucideIcon(__iconData3);
-// plugins/tokenless-proxy/node_modules/lucide-react/dist/esm/icons/copy.mjs
+// plugins/tokenless-proxy/node_modules/lucide-react/dist/esm/icons/chevron-down.mjs
 var __iconData4 = {
+  name: "chevron-down",
+  size: 24,
+  node: [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]]
+};
+__iconData4.node;
+var ChevronDown = createLucideIcon(__iconData4);
+// plugins/tokenless-proxy/node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
+var __iconData5 = {
+  name: "chevron-right",
+  size: 24,
+  node: [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]]
+};
+__iconData5.node;
+var ChevronRight = createLucideIcon(__iconData5);
+// plugins/tokenless-proxy/node_modules/lucide-react/dist/esm/icons/copy.mjs
+var __iconData6 = {
   name: "copy",
   size: 24,
   node: [
@@ -333,10 +349,10 @@ var __iconData4 = {
     ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
   ]
 };
-__iconData4.node;
-var Copy = createLucideIcon(__iconData4);
+__iconData6.node;
+var Copy = createLucideIcon(__iconData6);
 // plugins/tokenless-proxy/node_modules/lucide-react/dist/esm/icons/play.mjs
-var __iconData5 = {
+var __iconData7 = {
   name: "play",
   size: 24,
   node: [
@@ -349,16 +365,16 @@ var __iconData5 = {
     ]
   ]
 };
-__iconData5.node;
-var Play = createLucideIcon(__iconData5);
+__iconData7.node;
+var Play = createLucideIcon(__iconData7);
 // plugins/tokenless-proxy/node_modules/lucide-react/dist/esm/icons/square.mjs
-var __iconData6 = {
+var __iconData8 = {
   name: "square",
   size: 24,
   node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
 };
-__iconData6.node;
-var Square = createLucideIcon(__iconData6);
+__iconData8.node;
+var Square = createLucideIcon(__iconData8);
 // specdriven-shim:@specdriven/client
 var m2 = globalThis.__specdriven?.modules?.["@specdriven/client"];
 if (!m2)
@@ -573,6 +589,185 @@ var proxy_default = `/* The Tokenless proxy tab. The app's own classes carry the
   display: flex;
   gap: 0.5rem;
 }
+
+/* Recent calls: a row per call, its request and answer under it when opened. */
+
+.tp-traces {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tp-traces p {
+  margin: 0;
+}
+
+.tp-traces-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tp-traces-head h2 {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.tp-trace-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  max-height: 32rem;
+  overflow-y: auto;
+}
+
+.tp-trace-list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.tp-trace-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tp-trace-row:hover,
+.tp-trace-list > li.open > .tp-trace-row {
+  background: var(--surface-2);
+}
+
+.tp-trace-row svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.tp-trace-time,
+.tp-trace-ms {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.tp-trace-method {
+  flex: none;
+  width: 3.6rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.tp-trace-status {
+  flex: none;
+  min-width: 2.2rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.tp-trace-status-2xx {
+  color: var(--status-published);
+}
+
+.tp-trace-status-3xx {
+  color: var(--status-proposed);
+}
+
+.tp-trace-status-4xx,
+.tp-trace-status-5xx,
+.tp-trace-status-proxy {
+  color: var(--danger-solid);
+}
+
+.tp-trace-by {
+  font-family: inherit;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.tp-trace-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+
+.tp-trace-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0.6rem 0.8rem 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.tp-trace-message {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.tp-trace-message h3 {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.tp-trace-line {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+.tp-trace-headers {
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.tp-trace-headers th,
+.tp-trace-headers td {
+  padding: 0.1rem 0.8rem 0.1rem 0;
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.tp-trace-headers th {
+  font-weight: 500;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.tp-trace-headers td {
+  color: var(--text-1);
+}
+
+.tp-trace-body {
+  max-height: 24rem;
+  overflow: auto;
+}
+
+.tp-trace-headers tr.tp-trace-dropped th,
+.tp-trace-headers tr.tp-trace-dropped td {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
 `;
 
 // plugins/tokenless-proxy/src/route.ts
@@ -722,6 +917,85 @@ function useProxyWatch() {
   useEffect(() => proxy.watch(), []);
 }
 
+// plugins/tokenless-proxy/src/server/traces.ts
+var TRACE_BODY_BYTES = 256 * 1024;
+var TRACE_BUDGET_BYTES = 16 * 1024 * 1024;
+var decoder = new TextDecoder("utf-8", { fatal: true });
+
+// plugins/tokenless-proxy/src/ui/traces.ts
+var POLL_MS2 = 2000;
+var EMPTY2 = { traces: [], loaded: false, error: null };
+function useTraces(sessionId) {
+  const [state, setState] = useState(EMPTY2);
+  const load = useCallback(async () => {
+    try {
+      const { traces } = await call(`${ROUTE}/${sessionId}/traces`);
+      setState((s) => s.loaded && s.error === null && JSON.stringify(s.traces) === JSON.stringify(traces) ? s : { traces, loaded: true, error: null });
+    } catch (e) {
+      const error = e.message;
+      setState((s) => s.loaded && s.error === error ? s : { ...s, loaded: true, error });
+    }
+  }, [sessionId]);
+  useEffect(() => {
+    setState(EMPTY2);
+    load();
+    const timer = setInterval(() => void load(), POLL_MS2);
+    return () => clearInterval(timer);
+  }, [load]);
+  const clear = useCallback(async () => {
+    try {
+      await call(`${ROUTE}/${sessionId}/traces`, { method: "DELETE" });
+      setState({ traces: [], loaded: true, error: null });
+    } catch (e) {
+      toast.error(e.message);
+    }
+  }, [sessionId]);
+  return { ...state, clear };
+}
+async function fetchTrace(sessionId, traceId) {
+  const { trace } = await call(`${ROUTE}/${sessionId}/traces/${traceId}`);
+  return trace;
+}
+function shortUrl(url) {
+  try {
+    const u = new URL(url);
+    return `${u.host}${u.pathname}${u.search}`;
+  } catch {
+    return url;
+  }
+}
+function sizeLabel(bytes) {
+  if (bytes < 1024)
+    return `${bytes} B`;
+  const tenths = (unit) => Math.round(bytes * 10 / unit) / 10;
+  if (bytes < 1024 * 1024)
+    return `${tenths(1024)} KB`;
+  return `${tenths(1024 * 1024)} MB`;
+}
+function statusClass(trace) {
+  if (trace.refused !== undefined)
+    return "proxy";
+  return `${Math.floor(trace.status / 100)}xx`;
+}
+function bodyText(body, headers) {
+  if (body.binary || body.text === undefined)
+    return null;
+  const type = headers.find(([n]) => n.toLowerCase() === "content-type")?.[1] ?? "";
+  if (!body.truncated && /[/+]json\b/i.test(type)) {
+    try {
+      return JSON.stringify(JSON.parse(body.text), null, 2);
+    } catch {}
+  }
+  return body.text;
+}
+function bodyNote(body) {
+  if (body.binary)
+    return `Binary, ${sizeLabel(body.size)}.`;
+  if (body.truncated)
+    return `The first ${sizeLabel(TRACE_BODY_BYTES)} of ${sizeLabel(body.size)}.`;
+  return null;
+}
+
 // specdriven-shim:react/jsx-runtime
 var m3 = globalThis.__specdriven?.modules?.["react/jsx-runtime"];
 if (!m3)
@@ -730,6 +1004,212 @@ var jsx_runtime_default = m3.default ?? m3;
 var Fragment2 = m3.Fragment;
 var jsx = m3.jsx;
 var jsxs = m3.jsxs;
+
+// plugins/tokenless-proxy/src/ui/TracesPanel.tsx
+function TracesPanel({ session }) {
+  const { traces, loaded, error, clear } = useTraces(session.id);
+  const [open, setOpen] = useState(null);
+  return /* @__PURE__ */ jsxs("section", {
+    className: "tp-traces",
+    "aria-label": "Recent calls",
+    children: [
+      /* @__PURE__ */ jsxs("div", {
+        className: "tp-traces-head",
+        children: [
+          /* @__PURE__ */ jsx("h2", {
+            children: "Recent calls"
+          }),
+          /* @__PURE__ */ jsx("span", {
+            className: "tp-spacer"
+          }),
+          traces.length > 0 && /* @__PURE__ */ jsx("button", {
+            type: "button",
+            className: "btn btn-secondary",
+            onClick: () => void clear().then(() => setOpen(null)),
+            children: "Clear"
+          })
+        ]
+      }),
+      error && /* @__PURE__ */ jsx("p", {
+        className: "error",
+        children: error
+      }),
+      loaded && !error && traces.length === 0 && /* @__PURE__ */ jsxs("p", {
+        className: "hint",
+        children: [
+          "No calls yet. Calls through port ",
+          session.port,
+          " show here, newest first, until the app restarts."
+        ]
+      }),
+      traces.length > 0 && /* @__PURE__ */ jsx("ul", {
+        className: "tp-trace-list",
+        children: traces.map((t) => /* @__PURE__ */ jsxs("li", {
+          className: open === t.id ? "open" : undefined,
+          children: [
+            /* @__PURE__ */ jsx(TraceRow, {
+              trace: t,
+              open: open === t.id,
+              onToggle: () => setOpen((o) => o === t.id ? null : t.id)
+            }),
+            open === t.id && /* @__PURE__ */ jsx(TraceDetail, {
+              sessionId: session.id,
+              traceId: t.id
+            })
+          ]
+        }, t.id))
+      })
+    ]
+  });
+}
+function TraceRow({ trace, open, onToggle }) {
+  const kind = statusClass(trace);
+  return /* @__PURE__ */ jsxs("button", {
+    type: "button",
+    className: "tp-trace-row",
+    "aria-expanded": open,
+    title: trace.refused ?? trace.url,
+    onClick: onToggle,
+    children: [
+      open ? /* @__PURE__ */ jsx(ChevronDown, {
+        size: 13,
+        "aria-hidden": "true"
+      }) : /* @__PURE__ */ jsx(ChevronRight, {
+        size: 13,
+        "aria-hidden": "true"
+      }),
+      /* @__PURE__ */ jsx("span", {
+        className: "tp-trace-time",
+        children: new Date(trace.at).toLocaleTimeString()
+      }),
+      /* @__PURE__ */ jsx("span", {
+        className: "tp-trace-method",
+        children: trace.method
+      }),
+      /* @__PURE__ */ jsxs("span", {
+        className: `tp-trace-status tp-trace-status-${kind}`,
+        children: [
+          trace.status,
+          kind === "proxy" && /* @__PURE__ */ jsx("span", {
+            className: "tp-trace-by",
+            children: " proxy"
+          })
+        ]
+      }),
+      /* @__PURE__ */ jsx("span", {
+        className: "tp-trace-url",
+        children: shortUrl(trace.url)
+      }),
+      /* @__PURE__ */ jsxs("span", {
+        className: "tp-trace-ms",
+        children: [
+          trace.ms,
+          " ms"
+        ]
+      })
+    ]
+  });
+}
+function TraceDetail({ sessionId, traceId }) {
+  const [trace, setTrace] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    let current = true;
+    fetchTrace(sessionId, traceId).then((t) => current && setTrace(t), (e) => current && setError(e.message));
+    return () => {
+      current = false;
+    };
+  }, [sessionId, traceId]);
+  if (error)
+    return /* @__PURE__ */ jsx("p", {
+      className: "error tp-trace-detail",
+      children: error
+    });
+  if (!trace)
+    return /* @__PURE__ */ jsx("p", {
+      className: "hint tp-trace-detail",
+      children: "Loading…"
+    });
+  const { request, response } = trace;
+  return /* @__PURE__ */ jsxs("div", {
+    className: "tp-trace-detail",
+    children: [
+      trace.refused && /* @__PURE__ */ jsxs("p", {
+        className: "error",
+        children: [
+          "Answered by the proxy: ",
+          trace.refused
+        ]
+      }),
+      /* @__PURE__ */ jsx(Message, {
+        title: "Request",
+        line: `${request.method} ${request.url}`,
+        message: request,
+        dimmed: request.notPassedOn,
+        note: request.notPassedOn ? "Greyed headers were not passed on to the site. The browser sets its own Host, User-Agent and length, and adds its cookies; those are not shown." : "The browser adds its cookies and its User-Agent; they are not shown."
+      }),
+      /* @__PURE__ */ jsx(Message, {
+        title: trace.refused ? "Answer (the proxy’s)" : "Response",
+        line: `${response.status}${response.statusText ? ` ${response.statusText}` : ""} · ${trace.ms} ms · ${sizeLabel(response.body.size)}`,
+        message: response
+      })
+    ]
+  });
+}
+function Message({
+  title,
+  line,
+  message,
+  note,
+  dimmed = []
+}) {
+  const text = bodyText(message.body, message.headers);
+  const about = bodyNote(message.body);
+  return /* @__PURE__ */ jsxs("div", {
+    className: "tp-trace-message",
+    children: [
+      /* @__PURE__ */ jsx("h3", {
+        children: title
+      }),
+      /* @__PURE__ */ jsx("p", {
+        className: "tp-trace-line",
+        children: line
+      }),
+      message.headers.length > 0 && /* @__PURE__ */ jsx("table", {
+        className: "tp-trace-headers",
+        children: /* @__PURE__ */ jsx("tbody", {
+          children: message.headers.map(([name, value], i) => /* @__PURE__ */ jsxs("tr", {
+            className: dimmed.includes(name.toLowerCase()) ? "tp-trace-dropped" : undefined,
+            children: [
+              /* @__PURE__ */ jsx("th", {
+                scope: "row",
+                children: name
+              }),
+              /* @__PURE__ */ jsx("td", {
+                children: value
+              })
+            ]
+          }, i))
+        })
+      }),
+      note && /* @__PURE__ */ jsx("p", {
+        className: "hint",
+        children: note
+      }),
+      about && /* @__PURE__ */ jsx("p", {
+        className: "hint",
+        children: about
+      }),
+      text ? /* @__PURE__ */ jsx("pre", {
+        className: "tp-code tp-trace-body",
+        children: text
+      }) : !about && /* @__PURE__ */ jsx("p", {
+        className: "hint",
+        children: "No body."
+      })
+    ]
+  });
+}
 
 // plugins/tokenless-proxy/src/ui/ProxyPane.tsx
 function spaClick(e, go) {
@@ -972,6 +1452,9 @@ function SessionForm({ session, confirm, onClosed }) {
                   children: "This session allows no hosts yet, so every call is refused. Add the site’s host below."
                 })
               ]
+            }),
+            /* @__PURE__ */ jsx(TracesPanel, {
+              session
             }),
             /* @__PURE__ */ jsxs("form", {
               className: "tp-form",
@@ -1306,5 +1789,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=7739AE4C99C140DB64756E2164756E21
+//# debugId=03F5761CEC22376964756E2164756E21
 //# sourceMappingURL=client.js.map

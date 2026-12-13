@@ -114,6 +114,21 @@ const plugin: Plugin<Context, HostConfig | undefined> = {
 
     add("POST", `${ROUTE}/:id/close`, async (_req, params) => json({ session: await manager.close(params.id ?? "") }));
 
+    // The calls through the session's port, newest first: the last 200, in
+    // memory while the app runs. A call's whole request and answer by its id.
+    add("GET", `${ROUTE}/:id/traces`, async (_req, params) => json({ traces: await manager.traces(params.id ?? "") }));
+
+    add("GET", `${ROUTE}/:id/traces/:traceId`, async (_req, params) => {
+      const traceId = Number(params.traceId);
+      if (!Number.isInteger(traceId) || traceId < 1) throw new NotFoundError("That call is no longer kept.");
+      return json({ trace: await manager.trace(params.id ?? "", traceId) });
+    });
+
+    add("DELETE", `${ROUTE}/:id/traces`, async (_req, params) => {
+      await manager.clearTraces(params.id ?? "");
+      return json({ ok: true });
+    });
+
     // The session, its port and its profile folder: the sign-in goes with it.
     add("DELETE", `${ROUTE}/:id`, async (_req, params) => {
       await manager.remove(params.id ?? "");

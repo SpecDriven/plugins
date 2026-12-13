@@ -178,3 +178,182 @@
   display: flex;
   gap: 0.5rem;
 }
+
+/* Recent calls: a row per call, its request and answer under it when opened. */
+
+.tp-traces {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tp-traces p {
+  margin: 0;
+}
+
+.tp-traces-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tp-traces-head h2 {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.tp-trace-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  max-height: 32rem;
+  overflow-y: auto;
+}
+
+.tp-trace-list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.tp-trace-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tp-trace-row:hover,
+.tp-trace-list > li.open > .tp-trace-row {
+  background: var(--surface-2);
+}
+
+.tp-trace-row svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.tp-trace-time,
+.tp-trace-ms {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+}
+
+.tp-trace-method {
+  flex: none;
+  width: 3.6rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.tp-trace-status {
+  flex: none;
+  min-width: 2.2rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.tp-trace-status-2xx {
+  color: var(--status-published);
+}
+
+.tp-trace-status-3xx {
+  color: var(--status-proposed);
+}
+
+.tp-trace-status-4xx,
+.tp-trace-status-5xx,
+.tp-trace-status-proxy {
+  color: var(--danger-solid);
+}
+
+.tp-trace-by {
+  font-family: inherit;
+  font-weight: 400;
+  color: var(--text-3);
+}
+
+.tp-trace-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+
+.tp-trace-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0.6rem 0.8rem 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.tp-trace-message {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.tp-trace-message h3 {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.tp-trace-line {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+.tp-trace-headers {
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.tp-trace-headers th,
+.tp-trace-headers td {
+  padding: 0.1rem 0.8rem 0.1rem 0;
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.tp-trace-headers th {
+  font-weight: 500;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.tp-trace-headers td {
+  color: var(--text-1);
+}
+
+.tp-trace-body {
+  max-height: 24rem;
+  overflow: auto;
+}
+
+.tp-trace-headers tr.tp-trace-dropped th,
+.tp-trace-headers tr.tp-trace-dropped td {
+  color: var(--text-3);
+  text-decoration: line-through;
+}

@@ -1,6 +1,6 @@
 {
   "name": "@specdriven/plugin-tokenless-proxy",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "license": "Apache-2.0",
   "description": "Call a site with a signed-in browser's cookies: one local port per browser session",
   "type": "module",

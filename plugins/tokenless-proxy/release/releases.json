@@ -2,6 +2,16 @@
   "plugin": "tokenless-proxy",
   "releases": [
     {
+      "version": "1.1.0",
+      "file": "tokenless-proxy-1.1.0.zip",
+      "sha256": "f5fee7672bd28a0100baaed79680dedab0b8bf95f38891400c0945ca569b1094",
+      "size": 29061,
+      "date": "2026-12-13",
+      "api": "1",
+      "minAppVersion": "0.1.320",
+      "notes": "Recent calls: each session's pane lists the calls through its port, with their request and response, kept in memory while the app runs"
+    },
+    {
       "version": "1.0.1",
       "file": "tokenless-proxy-1.0.1.zip",
       "sha256": "804e54cd4199e6315659db00a2c3d679ba48357229f3fbbeb16a2b9a28ed9938",

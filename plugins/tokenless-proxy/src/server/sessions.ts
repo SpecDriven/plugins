@@ -13,6 +13,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import { launchBrowser, type ProxyBrowser } from "./browser";
 import { startProxy, type RunningProxy } from "./proxy";
+import { TraceLog, type Trace, type TraceSummary } from "./traces";
 import {
   DraftError,
   draftSession,
@@ -62,12 +63,25 @@ export interface SessionManager {
   open(id: string): Promise<SessionView>;
   close(id: string): Promise<SessionView>;
   remove(id: string): Promise<void>;
+  /** The session's last calls through its port, newest first. */
+  traces(id: string): Promise<TraceSummary[]>;
+  /** One call, request and answer. */
+  trace(id: string, traceId: number): Promise<Trace>;
+  /** Forget the session's calls. */
+  clearTraces(id: string): Promise<void>;
   /** Close every browser and port: the plugin is going. */
   closeAll(): Promise<void>;
 }
 
 export function createManager(options: ManagerOptions = {}): SessionManager {
   const live = new Map<string, Live>();
+  /** Each session's calls, kept across a close and a reopen while the app runs. */
+  const traceLogs = new Map<string, TraceLog>();
+  const traceLog = (id: string): TraceLog => {
+    let log = traceLogs.get(id);
+    if (!log) traceLogs.set(id, (log = new TraceLog()));
+    return log;
+  };
   /** The records as last read or written, so a request to a port reads no file. */
   let records: SessionRecord[] | null = null;
   /** Changes to the file, one at a time. */
@@ -119,6 +133,7 @@ export function createManager(options: ManagerOptions = {}): SessionManager {
         // allowed host applies to an open session at once.
         () => records?.find((s) => s.id === record.id) ?? record,
         () => (state.state === "open" ? (state.browser ?? null) : null),
+        traceLog(record.id),
       );
       if (live.get(record.id) !== state) {
         // Closed or deleted while the port was being taken.
@@ -210,10 +225,28 @@ export function createManager(options: ManagerOptions = {}): SessionManager {
         await find(id);
         await release(id);
         live.delete(id);
+        traceLogs.delete(id);
         await save(existing.filter((s) => s.id !== id));
         // Chrome may still be writing as it exits: a few tries.
         await rm(profileDir(id), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       });
+    },
+
+    async traces(id) {
+      await find(id);
+      return traceLogs.get(id)?.list() ?? [];
+    },
+
+    async trace(id, traceId) {
+      await find(id);
+      const trace = traceLogs.get(id)?.get(traceId);
+      if (!trace) throw new NotFoundError("That call is no longer kept.");
+      return trace;
+    },
+
+    async clearTraces(id) {
+      await find(id);
+      traceLogs.get(id)?.clear();
     },
 
     async closeAll() {
