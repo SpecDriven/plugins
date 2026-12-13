@@ -7,6 +7,7 @@
 // server is kept apart, on this device (./mcpAuth.ts).
 
 import { normalizeJiraBase, sameJiraBase, type PluginSettings } from "@specdriven/host";
+import { HOURS_ACTIONS, type HoursAction } from "./mcpHours";
 
 /** The plugin's setting the servers are kept under. */
 export const MCP_KEY = "mcpServers";
@@ -19,6 +20,19 @@ export interface McpServer {
   url: string;
   /** The tool that reads an issue, when the user chose one; else it is found by its name. */
   tool?: string;
+  /** The tools chosen for the Jira tab's hours, by what each does; the rest are found by their names. */
+  tools?: Partial<Record<HoursAction, string>>;
+}
+
+/** The tools chosen for hours in what was stored: names only, for the actions there are. */
+function chosenTools(stored: unknown): Partial<Record<HoursAction, string>> | undefined {
+  if (!stored || typeof stored !== "object") return undefined;
+  const out: Partial<Record<HoursAction, string>> = {};
+  for (const action of HOURS_ACTIONS) {
+    const name = (stored as Record<string, unknown>)[action];
+    if (typeof name === "string" && name) out[action] = name;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** An MCP server's url as typed — http(s), without a fragment — or null when it is none. */
@@ -43,11 +57,12 @@ export function mcpServersOf(section: Record<string, unknown>): McpServer[] {
   const out: McpServer[] = [];
   for (const entry of stored as unknown[]) {
     if (!entry || typeof entry !== "object") continue;
-    const { site, url, tool } = entry as Record<string, unknown>;
+    const { site, url, tool, tools } = entry as Record<string, unknown>;
     const base = typeof site === "string" ? normalizeJiraBase(site) : null;
     const server = typeof url === "string" ? normalizeMcpUrl(url) : null;
     if (!base || !server || out.some((s) => sameJiraBase(s.site, base))) continue;
-    out.push({ site: base, url: server, ...(typeof tool === "string" && tool ? { tool } : {}) });
+    const chosen = chosenTools(tools);
+    out.push({ site: base, url: server, ...(typeof tool === "string" && tool ? { tool } : {}), ...(chosen ? { tools: chosen } : {}) });
   }
   return out;
 }

@@ -11,7 +11,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CallToolResultSchema, ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { bodyExcerpt, getLogger, jiraIssueUrl } from "@specdriven/host";
-import { JiraError } from "./jira";
+import { JiraError } from "./errors";
 import { SignInNeeded, mcpAuthProvider, noteMcpReached } from "./mcpAuth";
 import { issueArguments, pickIssueTool, resultText, resultWords, type McpTool, type McpToolResult } from "./mcpIssue";
 import type { McpServer } from "./mcpServers";

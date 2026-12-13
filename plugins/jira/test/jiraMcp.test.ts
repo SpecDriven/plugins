@@ -20,8 +20,6 @@ import { setSecretBackend } from "@specdriven/app/src/server/secrets";
 import { writeState } from "@specdriven/app/src/server/state";
 import { issueArguments, outline, pickIssueTool, resultText, type McpTool } from "../src/server/mcpIssue";
 import { normalizeMcpUrl } from "../src/server/mcpServers";
-import { forgetJiraCalls, setJiraClock } from "../src/server/pace";
-import { createJiraFileBackend, setJiraTokenBackend } from "../src/server/tokens";
 import { mountJira } from "./app";
 
 const SITE = "https://jira.acme.com";
@@ -32,6 +30,9 @@ const GET_ISSUE: McpTool = {
   inputSchema: { properties: { issue_key: { type: "string" }, fields: { type: "string" } }, required: ["issue_key"] },
 };
 const SEARCH: McpTool = { name: "jira_search", inputSchema: { properties: { jql: { type: "string" } }, required: ["jql"] } };
+
+/** The tools for hours a server with only the two above has. */
+const ONLY_SEARCH = { search: "jira_search", worklogs: null, add: null, edit: null, remove: null, whoami: null };
 
 /** The stub's knobs, set by each test. */
 let stubbed: {
@@ -186,17 +187,12 @@ beforeEach(async () => {
   process.env.SPECDRIVEN_ROOT = root;
   process.env.SPECDRIVEN_HOME = home;
   delete process.env.SPECDRIVEN_HOSTED;
-  setJiraTokenBackend(createJiraFileBackend(join(home, "jira-tokens.json")));
   // The plugin's secret store reads this test's home, not what the last test left in memory.
   setSecretBackend("jira.mcp", null);
   const data = join(root, "data");
   await createFeature(data, "Seed");
   await writeState({ dataRepo: data }, root);
   await jiraOn(true);
-  // No test sits out the pause between calls.
-  let now = 5_000_000;
-  setJiraClock({ now: () => now, sleep: async (ms) => void (now += ms) });
-  forgetJiraCalls();
   stubbed = { auth: true, tools: [SEARCH, GET_ISSUE], answer: (call) => text(trimmed(String(call.arguments.issue_key))), registers: true };
   seen = [];
   calls = [];
@@ -212,9 +208,6 @@ afterEach(async () => {
   reloader.stop();
   server.stop(true);
   await jiraOn(false);
-  setJiraClock(null);
-  forgetJiraCalls();
-  setJiraTokenBackend(createJiraFileBackend());
   await rm(root, { recursive: true, force: true });
   await rm(home, { recursive: true, force: true });
   for (const [name, value] of [
@@ -246,6 +239,8 @@ interface Listed {
   error?: string;
   tools?: string[];
   reads?: string | null;
+  chosen?: Record<string, string>;
+  hours?: Record<string, string | null>;
 }
 type Answer = { servers?: Listed[]; page?: string; error?: string };
 
@@ -297,7 +292,7 @@ describe("a Jira site read through an MCP server", () => {
     expect(res.status).toBe(200);
     expect(res.body.page).toBeUndefined();
     expect(res.body.servers).toEqual([
-      { site: SITE, url: mcp, signedIn: true, tools: ["jira_search", "jira_get_issue"], reads: "jira_get_issue" },
+      { site: SITE, url: mcp, signedIn: true, tools: ["jira_search", "jira_get_issue"], reads: "jira_get_issue", hours: ONLY_SEARCH },
     ]);
     expect(seen).toEqual(["POST /mcp initialize", "POST /mcp notifications/initialized", "POST /mcp tools/list"]);
   });
@@ -376,7 +371,7 @@ describe("signing in at the browser", () => {
     expect(end.html).toContain(`Signed in to the MCP server for ${SITE}`);
     expect(seen).toContain("POST /token authorization_code");
     expect(await listed()).toEqual([
-      { site: SITE, url: mcp, signedIn: true, tools: ["jira_search", "jira_get_issue"], reads: "jira_get_issue" },
+      { site: SITE, url: mcp, signedIn: true, tools: ["jira_search", "jira_get_issue"], reads: "jira_get_issue", hours: ONLY_SEARCH },
     ]);
   });
 
@@ -553,18 +548,6 @@ describe("an issue read through the site's MCP server", () => {
     );
   });
 
-  test("a site with both a token and an MCP server is read through the server", async () => {
-    await signedIn();
-    setJiraTokenBackend({
-      load: async () => [{ base: SITE, token: "pat", user: "Pat" }],
-      save: async () => {},
-      clear: async () => {},
-    });
-    expect(await reader().sites()).toEqual([{ base: SITE }]);
-    expect((await reader().read(refTo("ABC-2"))).text).toContain("summary: ABC-2 summary");
-    expect(calls).toHaveLength(1);
-  });
-
   test("an answer in words is read as it is, and one with structured content as that", async () => {
     await signedIn();
     stubbed.answer = () => text("# ABC-3\n\nAs a broker I want a quote.");
@@ -618,16 +601,24 @@ describe("an issue read through the site's MCP server", () => {
     expect((await refusal(reader().read(refTo("ABC-9")))).message).toBe("The MCP server's tool jira_get_issue answered nothing for ABC-9.");
   });
 
-  test("the issues of one import are read one after another, a pause apart", async () => {
-    await signedIn();
-    const sleeps: number[] = [];
-    let now = 9_000_000;
-    setJiraClock({ now: () => now, sleep: async (ms) => void (sleeps.push(ms), (now += ms)) });
-    forgetJiraCalls();
-    await Promise.all([reader().read(refTo("ABC-1")), reader().read(refTo("ABC-2")), reader().read(refTo("ABC-3"))]);
-    expect(calls.map((c) => c.arguments.issue_key).sort()).toEqual(["ABC-1", "ABC-2", "ABC-3"]);
-    // Each call after the first waited the pause out: none overlapped another.
-    expect(sleeps).toEqual([1500, 1500]);
+  test("a site with no MCP server says to add one, and the import's reader is gone with the plugin and in the demo", async () => {
+    const refused = await refusal(reader().read(refTo("ABC-1")));
+    expect(refused).toEqual({ status: 401, message: `No MCP server for ${SITE} — add one in Settings → Jira.` });
+    await jiraOn(false);
+    expect(importReaders.get("jira")).toBeNull();
+    for (const method of ["GET", "POST", "DELETE"]) expect(await request(method, "/api/jira/mcp", {})).toBeNull();
+    // What Jira kept a token under while its own API was read is gone with it.
+    process.env.DEMO_MODE = "1";
+    try {
+      await jiraOn(true);
+      expect(importReaders.get("jira")).toBeNull();
+    } finally {
+      delete process.env.DEMO_MODE;
+    }
+  });
+
+  test("the plugin has no route for a Jira token or a pause between calls", async () => {
+    for (const path of ["/api/jira/tokens", "/api/jira/pause"]) expect(await request("GET", path)).toBeNull();
   });
 });
 

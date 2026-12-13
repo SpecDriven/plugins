@@ -1,0 +1,544 @@
+// Automates specs/jira-integration/jira-pane.feature.md through the Jira
+// plugin's host half (src/host.ts): the routes behind the Jira tab — the
+// sites, the user's open issues with their logged hours, an issue with its
+// sub-tasks and worklogs, the writes of a worklog — and behind its chat:
+// the saved models, the check that one calls tools, and the conversation,
+// in which a model only ever gets a view shown or a card proposed. Jira is
+// a loopback MCP server (./paneStub.ts) and the model's server a loopback
+// stub answering a script (./llmStub.ts); nothing leaves this machine.
+
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { handleApi, reloader } from "@specdriven/app/src/server/api";
+import { createFeature } from "@specdriven/app/src/server/features";
+import { setSecretBackend } from "@specdriven/app/src/server/secrets";
+import { writeState } from "@specdriven/app/src/server/state";
+import type { AssistantModel, ChatEvent, IssueBlock, IssuesBlock, PaneState, ProposalBlock, ThreadItem } from "../src/pane/protocol";
+import { MOST_ROUNDS } from "../src/server/assistant";
+import { mountJira } from "./app";
+import { llmStub, type LlmStub } from "./llmStub";
+import { paneStub, type PaneStub } from "./paneStub";
+
+const SITE = "https://jira.acme.com";
+const KEY = "sk-test-key-never-shown";
+
+let root: string;
+let home: string;
+let jira: PaneStub;
+let llm: LlmStub | null = null;
+const real = { root: process.env.SPECDRIVEN_ROOT, home: process.env.SPECDRIVEN_HOME, hosted: process.env.SPECDRIVEN_HOSTED, demo: process.env.DEMO_MODE };
+
+let unmount: (() => Promise<void>) | null = null;
+const jiraOn = async (on: boolean) => {
+  await unmount?.();
+  unmount = on ? await mountJira() : null;
+};
+
+const request = (method: string, path: string, body?: unknown) =>
+  handleApi(
+    new Request(`http://localhost${path}`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+  );
+
+async function call<T = Record<string, unknown>>(method: string, path: string, body?: unknown): Promise<{ status: number; body: T & { error?: string }; raw: string }> {
+  const res = (await request(method, path, body))!;
+  const raw = await res.text();
+  return { status: res.status, body: JSON.parse(raw) as T & { error?: string }, raw };
+}
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "specdriven-jira-pane-"));
+  home = await mkdtemp(join(tmpdir(), "specdriven-jira-pane-home-"));
+  process.env.SPECDRIVEN_ROOT = root;
+  process.env.SPECDRIVEN_HOME = home;
+  delete process.env.SPECDRIVEN_HOSTED;
+  delete process.env.DEMO_MODE;
+  // The plugin's secret stores read this test's home, not what the last test left in memory.
+  for (const name of ["jira.mcp", "jira.chat", "jira.llm"]) setSecretBackend(name, null);
+  const data = join(root, "data");
+  await createFeature(data, "Seed");
+  await writeState({ dataRepo: data }, root);
+  await jiraOn(true);
+  jira = paneStub();
+  expect((await call("POST", "/api/jira/mcp", { site: SITE, url: jira.url })).status).toBe(200);
+  jira.calls.length = 0;
+});
+
+afterEach(async () => {
+  reloader.stop();
+  jira.stop();
+  llm?.stop();
+  llm = null;
+  await jiraOn(false);
+  await rm(root, { recursive: true, force: true });
+  await rm(home, { recursive: true, force: true });
+  for (const [name, value] of [
+    ["SPECDRIVEN_ROOT", real.root],
+    ["SPECDRIVEN_HOME", real.home],
+    ["SPECDRIVEN_HOSTED", real.hosted],
+    ["DEMO_MODE", real.demo],
+  ] as const) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+});
+
+const pane = async () => (await call<PaneState>("GET", "/api/jira/pane")).body;
+const openIssue = async (key: string) => (await call<{ block: IssueBlock }>("POST", "/api/jira/pane/thread/issue", { site: SITE, key })).body.block;
+const thread = async () => (await call<{ items: ThreadItem[] }>("GET", "/api/jira/pane/thread")).body.items;
+const HOUR = 3600;
+
+describe("The Jira tab lists my open issues with their logged hours", () => {
+  test("a site says who is signed in and what its server's tools let the pane do", async () => {
+    const { sites, models, model } = await pane();
+    expect(sites).toEqual([{ base: SITE, user: "David V", can: { list: true, read: true, add: true, edit: true, remove: true } }]);
+    expect(models).toEqual([]);
+    expect(model).toBeNull();
+  });
+
+  test("the issues assigned to me, each with the time logged on it and its sub-tasks; none where nothing is logged", async () => {
+    const { status, body } = await call<{ block: IssuesBlock }>("GET", `/api/jira/pane/issues?site=${encodeURIComponent(SITE)}`);
+    expect(status).toBe(200);
+    expect(body.block.kind).toBe("issues");
+    expect(body.block.issues.map((i) => [i.key, i.summary, i.status, i.spentSeconds, i.totalSeconds, i.url])).toEqual([
+      ["ABC-1", "Quote a policy", "In Progress", 3 * HOUR, 4.5 * HOUR, `${SITE}/browse/ABC-1`],
+      ["ABC-3", "Nothing logged yet", "Open", null, null, `${SITE}/browse/ABC-3`],
+    ]);
+    const search = jira.calls.find((c) => c.name === "jira_search")!;
+    expect(search.arguments.jql).toBe("assignee = currentUser() AND resolution = Unresolved ORDER BY updated DESC");
+    expect(jira.writes()).toEqual([]);
+  });
+});
+
+describe("An issue shows its hours, its sub-tasks' and its worklogs", () => {
+  test("the issue's own time, the time with its sub-tasks, each sub-task, and every worklog with whether it is mine", async () => {
+    const block = await openIssue("abc-1");
+    expect(block.kind).toBe("issue");
+    expect(block.issue).toMatchObject({ key: "ABC-1", spentSeconds: 3 * HOUR, totalSeconds: 4.5 * HOUR });
+    expect(block.issue.subtasks.map((s) => [s.key, s.spentSeconds])).toEqual([["ABC-2", 1.5 * HOUR]]);
+    expect(block.worklogs!.map((w) => [w.id, w.author, w.mine, w.seconds, w.comment])).toEqual([
+      ["101", "David V", true, 2 * HOUR, "Pricing rules"],
+      ["102", "Pat Example", false, HOUR, "Review"],
+    ]);
+    // The issue joined the thread, which is kept.
+    expect((await thread()).map((i) => i.kind === "block" && i.block.kind)).toEqual(["issue"]);
+  });
+
+  test("an issue that is not there is said, and what is no issue key is refused before Jira is asked", async () => {
+    const missing = await call("POST", "/api/jira/pane/thread/issue", { site: SITE, key: "ABC-99" });
+    expect(missing.status).toBeGreaterThanOrEqual(400);
+    expect(missing.body.error).toBeTruthy();
+    jira.calls.length = 0;
+    const bad = await call("POST", "/api/jira/pane/thread/issue", { site: SITE, key: "drop table" });
+    expect(bad.status).toBe(400);
+    expect(jira.calls).toEqual([]);
+  });
+});
+
+describe("Hours are logged from an issue's form", () => {
+  test("a time, a day and a comment become a worklog on that issue, and the issue is read again", async () => {
+    const { status, body } = await call<{ block: IssueBlock }>("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-3", time: "1h 30m", date: "2026-12-11", comment: "Wrote the spec" });
+    expect(status).toBe(200);
+    const [write] = jira.writes();
+    expect(jira.writes()).toHaveLength(1);
+    expect(write!.name).toBe("jira_add_worklog");
+    expect(write!.arguments).toMatchObject({ issue_key: "ABC-3", time_spent: "1h 30m", comment: "Wrote the spec" });
+    // A day with no time starts at nine, in this device's time zone.
+    expect(String(write!.arguments.started)).toMatch(/^2026-12-11T09:00:00\.000[+-]\d{4}$/);
+    expect(body.block.issue).toMatchObject({ key: "ABC-3", spentSeconds: 1.5 * HOUR });
+    expect(body.block.worklogs).toHaveLength(1);
+  });
+
+  test("Time is typed as hours and minutes: days, weeks and nothing are refused, and Jira is not written to", async () => {
+    for (const time of ["2d", "1w", "", "0", "soon", "25h"]) {
+      const { status, body } = await call("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-3", time, date: "2026-12-11", comment: "" });
+      expect([time, status]).toEqual([time, 400]);
+      expect(body.error).toBeTruthy();
+    }
+    expect((await call("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-3", time: "1h", date: "2026-02-31", comment: "" })).status).toBe(400);
+    expect(jira.writes()).toEqual([]);
+  });
+});
+
+describe("Only my own worklogs are edited or deleted", () => {
+  test("my worklog is changed, and deleted", async () => {
+    const changed = await call<{ block: IssueBlock }>("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-1", worklogId: "101", time: "45m", date: "2026-12-10", comment: "Less" });
+    expect(changed.status).toBe(200);
+    expect(jira.writes().at(-1)).toMatchObject({ name: "jira_update_worklog", arguments: { issue_key: "ABC-1", worklog_id: "101", time_spent: "45m", comment: "Less" } });
+    expect(changed.body.block.worklogs!.find((w) => w.id === "101")!.seconds).toBe(45 * 60);
+    const gone = await call<{ block: IssueBlock }>("DELETE", "/api/jira/pane/worklog", { site: SITE, key: "ABC-1", worklogId: "101" });
+    expect(gone.status).toBe(200);
+    expect(jira.writes().at(-1)).toMatchObject({ name: "jira_delete_worklog", arguments: { issue_key: "ABC-1", worklog_id: "101" } });
+    expect(gone.body.block.worklogs!.map((w) => w.id)).toEqual(["102"]);
+  });
+
+  test("another person's worklog is refused by the plugin, and Jira is never asked to write", async () => {
+    const edit = await call("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-1", worklogId: "102", time: "5h", date: "2026-12-09", comment: "" });
+    expect(edit.status).toBe(403);
+    const remove = await call("DELETE", "/api/jira/pane/worklog", { site: SITE, key: "ABC-1", worklogId: "102" });
+    expect(remove.status).toBe(403);
+    expect((await call("DELETE", "/api/jira/pane/worklog", { site: SITE, key: "ABC-1", worklogId: "999" })).status).toBeGreaterThanOrEqual(400);
+    expect(jira.writes()).toEqual([]);
+  });
+});
+
+describe("Hours through a site's MCP server", () => {
+  test("a server with no tool for an action leaves that action unavailable, and the pane says so", async () => {
+    jira.tools = jira.tools.filter((t) => ["jira_search", "jira_get_issue"].includes(t.name));
+    await jiraOn(false);
+    await jiraOn(true);
+    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: false, edit: false, remove: false });
+    const block = await openIssue("ABC-1");
+    expect(block.worklogs).toBeNull();
+    expect(block.issue.totalSeconds).toBe(4.5 * HOUR);
+    const { status, body } = await call("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-1", time: "1h", date: "2026-12-11", comment: "" });
+    expect(status).toBe(501);
+    expect(body.error).toContain("Settings → Jira");
+  });
+
+  test("without a tool that says who is signed in, a worklog is logged but none is edited or deleted", async () => {
+    jira.tools = jira.tools.filter((t) => t.name !== "jira_get_myself");
+    await jiraOn(false);
+    await jiraOn(true);
+    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: true, edit: false, remove: false });
+    expect((await call("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-1", worklogId: "101", time: "1h", date: "2026-12-10", comment: "" })).status).toBe(501);
+    expect(jira.writes()).toEqual([]);
+  });
+
+  test("The tools for hours can be chosen: a tool named otherwise works once it is picked in Settings", async () => {
+    jira.tools = jira.tools.map((t) => (t.name === "jira_add_worklog" ? { ...t, name: "tempo_book" } : t));
+    const real = jira.override;
+    jira.override = (c) => (c.name === "tempo_book" ? undefined : real?.(c));
+    await jiraOn(false);
+    await jiraOn(true);
+    expect((await pane()).sites[0]!.can.add).toBe(false);
+    const listed = await call<{ servers: { hours: Record<string, string | null> }[] }>("GET", "/api/jira/mcp");
+    expect(listed.body.servers[0]!.hours).toMatchObject({ search: "jira_search", add: null, whoami: "jira_get_myself" });
+    const chosen = await call<{ servers: { hours: Record<string, string | null>; chosen: Record<string, string> }[] }>("PUT", "/api/jira/mcp/tool", { site: SITE, tool: "tempo_book", action: "add" });
+    expect(chosen.status).toBe(200);
+    expect(chosen.body.servers[0]).toMatchObject({ chosen: { add: "tempo_book" }, hours: { add: "tempo_book" } });
+    expect((await pane()).sites[0]!.can.add).toBe(true);
+    expect((await call("PUT", "/api/jira/mcp/tool", { site: SITE, tool: "x", action: "transition" })).status).toBe(400);
+    // Blank goes back to the tool found by its name: none here.
+    await call("PUT", "/api/jira/mcp/tool", { site: SITE, tool: "", action: "add" });
+    expect((await pane()).sites[0]!.can.add).toBe(false);
+  });
+});
+
+describe("Not in the demo or the hosted app", () => {
+  const ROUTES: [string, string][] = [
+    ["GET", "/api/jira/pane"],
+    ["GET", "/api/jira/pane/issues"],
+    ["GET", "/api/jira/pane/thread"],
+    ["POST", "/api/jira/pane/worklog"],
+    ["POST", "/api/jira/pane/chat"],
+    ["GET", "/api/jira/models"],
+    ["POST", "/api/jira/models"],
+  ];
+  for (const [name, env] of [
+    ["the hosted app", "SPECDRIVEN_HOSTED"],
+    ["the demo", "DEMO_MODE"],
+  ] as const) {
+    test(`${name} refuses every route of the pane, and Jira is not reached`, async () => {
+      process.env[env] = "1";
+      for (const [method, path] of ROUTES) {
+        const res = (await request(method, path, method === "GET" ? undefined : {}))!;
+        expect([method, path, res.status]).toEqual([method, path, 403]);
+      }
+      expect(jira.calls).toEqual([]);
+    });
+  }
+
+  test("the routes are gone with the plugin", async () => {
+    await jiraOn(false);
+    const res = await request("GET", "/api/jira/pane");
+    expect(res === null || res === undefined || res.status === 404).toBe(true);
+  });
+});
+
+// --- The chat ----------------------------------------------------------------------------
+
+/** Save the stub as a model, and answer its id. */
+async function saveModel(stub: LlmStub, kind: "openai" | "anthropic" = "openai", key = KEY): Promise<string> {
+  const { status, body } = await call<{ models: AssistantModel[] }>("POST", "/api/jira/models", { kind, baseUrl: stub.url, model: "local-model", key });
+  expect(status).toBe(200);
+  return body.models.at(-1)!.id;
+}
+
+/** Say something in the chat field, and read the whole answer. */
+async function say(text: string, model: string): Promise<{ events: ChatEvent[]; items: ThreadItem[]; raw: string }> {
+  const res = (await request("POST", "/api/jira/pane/chat", { text, model }))!;
+  expect(res.headers.get("content-type")).toContain("application/x-ndjson");
+  const raw = await res.text();
+  const events = raw
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as ChatEvent);
+  const items: ThreadItem[] = [];
+  for (const e of events) {
+    if (e.type === "item") items.push(structuredClone(e.item));
+    if (e.type === "text") {
+      const item = items.find((i) => i.id === e.id);
+      if (item?.kind === "text") item.text += e.delta;
+    }
+  }
+  return { events, items, raw };
+}
+
+const blocks = (items: ThreadItem[]) => items.flatMap((i) => (i.kind === "block" ? [i.block] : []));
+const proposalIn = (items: ThreadItem[]) => blocks(items).find((b): b is ProposalBlock => b.kind === "proposal")!;
+
+describe("Models for the chat are kept in Settings", () => {
+  test("a model is saved with its server and its key, listed without the key, and removed", async () => {
+    llm = llmStub("openai", ["local-model", "other-model"]);
+    const offered = await call<{ models: string[]; remote: boolean }>("POST", "/api/jira/models/available", { kind: "openai", baseUrl: llm.url });
+    expect(offered.body).toEqual({ models: ["local-model", "other-model"], remote: false });
+    const saved = await call<{ models: AssistantModel[]; model: string | null }>("POST", "/api/jira/models", { kind: "openai", baseUrl: `${llm.url}/`, model: "local-model", key: KEY });
+    expect(saved.status).toBe(200);
+    const [model] = saved.body.models;
+    expect(model).toMatchObject({ kind: "openai", baseUrl: llm.url, model: "local-model", hasKey: true, remote: false });
+    expect(saved.body.model).toBe(model!.id);
+    // Never the key: not in what saving answers, the list, or the pane.
+    for (const answer of [saved, await call("GET", "/api/jira/models"), await call("GET", "/api/jira/pane")]) expect(answer.raw).not.toContain(KEY);
+    // The same model again takes the new key, and stays one.
+    expect((await call<{ models: AssistantModel[] }>("POST", "/api/jira/models", { kind: "openai", baseUrl: llm.url, model: "local-model", key: "" })).body.models).toHaveLength(1);
+    const removed = await call<{ models: AssistantModel[] }>("DELETE", "/api/jira/models", { id: model!.id });
+    expect(removed.body.models).toEqual([]);
+  });
+
+  test("what is no address, no kind or no name is refused", async () => {
+    expect((await call("POST", "/api/jira/models", { kind: "openai", baseUrl: "localhost:1234", model: "m" })).status).toBe(400);
+    expect((await call("POST", "/api/jira/models", { kind: "llama", baseUrl: "http://localhost:1234/v1", model: "m" })).status).toBe(400);
+    expect((await call("POST", "/api/jira/models", { kind: "openai", baseUrl: "http://localhost:1234/v1", model: " " })).status).toBe(400);
+  });
+
+  test("A model outside this device is said to be one", async () => {
+    const { body } = await call<{ models: AssistantModel[] }>("POST", "/api/jira/models", { kind: "openai", baseUrl: "https://llm.example.com/v1", model: "big" });
+    expect(body.models[0]).toMatchObject({ remote: true, hasKey: false });
+    const local = await call<{ models: AssistantModel[] }>("POST", "/api/jira/models", { kind: "openai", baseUrl: "http://localhost:1234/v1", model: "small" });
+    expect(local.body.models[1]).toMatchObject({ remote: false });
+  });
+});
+
+describe("A model is checked before it is trusted with tools", () => {
+  test("a model that calls the probe tool passes; the key went to its own server", async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [{ calls: [{ name: "report_ready", args: {} }] }];
+    const { status, body, raw } = await call<{ ok: boolean; message: string }>("POST", "/api/jira/models/check", { id });
+    expect(status).toBe(200);
+    expect(body.ok).toBe(true);
+    expect(raw).not.toContain(KEY);
+    expect(llm.requests).toHaveLength(1);
+    expect(llm.requests[0]!.key).toBe(KEY);
+    expect((llm.requests[0]!.body.tools as { function: { name: string } }[]).map((t) => t.function.name)).toEqual(["report_ready"]);
+  });
+
+  test("a model that answers in words fails, and is said to be unable to drive the pane", async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [{ text: "I am ready!" }];
+    const { body } = await call<{ ok: boolean; message: string }>("POST", "/api/jira/models/check", { id });
+    expect(body.ok).toBe(false);
+    expect(body.message).toContain("tool calling");
+  });
+
+  test("What a model or its server refuses is said in the pane", async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.refuse = { status: 401, body: { error: { message: "Invalid API key" } } };
+    const check = await call("POST", "/api/jira/models/check", { id });
+    expect(check.status).toBe(401);
+    expect(check.raw).not.toContain(KEY);
+    const { items } = await say("hello", id);
+    expect(items.map((i) => i.kind)).toEqual(["user", "error"]);
+    expect(items[1]!.kind === "error" && items[1]!.text).toBeTruthy();
+    // A server nobody answers at.
+    const gone = await call<{ models: AssistantModel[] }>("POST", "/api/jira/models", { kind: "openai", baseUrl: "http://127.0.0.1:9/v1", model: "nobody" });
+    const dead = await call("POST", "/api/jira/models/check", { id: gone.body.models.at(-1)!.id });
+    expect(dead.status).toBeGreaterThanOrEqual(400);
+    expect(dead.body.error).toBeTruthy();
+  });
+});
+
+describe("The chat shows views, never writes", () => {
+  test("asked for an issue, the model names the view and the plugin fills it from Jira", async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [{ calls: [{ name: "show_issue", args: { key: "ABC-1" } }] }, { text: "ABC-1 has 4h 30m logged in all." }];
+    const { events, items } = await say("how much is logged on ABC-1?", id);
+    expect(items.map((i) => i.kind)).toEqual(["user", "block", "text"]);
+    expect(events.at(-1)).toEqual({ type: "done" });
+    expect(events.some((e) => e.type === "working" && e.tool === "show_issue")).toBe(true);
+    // The words arrived in pieces.
+    expect(events.filter((e) => e.type === "text").length).toBeGreaterThan(1);
+    expect(items[2]).toMatchObject({ kind: "text", text: "ABC-1 has 4h 30m logged in all." });
+    const [issue] = blocks(items) as IssueBlock[];
+    expect(issue!.issue).toMatchObject({ key: "ABC-1", totalSeconds: 4.5 * HOUR, spentSeconds: 3 * HOUR });
+    // The model was offered the pane's tools, and none that writes.
+    const offered = (llm.requests[0]!.body.tools as { function: { name: string } }[]).map((t) => t.function.name);
+    expect(offered).toEqual(["show_my_issues", "find_issues", "show_issue", "propose_worklog", "propose_worklog_edit", "propose_worklog_delete"]);
+    // What it was told of the view: the numbers Jira gave, as text.
+    const told = (llm.requests[1]!.body.messages as { role: string; content: string }[]).find((m) => m.role === "tool")!;
+    expect(told.content).toContain("4h 30m");
+    expect(told.content).toContain("101 |");
+    expect(jira.writes()).toEqual([]);
+    expect(JSON.stringify(llm.requests)).not.toContain("access-");
+  });
+
+  test("a list of issues, and what Jira refuses is told to the model, not thrown", async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [{ calls: [{ name: "show_my_issues", args: {} }, { name: "show_issue", args: { key: "ABC-99" } }] }, { text: "ABC-99 does not exist." }];
+    const { items } = await say("show my issues and ABC-99", id);
+    expect(items.map((i) => i.kind)).toEqual(["user", "block", "text"]);
+    expect(blocks(items)[0]).toMatchObject({ kind: "issues", title: "My open issues" });
+    const told = (llm.requests[1]!.body.messages as { role: string; content: string }[]).filter((m) => m.role === "tool");
+    expect(told).toHaveLength(2);
+    expect(told[1]!.content).toStartWith("Not done:");
+  });
+
+  test(`a model that keeps asking for views is stopped after ${MOST_ROUNDS} rounds`, async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.loop = { calls: [{ name: "show_issue", args: { key: "ABC-3" } }] };
+    const { items } = await say("loop", id);
+    expect(llm.requests).toHaveLength(MOST_ROUNDS + 1);
+    expect(blocks(items)).toHaveLength(MOST_ROUNDS);
+    const last = items.at(-1)!;
+    expect(last.kind === "error" && last.text).toContain(`${MOST_ROUNDS} rounds`);
+  });
+
+  test("Anthropic's API drives the pane the same way", async () => {
+    llm = llmStub("anthropic");
+    const id = await saveModel(llm, "anthropic");
+    llm.script = [{ text: "Looking.", calls: [{ name: "show_issue", args: { key: "ABC-1" } }] }, { text: "There it is." }];
+    const { items } = await say("show ABC-1", id);
+    expect(items.map((i) => i.kind)).toEqual(["user", "text", "block", "text"]);
+    expect(items[3]).toMatchObject({ text: "There it is." });
+    expect(llm.requests).toHaveLength(2);
+    expect(llm.requests[0]!.key).toBe(KEY);
+    expect(llm.requests[0]!.body).toMatchObject({ model: "local-model", stream: true });
+    expect((llm.requests[0]!.body.tools as { name: string }[]).map((t) => t.name)).toContain("propose_worklog");
+    // The tool's answer went back as a tool_result, after the turn that asked for it.
+    const second = llm.requests[1]!.body.messages as { role: string; content: { type: string; tool_use_id?: string }[] }[];
+    expect(second.at(-2)!.role).toBe("assistant");
+    expect(second.at(-1)!.content[0]).toMatchObject({ type: "tool_result", tool_use_id: "toolu_1_1" });
+    expect(jira.writes()).toEqual([]);
+  });
+});
+
+describe("A proposed worklog is written only when confirmed", () => {
+  const propose = async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [{ calls: [{ name: "propose_worklog", args: { key: "ABC-3", time: "2h", date: "2026-12-11", comment: "Pairing" } }] }, { text: "The card is ready." }];
+    const { items } = await say("log 2h on ABC-3 for the 11th, pairing", id);
+    return { id, card: proposalIn(items) };
+  };
+
+  test("the model's ask becomes a card, and nothing reaches Jira until its button is pressed", async () => {
+    const { card } = await propose();
+    expect(card).toMatchObject({ action: "add", state: "open", summary: "Nothing logged yet", draft: { site: SITE, key: "ABC-3", time: "2h", date: "2026-12-11", comment: "Pairing" } });
+    expect(jira.writes()).toEqual([]);
+    const done = await call<{ proposal: ProposalBlock; issue: IssueBlock }>("POST", `/api/jira/pane/proposals/${card.id}`, {});
+    expect(done.status).toBe(200);
+    expect(jira.writes()).toHaveLength(1);
+    expect(jira.writes()[0]).toMatchObject({ name: "jira_add_worklog", arguments: { issue_key: "ABC-3", time_spent: "2h", comment: "Pairing" } });
+    expect(done.body.proposal).toMatchObject({ state: "done", result: "Logged 2h on ABC-3 for 2026-12-11 — 2h in all" });
+    expect(done.body.issue.issue.spentSeconds).toBe(2 * HOUR);
+    // Pressed twice, written once.
+    expect((await call("POST", `/api/jira/pane/proposals/${card.id}`, {})).status).toBe(409);
+    expect(jira.writes()).toHaveLength(1);
+    expect(proposalIn(await thread()).state).toBe("done");
+  });
+
+  test("what the user changed on the card is what is written", async () => {
+    const { card } = await propose();
+    const done = await call<{ proposal: ProposalBlock }>("POST", `/api/jira/pane/proposals/${card.id}`, { time: "90m", date: "2026-12-10", comment: "Pairing, shorter" });
+    expect(jira.writes()[0]!.arguments).toMatchObject({ time_spent: "1h 30m", comment: "Pairing, shorter" });
+    expect(String(jira.writes()[0]!.arguments.started)).toStartWith("2026-12-10T09:00");
+    expect(done.body.proposal.draft).toMatchObject({ time: "1h 30m", date: "2026-12-10" });
+    // A time that is none is refused, and the card stays open.
+    const { card: second } = await propose();
+    expect((await call("POST", `/api/jira/pane/proposals/${second.id}`, { time: "3d" })).status).toBe(400);
+    expect(jira.writes()).toHaveLength(1);
+  });
+
+  test("a dismissed card writes nothing, then or later", async () => {
+    const { card } = await propose();
+    const dismissed = await call<{ proposal: ProposalBlock }>("DELETE", `/api/jira/pane/proposals/${card.id}`);
+    expect(dismissed.body.proposal.state).toBe("dismissed");
+    expect((await call("POST", `/api/jira/pane/proposals/${card.id}`, {})).status).toBe(409);
+    expect(jira.writes()).toEqual([]);
+  });
+
+  test("a change or a deletion of another person's worklog is never proposed", async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [
+      { calls: [{ name: "propose_worklog_delete", args: { key: "ABC-1", worklog_id: "102" } }, { name: "propose_worklog_edit", args: { key: "ABC-1", worklog_id: "101", time: "3h" } }] },
+      { text: "One card." },
+    ];
+    const { items } = await say("delete Pat's worklog and make mine 3h", id);
+    const cards = blocks(items) as ProposalBlock[];
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ action: "edit", draft: { worklogId: "101", time: "3h", date: "2026-12-10", comment: "Pricing rules" }, was: { time: "2h" } });
+    const told = (llm.requests[1]!.body.messages as { role: string; content: string }[]).filter((m) => m.role === "tool");
+    expect(told[0]!.content).toStartWith("Not done:");
+    expect(jira.writes()).toEqual([]);
+    await call("POST", `/api/jira/pane/proposals/${cards[0]!.id}`, {});
+    expect(jira.writes()).toHaveLength(1);
+    expect(jira.writes()[0]).toMatchObject({ name: "jira_update_worklog", arguments: { worklog_id: "101", time_spent: "3h" } });
+  });
+});
+
+describe("The chat is off until a model is set up", () => {
+  test("a message with no model, or with one that is not saved, is not sent anywhere", async () => {
+    const none = await call("POST", "/api/jira/pane/chat", { text: "hello" });
+    expect(none.status).toBe(400);
+    expect(none.body.error).toContain("Settings → Jira");
+    expect((await call("POST", "/api/jira/pane/chat", { text: "", model: "x" })).status).toBe(400);
+    const { items } = await say("hello", "no-such-model");
+    expect(items.map((i) => i.kind)).toEqual(["user", "error"]);
+    // The pane itself works all the while.
+    expect((await openIssue("ABC-1")).issue.key).toBe("ABC-1");
+  });
+});
+
+describe("The conversation stays on this device", () => {
+  test("the thread is there after a restart, with what the model reads next; a card left open has expired", async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [{ calls: [{ name: "propose_worklog", args: { key: "ABC-3", time: "2h" } }] }, { text: "The card is ready." }];
+    const { items } = await say("log 2h on ABC-3", id);
+    const card = proposalIn(items);
+    await jiraOn(false);
+    await jiraOn(true);
+    const kept = await thread();
+    expect(kept.map((i) => i.kind)).toEqual(["user", "block", "text"]);
+    expect(proposalIn(kept).state).toBe("expired");
+    expect((await call("POST", `/api/jira/pane/proposals/${card.id}`, {})).status).toBe(409);
+    expect(jira.writes()).toEqual([]);
+    // The model reads the earlier turns with the next message.
+    llm.script = [{ text: "Yes." }];
+    await say("did you propose it?", id);
+    const sent = llm.requests.at(-1)!.body.messages as { role: string; content: unknown }[];
+    expect(sent.filter((m) => m.role === "user").map((m) => m.content)).toEqual(["log 2h on ABC-3", "did you propose it?"]);
+    expect(sent.some((m) => m.role === "tool")).toBe(true);
+  });
+
+  test("New chat forgets it", async () => {
+    await openIssue("ABC-1");
+    expect(await thread()).toHaveLength(1);
+    expect((await call<{ items: ThreadItem[] }>("DELETE", "/api/jira/pane/thread")).body.items).toEqual([]);
+    await jiraOn(false);
+    await jiraOn(true);
+    expect(await thread()).toEqual([]);
+  });
+});

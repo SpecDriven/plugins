@@ -23,10 +23,10 @@ export interface McpToolResult {
   isError?: boolean;
 }
 
-const squash = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+export const squash = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** A tool's name without the product's: `jira_get_issue` and `getJiraIssue` are both "getissue". */
-const bare = (name: string) =>
+export const bare = (name: string) =>
   squash(name)
     .replace(/jira|atlassian/g, "")
     .replace(/ticket/g, "issue");

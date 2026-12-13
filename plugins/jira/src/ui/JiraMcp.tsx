@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { normalizeJiraBase } from "@specdriven/client";
+import { ACTION_LABELS, HOURS_ACTIONS, type HoursAction } from "../pane/actions";
 
 // Settings → Jira, "Jira through an MCP server"
 // (specs/jira-integration/jira-plugin.feature.md "A Jira site can be read
@@ -26,6 +27,10 @@ export interface JiraMcpServer {
   tools?: string[];
   /** The tool that reads an issue among them, or null when none is named so. */
   reads?: string | null;
+  /** The tools chosen for the Jira tab's hours, by action. */
+  chosen?: Partial<Record<HoursAction, string>>;
+  /** The tool each action uses — the chosen one, else the one found by its name — or null when the server has none. */
+  hours?: Record<HoursAction, string | null>;
 }
 
 /** What a change answers: the servers as they are now, and the page to open when one asks for a sign-in. */
@@ -67,9 +72,9 @@ export const postJiraMcp = (site: string, url: string) =>
 export const signInJiraMcp = (site: string) =>
   send("POST", "/api/jira/mcp/sign-in", { site }, "The MCP server was not reached");
 
-/** Choose the tool that reads an issue; blank is the one found by its name. */
-export const putJiraMcpTool = (site: string, tool: string) =>
-  send("PUT", "/api/jira/mcp/tool", { site, tool }, "The tool was not saved");
+/** Choose the tool that reads an issue — or, with an action, the one the Jira tab's hours use for it; blank is the one found by its name. */
+export const putJiraMcpTool = (site: string, tool: string, action?: HoursAction) =>
+  send("PUT", "/api/jira/mcp/tool", { site, tool, ...(action ? { action } : {}) }, "The tool was not saved");
 
 export const deleteJiraMcp = (site: string) =>
   send("DELETE", "/api/jira/mcp", { site }, "The MCP server was not removed");
@@ -195,6 +200,38 @@ export function JiraMcp({
                     )}
                   </>
                 )}
+                {/* "The tools for hours can be chosen" (jira-pane.feature.md) */}
+                {s.tools && s.hours && (
+                  <details className="hint">
+                    <summary>
+                      Tools for the Jira tab&apos;s hours
+                      {HOURS_ACTIONS.some((a) => s.hours![a] === null) && " — some are missing"}
+                    </summary>
+                    <div className="jira-mcp-hours">
+                      {HOURS_ACTIONS.map((action) => {
+                        const chosen = s.chosen?.[action] ?? "";
+                        const found = s.hours![action];
+                        return (
+                          <label key={action} style={{ display: "contents" }}>
+                            <span>{ACTION_LABELS[action]}</span>
+                            <select
+                              aria-label={`The tool that ${ACTION_LABELS[action].toLowerCase()} on ${s.site}`}
+                              value={chosen}
+                              onChange={(e) => void act(`tool ${s.site}`, () => putJiraMcpTool(s.site, e.target.value, action))}
+                            >
+                              <option value="">{chosen ? "the tool found by its name" : found ? `${found} (found by its name)` : "none found — not available"}</option>
+                              {s.tools!.map((tool) => (
+                                <option key={tool} value={tool}>
+                                  {tool}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </details>
+                )}
                 {s.error && (
                   <>
                     <br />
@@ -248,7 +285,8 @@ export function JiraMcp({
       </div>
       <span className="hint">
         The server is reached over HTTP (&quot;transport&quot;: &quot;http&quot;). When it asks for a sign-in, the page
-        opens in your browser; what signs in is kept on this device only. Nothing is ever written to Jira.
+        opens in your browser; what signs in is kept on this device only. The import writes nothing to Jira; the Jira tab writes worklogs, each
+        only when you press the button that says so.
       </span>
       {status && <p className="error">{status}</p>}
     </div>

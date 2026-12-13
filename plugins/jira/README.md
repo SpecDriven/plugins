@@ -1,53 +1,94 @@
 # Jira
 
-Jira issues read into a new feature. It was built into SpecDriven until
+Jira in SpecDriven: a tab with the hours logged on your issues and a chat
+that shows views, and issues read into a new feature. It was built into
+SpecDriven until
 0.1.324 (in 0.1.324 as a built-in plugin); later apps install it from this
 marketplace, and an app that had Jira switched on installs it by itself at
 start.
 
-This version signs in to Jira Server / Data Center with a personal access
-token, or — where Jira's own API takes no token — reads a site through a
-Jira MCP server, signed in to at the browser. Jira Cloud's own API is
-planned for the same plugin. Nothing is written to Jira.
+From 2.0.0 the plugin reaches Jira only through a **Jira MCP server**,
+signed in to at the browser. It no longer calls Jira's own REST API: the
+personal access token form and the pause between calls are gone, with
+their routes. A `jira-tokens.json` an earlier version saved is left on the
+device untouched and is not read; add the site's MCP server under
+Settings → Jira instead.
 
 What it adds to the app:
 
+- **The Jira tab** — the issues assigned to you with the hours logged on
+  each, an issue's worklogs, a form that logs more, and a chat field that
+  asks a model of your choosing. See "The Jira tab" below.
 - **Reading issues for Import from Jira/Wiki.** The dialog, in a folder's ⋯
   menu, is the app's; while this plugin is on it takes Jira issue urls, and
-  the plugin reads each issue with its site's token: the description, the
-  other text fields by name, the sub-tasks and the comments, as markdown.
-  A site with an MCP server is read through the server instead.
-- **Settings → Jira**: one personal access token per Jira site, checked
-  against Jira before it is kept, on this device only — a 0600
-  `jira-tokens.json` under the app's home, or on the desktop an
-  OS-encrypted `jira-tokens.enc` — never in the data repo. A token saved
-  while Jira was built in still counts.
-- **Jira through an MCP server**, in the same section: a Jira site's url
-  and the url of the MCP server that reads it, reached over streamable HTTP
-  (what an MCP client's configuration calls `"transport": "http"`). See
-  below.
-- **Pause between calls**, in the same section: calls to one site go one at
-  a time, each waiting this long after the last one ended (1.5 seconds
-  until you change it, 0 for none). When Jira answers "too many requests"
-  and names a wait of a minute or less, the plugin waits and asks once
-  more; otherwise the import ends saying Jira is busy and when to try
-  again. A wait longer than a day is not said as a time: Jira's rate limit
-  is turning the account away, which is a Jira administrator's to change.
-  The app's log keeps what Jira said of its limit (`Retry-After` and the
-  `X-RateLimit-*` headers).
-- The routes behind them: `GET|POST|DELETE /api/jira/tokens`,
-  `GET|PUT /api/jira/pause`, and for MCP servers `GET|POST|DELETE
-  /api/jira/mcp`, `POST /api/jira/mcp/sign-in`, `PUT /api/jira/mcp/tool`
-  and `GET /api/jira/mcp/callback`. Not in the demo or the hosted app.
+  the plugin reads each issue through its site's MCP server.
+- **Settings → Jira**: the Jira sites, each with the url of the MCP server
+  that reaches it (streamable HTTP — what an MCP client's configuration
+  calls `"transport": "http"`), the tools used on it, and the models the
+  chat field asks.
+- The routes behind them: `GET|POST|DELETE /api/jira/mcp`,
+  `POST /api/jira/mcp/sign-in`, `PUT /api/jira/mcp/tool`,
+  `GET /api/jira/mcp/callback`; for the tab `GET /api/jira/pane`,
+  `GET /api/jira/pane/issues`, `GET|DELETE /api/jira/pane/thread`,
+  `POST /api/jira/pane/thread/issue`, `POST|DELETE /api/jira/pane/worklog`,
+  `POST|DELETE /api/jira/pane/proposals/:id`, `POST /api/jira/pane/chat`;
+  and for models `GET|POST|DELETE /api/jira/models`,
+  `POST /api/jira/models/available`, `POST /api/jira/models/check`. Not in
+  the demo or the hosted app.
+
+**What is written to Jira:** a worklog — one added, or one of your own
+changed or deleted — and each only when you press the button that says so.
+The import writes nothing. A model never writes: it can only ask the plugin
+to show a view or to put a card in front of you.
 
 What stays in the app: the import dialog and the agent that drafts the
 feature, `[Jira:ABC-1](url)` ticket links, and what makes a url an issue's.
 
+## The Jira tab
+
+- **My open issues** — the issues assigned to you that are not resolved,
+  each with the time logged on it and its sub-tasks (Jira's Σ Time Spent).
+  Read without a model.
+- **An issue** — its total, the time on the issue itself, each sub-task,
+  and its worklogs. A form logs more: a time in hours and minutes (`1h 30m`,
+  `90m`, `1.5h`, or a bare number of hours — days and weeks are refused,
+  since how long a day is differs from one Jira to the next), a day, and a
+  comment. A day starts at 09:00 on this device. Your own worklogs offer
+  Edit and Delete; another person's offers neither, and the plugin refuses
+  to change one before Jira is asked to write.
+- **The chat field** asks a model saved under Settings → Jira → "Models
+  for the chat": a server that speaks the OpenAI chat completions API —
+  LM Studio on this machine, at `http://localhost:1234/v1`, by default —
+  or Anthropic's API. The model must support tool calling; **Check**
+  asks it to call one tool and says whether it did. The model answers by
+  asking the plugin for views (a list of issues, an issue), which the
+  plugin fills from Jira itself — a number in a view is never one the
+  model wrote — and by proposing worklogs, each a card with its own
+  "Log in Jira" and Dismiss. A message gets at most six rounds of views.
+  With no model saved the field is disabled and the rest of the tab works.
+- **A model that is not on this device** is said to be one, in Settings
+  and on the chat field: what you ask, and the issues the model is shown
+  (keys, summaries, statuses, logged hours, worklog comments), are sent to
+  its server. What signs in to an MCP server is never sent to a model.
+- **Kept on this device only**, in the plugin's secret stores (0600 files
+  under the app's home, OS-encrypted on the desktop): a model's key
+  (`secrets/jira.llm.json`, never sent to the browser) and the conversation
+  (`secrets/jira.chat.json`), which is there after a restart until
+  "New chat". A card left open when the app closes has expired.
+- **The tools for hours** are found among the MCP server's tools by name
+  — one that searches issues by JQL, lists an issue's worklogs, adds,
+  changes and deletes a worklog, and says who is signed in — and each can
+  be chosen per site under Settings → Jira → "Tools for the Jira tab's
+  hours". An action with no tool is not offered on that site; without a
+  tool that says who is signed in, no worklog is edited or deleted.
+
+Anthropic's API is called with the official `@anthropic-ai/sdk`, bundled
+into the host half.
+
 ## Jira through an MCP server
 
-For a Jira whose REST API is closed to personal access tokens. Under
-Settings → Jira → "Jira through an MCP server", enter the Jira site's url
-(or any issue url of it) and the MCP server's url, and press Connect.
+Under Settings → Jira, enter the Jira site's url (or any issue url of it)
+and the MCP server's url, and press Connect.
 
 - **Signing in happens in your browser.** A server that asks for a sign-in
   is signed in to with its own OAuth, as the MCP specification has it: the
@@ -77,18 +118,18 @@ Settings → Jira → "Jira through an MCP server", enter the Jira site's url
   it is; JSON as an outline, without what is empty or only for a program
   (`self` urls, avatars, account ids), with people, statuses and types said
   by name, and the summary and description ahead of the comments.
-- A site with both a token and an MCP server is read through the server.
-  The pause between calls applies to both.
 
 ## Layout
 
 ```
-src/host.ts        the host half: the token, pause and MCP routes, and the import's reader
-src/client.tsx     the browser half: the Settings section
-src/server/        the Jira REST client, the pause between calls, an issue as markdown, the token store;
-                   mcp*.ts: the MCP client, its sign-in at the browser, what is kept of it, the tool and its answer
-src/ui/            the token form, the MCP servers and the pause field
-test/              bun test, against an app checkout
+src/host.ts        the host half: the MCP routes, the import's reader, and the tab's routes
+src/client.tsx     the browser half: the Jira tab and the Settings section
+src/pane/          what both halves share: the pane's protocol, a time and a day as typed
+src/server/        mcp*.ts: the MCP client, its sign-in at the browser, what is kept of it, the tools and their answers;
+                   hours.ts, pane.ts, paneRoutes.ts: the hours and the tab's routes;
+                   llm/, assistant.ts, conversation.ts: the model clients, the chat loop, the kept conversation
+src/ui/            Settings: the MCP servers and the models; pane/: the tab, its views and its store
+test/              bun test, against an app checkout; paneStub.ts and llmStub.ts stand in for Jira and a model
 ```
 
 `@specdriven/host` and `@specdriven/client` are the app's own modules
