@@ -1,0 +1,15 @@
+{
+  "plugin": "jira",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "file": "jira-1.0.0.zip",
+      "sha256": "fdb8ea3a442352aa4a85849586a1c7ba0f4e65320a33ff1023ee56a34f3a1c5a",
+      "size": 10703,
+      "date": "2026-12-13",
+      "api": "1",
+      "minAppVersion": "0.1.324",
+      "notes": "Jira leaves the app: reading issues for Import from Jira/Wiki, a Jira token per site, and the pause between calls, as built into SpecDriven 0.1.324"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "name": "@specdriven/plugin-jira",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "description": "Jira issues read into a new feature, with a Jira token per site in Settings",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./dist/host.js",
+    "./client": "./dist/client.js"
+  },
+  "scripts": {
+    "build": "specdriven plugin build",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "specdriven": {
+    "id": "jira",
+    "api": "1",
+    "displayName": "Jira",
+    "description": "Jira issues read into a new feature from a folder's ⋯ menu, with a Jira token per site in Settings",
+    "host": "./dist/host.js",
+    "client": "./dist/client.js",
+    "src": {
+      "host": "./src/host.ts",
+      "client": "./src/client.tsx"
+    },
+    "minAppVersion": "0.1.324",
+    "defaultEnabled": true,
+    "permissions": [
+      "settings:write"
+    ]
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "^5"
+  }
+}
