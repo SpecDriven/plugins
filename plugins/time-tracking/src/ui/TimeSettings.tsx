@@ -7,6 +7,8 @@
 import { useEffect, useState } from "react";
 import { toast } from "@specdriven/client";
 import { DEFAULT_SETTINGS, MAX_MIN_SECONDS, type ServiceState, type Status, type TimeSettings as Settings } from "../shared";
+import { SetupActions, SetupChecks, SetupNote } from "./Setup";
+import { setup, useSetup } from "./setupStore";
 import { ROUTE, call, fetchSettings, saveSettings } from "./store";
 
 /** What a server's row says under its hint. */
@@ -52,6 +54,8 @@ export function TimeSettings() {
   const check = () =>
     call<Status>(`${ROUTE}/status`).then(setStatus, () => setStatus(null));
 
+  const installing = useSetup();
+
   useEffect(() => {
     let live = true;
     void fetchSettings().then((kept) => {
@@ -61,8 +65,11 @@ export function TimeSettings() {
       }
     });
     void check();
+    void setup.load(check);
+    void setup.check();
     return () => {
       live = false;
+      setup.stop();
     };
   }, []);
 
@@ -72,6 +79,8 @@ export function TimeSettings() {
         setSettings(kept);
         setSeconds(String(kept.minSeconds));
         void check();
+        // The address may have changed: what was found at the old one no longer stands.
+        void setup.check();
       },
       (e: Error) => {
         toast.error(e.message);
@@ -112,6 +121,18 @@ export function TimeSettings() {
           onSave={(next) => void save({ activityWatchUrl: next })}
         />
       </label>
+      <div className="settings-row tt-setup-row">
+        <div className="settings-row-label">
+          ActivityWatch on this computer
+          <span className="settings-row-hint">
+            Whether ActivityWatch is running and recording window titles, which is what a day is read from. Where it is not there, the
+            plugin can install it.
+          </span>
+          <SetupNote store={installing} />
+          <SetupChecks validation={installing.validation} />
+        </div>
+        <SetupActions store={installing} onReady={() => void check()} />
+      </div>
       <label className="settings-row">
         <span className="settings-row-label">
           LM Studio address

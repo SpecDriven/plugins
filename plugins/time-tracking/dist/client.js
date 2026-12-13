@@ -291,24 +291,68 @@ var __iconData = {
 };
 __iconData.node;
 var Sparkles = createLucideIcon(__iconData);
-// plugins/time-tracking/node_modules/lucide-react/dist/esm/icons/chevron-left.mjs
+// plugins/time-tracking/node_modules/lucide-react/dist/esm/icons/check.mjs
 var __iconData2 = {
+  name: "check",
+  size: 24,
+  node: [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]]
+};
+__iconData2.node;
+var Check = createLucideIcon(__iconData2);
+// plugins/time-tracking/node_modules/lucide-react/dist/esm/icons/chevron-left.mjs
+var __iconData3 = {
   name: "chevron-left",
   size: 24,
   node: [["path", { d: "m15 18-6-6 6-6", key: "1wnfg3" }]]
 };
-__iconData2.node;
-var ChevronLeft = createLucideIcon(__iconData2);
+__iconData3.node;
+var ChevronLeft = createLucideIcon(__iconData3);
 // plugins/time-tracking/node_modules/lucide-react/dist/esm/icons/chevron-right.mjs
-var __iconData3 = {
+var __iconData4 = {
   name: "chevron-right",
   size: 24,
   node: [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]]
 };
-__iconData3.node;
-var ChevronRight = createLucideIcon(__iconData3);
+__iconData4.node;
+var ChevronRight = createLucideIcon(__iconData4);
+// plugins/time-tracking/node_modules/lucide-react/dist/esm/icons/circle.mjs
+var __iconData5 = {
+  name: "circle",
+  size: 24,
+  node: [["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }]]
+};
+__iconData5.node;
+var Circle = createLucideIcon(__iconData5);
+// plugins/time-tracking/node_modules/lucide-react/dist/esm/icons/download.mjs
+var __iconData6 = {
+  name: "download",
+  size: 24,
+  node: [
+    ["path", { d: "M12 15V3", key: "m9g1x1" }],
+    ["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }],
+    ["path", { d: "m7 10 5 5 5-5", key: "brsn70" }]
+  ]
+};
+__iconData6.node;
+var Download = createLucideIcon(__iconData6);
+// plugins/time-tracking/node_modules/lucide-react/dist/esm/icons/play.mjs
+var __iconData7 = {
+  name: "play",
+  size: 24,
+  node: [
+    [
+      "path",
+      {
+        d: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
+        key: "10ikf1"
+      }
+    ]
+  ]
+};
+__iconData7.node;
+var Play = createLucideIcon(__iconData7);
 // plugins/time-tracking/node_modules/lucide-react/dist/esm/icons/refresh-cw.mjs
-var __iconData4 = {
+var __iconData8 = {
   name: "refresh-cw",
   size: 24,
   node: [
@@ -318,18 +362,18 @@ var __iconData4 = {
     ["path", { d: "M8 16H3v5", key: "1cv678" }]
   ]
 };
-__iconData4.node;
-var RefreshCw = createLucideIcon(__iconData4);
+__iconData8.node;
+var RefreshCw = createLucideIcon(__iconData8);
 // plugins/time-tracking/node_modules/lucide-react/dist/esm/icons/square.mjs
-var __iconData5 = {
+var __iconData9 = {
   name: "square",
   size: 24,
   node: [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]]
 };
-__iconData5.node;
-var Square = createLucideIcon(__iconData5);
+__iconData9.node;
+var Square = createLucideIcon(__iconData9);
 // plugins/time-tracking/node_modules/lucide-react/dist/esm/icons/timer.mjs
-var __iconData6 = {
+var __iconData10 = {
   name: "timer",
   size: 24,
   node: [
@@ -338,8 +382,19 @@ var __iconData6 = {
     ["circle", { cx: "12", cy: "14", r: "8", key: "1e1u0o" }]
   ]
 };
-__iconData6.node;
-var Timer = createLucideIcon(__iconData6);
+__iconData10.node;
+var Timer = createLucideIcon(__iconData10);
+// plugins/time-tracking/node_modules/lucide-react/dist/esm/icons/x.mjs
+var __iconData11 = {
+  name: "x",
+  size: 24,
+  node: [
+    ["path", { d: "M18 6 6 18", key: "1bl5f8" }],
+    ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
+  ]
+};
+__iconData11.node;
+var X = createLucideIcon(__iconData11);
 // plugins/time-tracking/src/shared.ts
 function isDay(text) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
@@ -394,6 +449,10 @@ var DEFAULT_SETTINGS = {
   minSeconds: 60
 };
 var MAX_MIN_SECONDS = 3600;
+var INSTALL_BUSY = ["downloading", "installing", "starting"];
+function formatMegabytes(bytes) {
+  return `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+}
 
 // plugins/time-tracking/src/ui/time.css
 var time_default = `/* The Time tracking tab. The app's own classes carry the layout (the page
@@ -750,6 +809,100 @@ a.tt-task-name:hover {
     width: 9.5rem;
   }
 }
+
+/* ---- Installing ActivityWatch, and the checks that end it ---- */
+
+.tt-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.tt-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tt-setup-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tt-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+}
+
+.tt-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  color: var(--text-1);
+}
+
+.tt-check svg {
+  flex: none;
+  margin-top: 0.2rem;
+}
+
+.tt-check-ok svg {
+  color: var(--status-published);
+}
+
+.tt-check-failed svg {
+  color: var(--danger-fg);
+}
+
+.tt-check-waiting {
+  color: var(--text-3, var(--text-2));
+}
+
+.tt-check-label,
+.tt-check-hint {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.tt-check-hint {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+/* In Settings the row's label holds the list; its buttons sit beside it, at the top. */
+.tt-setup-row {
+  align-items: flex-start;
+}
+
+.tt-setup-row .settings-row-label {
+  gap: 0.45rem;
+}
+
+.tt-setup-row .tt-setup-actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.tt-setup-row .tt-progress,
+.tt-setup-row .hint,
+.tt-setup-row .error,
+.tt-setup-row .tt-checks {
+  margin: 0;
+  max-width: 24rem;
+  font-size: 0.75rem;
+}
+
+.tt-setup-row .tt-check-hint {
+  font-size: 0.6875rem;
+}
 `;
 
 // specdriven-shim:@specdriven/client
@@ -937,6 +1090,131 @@ async function saveSettings(patch) {
   return (await call(`${ROUTE}/settings`, { method: "PUT", body: JSON.stringify(patch) })).settings;
 }
 
+// plugins/time-tracking/src/ui/setupStore.ts
+var EMPTY2 = { view: null, validation: null, checking: false, watching: false, gaveUp: false };
+var pace = { install: 700, check: 2000, giveUpAfter: 10 * 60000 };
+var state2 = EMPTY2;
+var turn = 0;
+var listeners2 = new Set;
+function set2(next) {
+  state2 = next;
+  for (const l of listeners2)
+    l();
+}
+var subscribe2 = (l) => {
+  listeners2.add(l);
+  return () => {
+    listeners2.delete(l);
+  };
+};
+function useSetup() {
+  return useSyncExternalStore(subscribe2, () => state2, () => state2);
+}
+var sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+var busy = (view) => !!view && INSTALL_BUSY.includes(view.phase);
+var PASSED = "ActivityWatch is running and recording window titles.";
+function readable(validation) {
+  const passed = (id) => validation.checks.find((c) => c.id === id)?.ok === true;
+  return passed("server") && passed("window");
+}
+async function follow(onReady) {
+  const mine = ++turn;
+  while (busy(state2.view)) {
+    await sleep(pace.install);
+    if (mine !== turn)
+      return;
+    try {
+      const view = await call(`${ROUTE}/install`);
+      if (mine !== turn)
+        return;
+      set2({ ...state2, view });
+    } catch {}
+  }
+  if (state2.view?.phase === "started")
+    await setup.watch(onReady);
+}
+var setup = {
+  subscribe: subscribe2,
+  async load(onReady) {
+    try {
+      const view = await call(`${ROUTE}/install`);
+      set2({ ...state2, view });
+      if (busy(view) && !state2.watching)
+        follow(onReady);
+    } catch {}
+  },
+  async install(onReady) {
+    if (busy(state2.view))
+      return;
+    try {
+      const view = await call(`${ROUTE}/install`, { method: "POST" });
+      set2({ ...state2, view, gaveUp: false });
+      await follow(onReady);
+    } catch (e) {
+      toast.error(e.message);
+    }
+  },
+  async check(onReady) {
+    if (state2.checking)
+      return false;
+    set2({ ...state2, checking: true });
+    try {
+      const validation = await call(`${ROUTE}/check`);
+      set2({ ...state2, validation, checking: false, gaveUp: false });
+      if (onReady && readable(validation))
+        onReady();
+      if (onReady && validation.ok)
+        toast.success(PASSED);
+      return validation.ok;
+    } catch {
+      set2({ ...state2, checking: false });
+      return false;
+    }
+  },
+  async watch(onReady) {
+    const mine = ++turn;
+    const until = Date.now() + pace.giveUpAfter;
+    let told = false;
+    set2({ ...state2, watching: true, gaveUp: false });
+    for (;; ) {
+      try {
+        const validation = await call(`${ROUTE}/check`);
+        if (mine !== turn)
+          return;
+        set2({ ...state2, validation });
+        if (!told && readable(validation)) {
+          told = true;
+          onReady?.();
+        }
+        if (validation.ok) {
+          set2({ ...state2, watching: false });
+          toast.success(PASSED);
+          return;
+        }
+      } catch {
+        if (mine !== turn)
+          return;
+      }
+      if (Date.now() >= until) {
+        set2({ ...state2, watching: false, gaveUp: true });
+        return;
+      }
+      await sleep(pace.check);
+      if (mine !== turn)
+        return;
+    }
+  },
+  stop() {
+    turn++;
+    if (state2.watching)
+      set2({ ...state2, watching: false });
+  },
+  reset() {
+    turn++;
+    set2(EMPTY2);
+  }
+};
+
 // specdriven-shim:react/jsx-runtime
 var m3 = globalThis.__specdriven?.modules?.["react/jsx-runtime"];
 if (!m3)
@@ -945,6 +1223,207 @@ var jsx_runtime_default = m3.default ?? m3;
 var Fragment2 = m3.Fragment;
 var jsx = m3.jsx;
 var jsxs = m3.jsxs;
+
+// plugins/time-tracking/src/ui/Setup.tsx
+function installNote(view) {
+  if (view.installed)
+    return `ActivityWatch is on this computer (${view.installed}) but is not answering. This starts it.`;
+  const size = view.sizeBytes ? ` (${formatMegabytes(view.sizeBytes)})` : "";
+  const fetched = `This downloads ActivityWatch ${view.version}${size} from github.com/ActivityWatch and opens it only if it is the release this plugin was checked against`;
+  return view.kind === "app" ? `${fetched}, then puts it in Applications and starts it.` : `${fetched}, then opens its installer for you to go through.`;
+}
+function progressLine(view) {
+  switch (view.phase) {
+    case "downloading":
+      return view.totalBytes ? `Downloading ActivityWatch ${view.version}… ${formatMegabytes(view.receivedBytes ?? 0)} of ${formatMegabytes(view.totalBytes)}` : `Downloading ActivityWatch ${view.version}…`;
+    case "installing":
+      return "Putting ActivityWatch in Applications…";
+    case "starting":
+      return view.kind === "installer" ? "Opening ActivityWatch’s installer…" : "Starting ActivityWatch…";
+    default:
+      return null;
+  }
+}
+function serverDown(validation) {
+  return validation?.checks.find((c) => c.id === "server")?.ok === false;
+}
+function waitingLine(store) {
+  if (store.gaveUp)
+    return "Still not recording. Check again once the lines below are seen to.";
+  if (!store.watching)
+    return null;
+  if (store.view?.phase === "started" && store.view.kind === "installer" && serverDown(store.validation)) {
+    return "Go through ActivityWatch’s installer, then start ActivityWatch if it does not start by itself. Checking every few seconds…";
+  }
+  return "Waiting for ActivityWatch to record… checking every few seconds.";
+}
+function CheckLine({ check }) {
+  const state = check.ok === null ? "waiting" : check.ok ? "ok" : "failed";
+  const Icon = check.ok === null ? Circle : check.ok ? Check : X;
+  const said = state === "ok" ? "Passed" : state === "failed" ? "Failed" : "Not checked yet";
+  return /* @__PURE__ */ jsxs("li", {
+    className: `tt-check tt-check-${state}`,
+    children: [
+      /* @__PURE__ */ jsx(Icon, {
+        size: 13,
+        role: "img",
+        "aria-label": said
+      }),
+      /* @__PURE__ */ jsxs("span", {
+        children: [
+          /* @__PURE__ */ jsx("span", {
+            className: "tt-check-label",
+            children: check.label
+          }),
+          check.hint && /* @__PURE__ */ jsx("span", {
+            className: "tt-check-hint",
+            children: check.hint
+          })
+        ]
+      })
+    ]
+  });
+}
+function SetupChecks({ validation }) {
+  if (!validation)
+    return null;
+  return /* @__PURE__ */ jsx("ul", {
+    className: "tt-checks",
+    "aria-label": "ActivityWatch checks",
+    children: validation.checks.map((check) => /* @__PURE__ */ jsx(CheckLine, {
+      check
+    }, check.id))
+  });
+}
+function SetupActions({ store, onReady }) {
+  const { view, validation } = store;
+  if (!view)
+    return null;
+  const installing = INSTALL_BUSY.includes(view.phase);
+  const offer = view.supported && serverDown(validation) && !installing && !store.watching;
+  return /* @__PURE__ */ jsxs("div", {
+    className: "tt-setup-actions",
+    children: [
+      offer && /* @__PURE__ */ jsxs("button", {
+        type: "button",
+        className: "btn btn-primary",
+        onClick: () => void setup.install(onReady),
+        children: [
+          view.installed ? /* @__PURE__ */ jsx(Play, {
+            size: 13,
+            "aria-hidden": "true"
+          }) : /* @__PURE__ */ jsx(Download, {
+            size: 13,
+            "aria-hidden": "true"
+          }),
+          view.installed ? "Start ActivityWatch" : "Install ActivityWatch"
+        ]
+      }),
+      store.watching ? /* @__PURE__ */ jsx("button", {
+        type: "button",
+        className: "btn btn-secondary",
+        onClick: () => setup.stop(),
+        children: "Stop checking"
+      }) : /* @__PURE__ */ jsx("button", {
+        type: "button",
+        className: "btn btn-secondary",
+        disabled: installing || store.checking,
+        onClick: () => void setup.check(onReady),
+        children: store.checking ? "Checking…" : "Check ActivityWatch"
+      })
+    ]
+  });
+}
+function SetupNote({ store }) {
+  const { view, validation } = store;
+  if (!view)
+    return null;
+  const progress = progressLine(view);
+  const waiting = waitingLine(store);
+  const down = serverDown(validation);
+  return /* @__PURE__ */ jsxs(Fragment2, {
+    children: [
+      progress && /* @__PURE__ */ jsxs("p", {
+        className: "tt-progress",
+        role: "status",
+        children: [
+          /* @__PURE__ */ jsx(Download, {
+            size: 13,
+            "aria-hidden": "true"
+          }),
+          " ",
+          progress
+        ]
+      }),
+      view.phase === "failed" && /* @__PURE__ */ jsxs("p", {
+        className: "error",
+        children: [
+          view.error,
+          " ",
+          /* @__PURE__ */ jsxs("a", {
+            href: view.page,
+            target: "_blank",
+            rel: "noreferrer",
+            children: [
+              "Get ActivityWatch ",
+              view.version,
+              " yourself"
+            ]
+          })
+        ]
+      }),
+      waiting && /* @__PURE__ */ jsx("p", {
+        className: "hint",
+        role: "status",
+        children: waiting
+      }),
+      !progress && !store.watching && down && view.supported && /* @__PURE__ */ jsx("p", {
+        className: "hint",
+        children: installNote(view)
+      }),
+      !progress && down && !view.supported && /* @__PURE__ */ jsxs("p", {
+        className: "hint",
+        children: [
+          "The plugin does not install ActivityWatch on this kind of computer.",
+          " ",
+          /* @__PURE__ */ jsxs("a", {
+            href: view.page,
+            target: "_blank",
+            rel: "noreferrer",
+            children: [
+              "Get ActivityWatch ",
+              view.version
+            ]
+          }),
+          ", start it, then check again."
+        ]
+      })
+    ]
+  });
+}
+function ActivityWatchSetup({ onReady }) {
+  const store = useSetup();
+  useEffect(() => {
+    setup.load(onReady);
+    setup.check();
+    return () => setup.stop();
+  }, []);
+  return /* @__PURE__ */ jsxs("div", {
+    className: "tt-setup",
+    children: [
+      /* @__PURE__ */ jsx(SetupNote, {
+        store
+      }),
+      /* @__PURE__ */ jsx(SetupActions, {
+        store,
+        onReady
+      }),
+      /* @__PURE__ */ jsx(SetupChecks, {
+        validation: store.validation
+      })
+    ]
+  });
+}
 
 // plugins/time-tracking/src/ui/TimePane.tsx
 var TITLE = "Time tracking";
@@ -1281,6 +1760,8 @@ function TimePane({ day, onNavigate, today = dayOf(new Date) }) {
   const report = store.reports[day];
   const error = store.errors[day];
   const running = store.run?.day === day ? store.run : null;
+  const { validation } = useSetup();
+  const setupOpen = !!validation && !validation.ok || day === today && report?.total === 0;
   const go = (to) => onNavigate(to === today ? null : to, { push: true });
   const canLink = !!report && report.tasksOn && report.taskList.length > 0 && report.pending > 0 && !store.run;
   return /* @__PURE__ */ jsxs("div", {
@@ -1393,17 +1874,23 @@ function TimePane({ day, onNavigate, today = dayOf(new Date) }) {
                 report ? `${report.pending} to go.` : ""
               ]
             }),
-            error && /* @__PURE__ */ jsxs("div", {
+            (error || setupOpen) && /* @__PURE__ */ jsxs("div", {
               className: "tt-problem",
               children: [
-                /* @__PURE__ */ jsx("p", {
+                error && /* @__PURE__ */ jsx("p", {
                   className: "error",
                   children: error
                 }),
-                /* @__PURE__ */ jsx("p", {
+                error && /* @__PURE__ */ jsx("p", {
                   className: "hint",
-                  children: "The day’s activity is read from ActivityWatch on this computer. Install it from activitywatch.net and leave it running; its address is in Settings → Time tracking."
-                })
+                  children: "The day’s activity is read from ActivityWatch on this computer, which has to be running; its address is in Settings → Time tracking."
+                }),
+                /* @__PURE__ */ jsx(ActivityWatchSetup, {
+                  onReady: () => {
+                    time.loadDay(day);
+                    time.loadStatus();
+                  }
+                }, day)
               ]
             }),
             report ? /* @__PURE__ */ jsx(DayBody, {
@@ -1526,6 +2013,7 @@ function TimeSettings() {
   const [attempt, setAttempt] = useState(0);
   const [seconds, setSeconds] = useState(String(DEFAULT_SETTINGS.minSeconds));
   const check = () => call(`${ROUTE}/status`).then(setStatus, () => setStatus(null));
+  const installing = useSetup();
   useEffect(() => {
     let live = true;
     fetchSettings().then((kept) => {
@@ -1535,14 +2023,18 @@ function TimeSettings() {
       }
     });
     check();
+    setup.load(check);
+    setup.check();
     return () => {
       live = false;
+      setup.stop();
     };
   }, []);
   const save = (patch) => saveSettings(patch).then((kept) => {
     setSettings(kept);
     setSeconds(String(kept.minSeconds));
     check();
+    setup.check();
   }, (e) => {
     toast.error(e.message);
     setSeconds(String(settings.minSeconds));
@@ -1590,6 +2082,31 @@ function TimeSettings() {
             fallback: DEFAULT_SETTINGS.activityWatchUrl,
             onSave: (next) => void save({ activityWatchUrl: next })
           }, `aw-${attempt}`)
+        ]
+      }),
+      /* @__PURE__ */ jsxs("div", {
+        className: "settings-row tt-setup-row",
+        children: [
+          /* @__PURE__ */ jsxs("div", {
+            className: "settings-row-label",
+            children: [
+              "ActivityWatch on this computer",
+              /* @__PURE__ */ jsx("span", {
+                className: "settings-row-hint",
+                children: "Whether ActivityWatch is running and recording window titles, which is what a day is read from. Where it is not there, the plugin can install it."
+              }),
+              /* @__PURE__ */ jsx(SetupNote, {
+                store: installing
+              }),
+              /* @__PURE__ */ jsx(SetupChecks, {
+                validation: installing.validation
+              })
+            ]
+          }),
+          /* @__PURE__ */ jsx(SetupActions, {
+            store: installing,
+            onReady: () => void check()
+          })
         ]
       }),
       /* @__PURE__ */ jsxs("label", {
@@ -1753,5 +2270,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=76673BE30BA3415F64756E2164756E21
+//# debugId=FAAEED12B83E38CB64756E2164756E21
 //# sourceMappingURL=client.js.map

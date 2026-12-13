@@ -352,3 +352,97 @@ a.tt-task-name:hover {
     width: 9.5rem;
   }
 }
+
+/* ---- Installing ActivityWatch, and the checks that end it ---- */
+
+.tt-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.tt-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tt-setup-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tt-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+}
+
+.tt-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  color: var(--text-1);
+}
+
+.tt-check svg {
+  flex: none;
+  margin-top: 0.2rem;
+}
+
+.tt-check-ok svg {
+  color: var(--status-published);
+}
+
+.tt-check-failed svg {
+  color: var(--danger-fg);
+}
+
+.tt-check-waiting {
+  color: var(--text-3, var(--text-2));
+}
+
+.tt-check-label,
+.tt-check-hint {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.tt-check-hint {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+/* In Settings the row's label holds the list; its buttons sit beside it, at the top. */
+.tt-setup-row {
+  align-items: flex-start;
+}
+
+.tt-setup-row .settings-row-label {
+  gap: 0.45rem;
+}
+
+.tt-setup-row .tt-setup-actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.tt-setup-row .tt-progress,
+.tt-setup-row .hint,
+.tt-setup-row .error,
+.tt-setup-row .tt-checks {
+  margin: 0;
+  max-width: 24rem;
+  font-size: 0.75rem;
+}
+
+.tt-setup-row .tt-check-hint {
+  font-size: 0.6875rem;
+}
