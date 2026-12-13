@@ -21,6 +21,8 @@ import {
   type TaskTotal,
 } from "../shared";
 import { taskHref, timePath } from "../route";
+import { ActivityWatchSetup } from "./Setup";
+import { useSetup } from "./setupStore";
 import { time, useTime } from "./store";
 
 const TITLE = "Time tracking";
@@ -279,6 +281,10 @@ export function TimePane({ day, onNavigate, today = dayOf(new Date()) }: TimePan
   const report = store.reports[day];
   const error = store.errors[day];
   const running = store.run?.day === day ? store.run : null;
+  // What a check found wrong stays on screen over a day that reads all the same (no window titles, say).
+  const { validation } = useSetup();
+  // An empty today is looked into as well: ActivityWatch may be running and still count no time.
+  const setupOpen = (!!validation && !validation.ok) || (day === today && report?.total === 0);
   const go = (to: Day) => onNavigate(to === today ? null : to, { push: true });
   const canLink = !!report && report.tasksOn && report.taskList.length > 0 && report.pending > 0 && !store.run;
 
@@ -330,13 +336,22 @@ export function TimePane({ day, onNavigate, today = dayOf(new Date()) }: TimePan
               {report ? `${report.pending} to go.` : ""}
             </p>
           )}
-          {error && (
+          {(error || setupOpen) && (
             <div className="tt-problem">
-              <p className="error">{error}</p>
-              <p className="hint">
-                The day’s activity is read from ActivityWatch on this computer. Install it from activitywatch.net and leave it running; its
-                address is in Settings → Time tracking.
-              </p>
+              {error && <p className="error">{error}</p>}
+              {error && (
+                <p className="hint">
+                  The day’s activity is read from ActivityWatch on this computer, which has to be running; its address is in Settings → Time
+                  tracking.
+                </p>
+              )}
+              <ActivityWatchSetup
+                key={day}
+                onReady={() => {
+                  void time.loadDay(day);
+                  void time.loadStatus();
+                }}
+              />
             </div>
           )}
           {report ? <DayBody report={report} status={store.status} busy={!!store.run} /> : !error && <PageSkeleton cards={2} />}

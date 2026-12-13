@@ -1,6 +1,6 @@
 {
   "name": "@specdriven/plugin-time-tracking",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "Apache-2.0",
   "description": "A day's computer activity from ActivityWatch, linked to tasks by a local model in LM Studio",
   "type": "module",
@@ -33,7 +33,8 @@
     "permissions": [
       "data:read",
       "settings:write",
-      "network:connect"
+      "network:connect",
+      "process:spawn"
     ]
   },
   "dependencies": {

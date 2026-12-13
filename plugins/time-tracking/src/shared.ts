@@ -175,3 +175,61 @@ export const DEFAULT_SETTINGS: TimeSettings = {
 };
 
 export const MAX_MIN_SECONDS = 3600;
+
+// ---- Installing ActivityWatch, and checking that it records ----
+
+/**
+ * Where an install the plugin started stands: the installer is being
+ * downloaded, put in place, started — and `started` once ActivityWatch (on
+ * macOS) or its installer (on Windows) is open, which is where checking
+ * that it records takes over.
+ */
+export type InstallPhase = "idle" | "downloading" | "installing" | "starting" | "started" | "failed";
+
+export const INSTALL_BUSY: readonly InstallPhase[] = ["downloading", "installing", "starting"];
+
+/** What the plugin can do about an ActivityWatch that is not there, and the install under way. */
+export interface InstallView {
+  /** Whether the plugin installs ActivityWatch on this kind of computer. */
+  supported: boolean;
+  /** The ActivityWatch release the plugin installs. */
+  version: string;
+  /** The release's page: where to get it by hand. */
+  page: string;
+  /** The installer's file name and size, where there is one for this computer. */
+  file?: string;
+  sizeBytes?: number;
+  /** `app`: the app is put in Applications and started. `installer`: ActivityWatch's own installer is opened. */
+  kind?: "app" | "installer";
+  /** An ActivityWatch found on this computer: it is started rather than installed again. */
+  installed?: string;
+  phase: InstallPhase;
+  receivedBytes?: number;
+  totalBytes?: number;
+  /** Why the install stopped, when it failed. */
+  error?: string;
+}
+
+export type CheckId = "server" | "window" | "afk" | "recording" | "titles" | "present";
+
+/** One thing that has to hold for a day to be readable. */
+export interface Check {
+  id: CheckId;
+  /** Null: not looked at, because an earlier check has to pass first. */
+  ok: boolean | null;
+  /** What was found, as a sentence. */
+  label: string;
+  /** What to do about it, when it did not pass. */
+  hint?: string;
+}
+
+/** Whether ActivityWatch is installed, running and recording what the plugin reads. */
+export interface Validation {
+  ok: boolean;
+  checks: Check[];
+}
+
+/** A file's size as a download's progress reads: `64 MB`. */
+export function formatMegabytes(bytes: number): string {
+  return `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;
+}

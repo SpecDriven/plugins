@@ -362,6 +362,345 @@ async function inferBatch(ask, tasks, batch, examples = []) {
   return readAnswer(prompt, await ask(prompt.request));
 }
 
+// plugins/time-tracking/src/server/install.ts
+import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { constants, createReadStream } from "node:fs";
+import { access, mkdir as mkdir2, mkdtemp, open, readdir, rename as rename2, rm, rmdir } from "node:fs/promises";
+import { homedir as homedir2, tmpdir } from "node:os";
+import { join as join2 } from "node:path";
+// plugins/time-tracking/src/server/activitywatch-release.json
+var activitywatch_release_default = {
+  version: "0.14.3",
+  tag: "v0.14.3",
+  files: {
+    "darwin-arm64": {
+      name: "activitywatch-v0.14.3-macos-arm64.dmg",
+      size: 67250584,
+      sha256: "5462f3b90f9e1c0352061888d5f041029abb2ccfbe05e42c6dc63d91ff26bd4a"
+    },
+    "darwin-x64": {
+      name: "activitywatch-v0.14.3-macos-x86_64.dmg",
+      size: 73139758,
+      sha256: "6560ab224e21f004cc8b1b9cf0db523810cf00477a04aab9d5baf831076d18fe"
+    },
+    "win32-x64": {
+      name: "activitywatch-v0.14.3-windows-x86_64-setup.exe",
+      size: 84463590,
+      sha256: "6ce8b3d3b0e5a143047d56489c56423d234b90a41681f3a42724902a7e9653c1"
+    }
+  }
+};
+
+// plugins/time-tracking/src/server/store.ts
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+function timeTrackingHome() {
+  return join(process.env.SPECDRIVEN_HOME || join(homedir(), ".specdriven"), "time-tracking");
+}
+var linksFile = () => join(timeTrackingHome(), "links.json");
+var EMPTY = () => ({ version: 1, folders: {} });
+function isLink(value) {
+  if (!value || typeof value !== "object")
+    return false;
+  const link = value;
+  return (link.task === null || typeof link.task === "string") && (link.source === "inferred" || link.source === "manual");
+}
+async function load() {
+  let parsed;
+  try {
+    parsed = JSON.parse(await readFile(linksFile(), "utf8"));
+  } catch {
+    return EMPTY();
+  }
+  const folders = parsed?.folders;
+  const file = EMPTY();
+  if (!folders || typeof folders !== "object")
+    return file;
+  for (const [folder, days] of Object.entries(folders)) {
+    if (!days || typeof days !== "object")
+      continue;
+    for (const [day, links] of Object.entries(days)) {
+      if (!links || typeof links !== "object")
+        continue;
+      const kept = Object.fromEntries(Object.entries(links).filter(([, link]) => isLink(link)));
+      if (Object.keys(kept).length > 0)
+        (file.folders[folder] ??= {})[day] = kept;
+    }
+  }
+  return file;
+}
+async function save(file) {
+  const path = linksFile();
+  await mkdir(dirname(path), { recursive: true });
+  const temp = `${path}.${process.pid}.tmp`;
+  await writeFile(temp, `${JSON.stringify(file, null, 2)}
+`, { mode: 384 });
+  await rename(temp, path);
+}
+var queue = Promise.resolve();
+function change(work) {
+  const next = queue.then(async () => {
+    const file = await load();
+    const result = work(file);
+    await save(file);
+    return result;
+  });
+  queue = next.catch(() => {});
+  return next;
+}
+async function dayLinks(folder, day) {
+  await queue;
+  return (await load()).folders[folder]?.[day] ?? {};
+}
+async function linkedDays(folder) {
+  await queue;
+  const days = (await load()).folders[folder] ?? {};
+  return Object.entries(days).map(([day, links]) => ({ day, linked: Object.values(links).filter((l) => l.task !== null).length })).sort((a, b) => b.day.localeCompare(a.day));
+}
+function putLinks(folder, day, links, opts = {}) {
+  return change((file) => {
+    const kept = (file.folders[folder] ??= {})[day] ??= {};
+    for (const [key, link] of Object.entries(links)) {
+      if (opts.keepManual && kept[key]?.source === "manual")
+        continue;
+      kept[key] = link;
+    }
+    return kept;
+  });
+}
+function removeLinks(folder, day, which) {
+  return change((file) => {
+    const days = file.folders[folder];
+    const kept = days?.[day];
+    if (!days || !kept)
+      return {};
+    for (const [key, link] of Object.entries(kept)) {
+      if ("key" in which ? key === which.key : link.source === which.source)
+        delete kept[key];
+    }
+    if (Object.keys(kept).length === 0)
+      delete days[day];
+    if (Object.keys(days).length === 0)
+      delete file.folders[folder];
+    return kept;
+  });
+}
+
+// plugins/time-tracking/src/server/install.ts
+var RELEASE = activitywatch_release_default;
+var REPO_URL = "https://github.com/ActivityWatch/activitywatch";
+var RUN_TIMEOUT_MS = 180000;
+var HDIUTIL = "/usr/bin/hdiutil";
+var DITTO = "/usr/bin/ditto";
+var OPEN = "/usr/bin/open";
+var runCommand = (cmd, args) => new Promise((done) => {
+  execFile(cmd, args, { timeout: RUN_TIMEOUT_MS, windowsHide: true }, (error, stdout, stderr) => {
+    const exitCode = error ? typeof error.code === "number" ? error.code : 1 : 0;
+    done({ exitCode, stdout: String(stdout), stderr: String(stderr) || (error ? error.message : "") });
+  });
+});
+var openWithExplorer = (path) => new Promise((done, fail) => {
+  const child = spawn("explorer.exe", [path], { detached: true, stdio: "ignore" });
+  child.once("error", fail);
+  child.once("spawn", () => {
+    child.unref();
+    done();
+  });
+});
+function defaults() {
+  return {
+    platform: process.platform,
+    arch: process.arch,
+    fetch,
+    run: runCommand,
+    openFile: openWithExplorer,
+    appFolders: ["/Applications", join2(homedir2(), "Applications")],
+    downloads: join2(timeTrackingHome(), "downloads"),
+    release: RELEASE,
+    downloadUrl: (release, name) => `${REPO_URL}/releases/download/${release.tag}/${name}`
+  };
+}
+var overrides = {};
+var deps = () => ({ ...defaults(), ...overrides });
+function installFile(d = deps()) {
+  return d.release.files[`${d.platform}-${d.arch}`] ?? null;
+}
+async function findApp(folders) {
+  for (const folder of folders) {
+    const names = await readdir(folder).catch(() => []);
+    const name = names.find((n) => /^activitywatch.*\.app$/i.test(n));
+    if (name)
+      return join2(folder, name);
+  }
+  return null;
+}
+async function writableFolder(folders) {
+  for (const [i, folder] of folders.entries()) {
+    if (i === folders.length - 1)
+      await mkdir2(folder, { recursive: true }).catch(() => {});
+    try {
+      await access(folder, constants.W_OK);
+      return folder;
+    } catch {}
+  }
+  throw new Error("There is no Applications folder to put ActivityWatch in.");
+}
+async function sha256Of(path) {
+  try {
+    const hash = createHash("sha256");
+    for await (const chunk of createReadStream(path))
+      hash.update(chunk);
+    return hash.digest("hex");
+  } catch {
+    return null;
+  }
+}
+function must(result, what) {
+  if (result.exitCode === 0)
+    return;
+  const said = (result.stderr || result.stdout).trim().split(`
+`).pop() ?? "";
+  throw new Error(`Could not ${what}${said ? `: ${said.slice(0, 200)}` : "."}`);
+}
+var job = { phase: "idle" };
+var pending = null;
+async function download(d, file) {
+  await mkdir2(d.downloads, { recursive: true });
+  const target = join2(d.downloads, file.name);
+  if (await sha256Of(target) === file.sha256)
+    return target;
+  for (const name of await readdir(d.downloads)) {
+    if (name.endsWith(".partial"))
+      await rm(join2(d.downloads, name), { force: true });
+  }
+  job = { phase: "downloading", receivedBytes: 0, totalBytes: file.size };
+  let res;
+  try {
+    res = await d.fetch(d.downloadUrl(d.release, file.name));
+  } catch (e) {
+    throw new Error(`Could not download ActivityWatch: ${e.message}`);
+  }
+  if (!res.ok || !res.body)
+    throw new Error(`Could not download ActivityWatch: HTTP ${res.status}`);
+  const partial = `${target}.${process.pid}.partial`;
+  const hash = createHash("sha256");
+  let received = 0;
+  try {
+    const handle = await open(partial, "w", 384);
+    try {
+      const reader = res.body.getReader();
+      for (;; ) {
+        const { done, value } = await reader.read();
+        if (done)
+          break;
+        received += value.byteLength;
+        if (received > file.size) {
+          await reader.cancel().catch(() => {});
+          break;
+        }
+        hash.update(value);
+        await handle.write(value);
+        job = { phase: "downloading", receivedBytes: received, totalBytes: file.size };
+      }
+    } finally {
+      await handle.close();
+    }
+    if (received !== file.size || hash.digest("hex") !== file.sha256) {
+      throw new Error("The download is not the ActivityWatch release this plugin was checked against, so it was not opened.");
+    }
+    await rename2(partial, target);
+  } catch (e) {
+    await rm(partial, { force: true });
+    throw e;
+  }
+  return target;
+}
+async function installFromDmg(d, dmg) {
+  const mount = await mkdtemp(join2(tmpdir(), "activitywatch-dmg-"));
+  try {
+    must(await d.run(HDIUTIL, ["attach", dmg, "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount]), "open ActivityWatch's disk image");
+    try {
+      const apps = (await readdir(mount)).filter((n) => n.endsWith(".app") && !n.startsWith("."));
+      const name = apps.find((n) => /activitywatch/i.test(n)) ?? apps[0];
+      if (!name)
+        throw new Error("ActivityWatch's disk image holds no app.");
+      const folder = await writableFolder(d.appFolders);
+      const dest = join2(folder, name);
+      const partial = join2(folder, `.${name}.installing`);
+      try {
+        await rm(partial, { recursive: true, force: true });
+        must(await d.run(DITTO, [join2(mount, name), partial]), `copy ActivityWatch to ${folder}`);
+        await rename2(partial, dest);
+      } catch (e) {
+        await rm(partial, { recursive: true, force: true });
+        throw e;
+      }
+      return dest;
+    } finally {
+      await d.run(HDIUTIL, ["detach", mount, "-force"]).catch(() => {});
+    }
+  } finally {
+    await rmdir(mount).catch(() => {});
+  }
+}
+async function work(d, file, found) {
+  if (d.platform === "darwin") {
+    let app = found;
+    if (!app) {
+      const dmg = await download(d, file);
+      job = { phase: "installing" };
+      app = await installFromDmg(d, dmg);
+      await rm(dmg, { force: true });
+    }
+    job = { phase: "starting" };
+    must(await d.run(OPEN, [app]), "start ActivityWatch");
+  } else {
+    const installer = await download(d, file);
+    job = { phase: "starting" };
+    try {
+      await d.openFile(installer);
+    } catch (e) {
+      throw new Error(`Could not open ActivityWatch's installer: ${e.message}`);
+    }
+  }
+  job = { phase: "started" };
+}
+
+class UnsupportedError extends Error {
+}
+async function startInstall() {
+  if (pending)
+    return;
+  const d = deps();
+  const file = installFile(d);
+  if (!file)
+    throw new UnsupportedError("The plugin does not install ActivityWatch on this kind of computer. Get it from its release page.");
+  const found = d.platform === "darwin" ? await findApp(d.appFolders) : null;
+  if (pending)
+    return;
+  job = { phase: found ? "starting" : "downloading" };
+  pending = work(d, file, found).catch((e) => {
+    job = { phase: "failed", error: e.message || String(e) };
+  }).finally(() => {
+    pending = null;
+  });
+}
+async function installView() {
+  const d = deps();
+  const file = installFile(d);
+  const installed = file && d.platform === "darwin" ? await findApp(d.appFolders) : null;
+  return {
+    supported: file !== null,
+    version: d.release.version,
+    page: `${REPO_URL}/releases/tag/${d.release.tag}`,
+    ...file ? { file: file.name, sizeBytes: file.size, kind: d.platform === "darwin" ? "app" : "installer" } : {},
+    ...installed ? { installed } : {},
+    ...job
+  };
+}
+
 // plugins/time-tracking/src/server/lmstudio.ts
 var NAME = "LM Studio";
 var LIST_TIMEOUT_MS = 4000;
@@ -566,104 +905,8 @@ function settingsPatch(body) {
   return patch;
 }
 
-// plugins/time-tracking/src/server/store.ts
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-function timeTrackingHome() {
-  return join(process.env.SPECDRIVEN_HOME || join(homedir(), ".specdriven"), "time-tracking");
-}
-var linksFile = () => join(timeTrackingHome(), "links.json");
-var EMPTY = () => ({ version: 1, folders: {} });
-function isLink(value) {
-  if (!value || typeof value !== "object")
-    return false;
-  const link = value;
-  return (link.task === null || typeof link.task === "string") && (link.source === "inferred" || link.source === "manual");
-}
-async function load() {
-  let parsed;
-  try {
-    parsed = JSON.parse(await readFile(linksFile(), "utf8"));
-  } catch {
-    return EMPTY();
-  }
-  const folders = parsed?.folders;
-  const file = EMPTY();
-  if (!folders || typeof folders !== "object")
-    return file;
-  for (const [folder, days] of Object.entries(folders)) {
-    if (!days || typeof days !== "object")
-      continue;
-    for (const [day, links] of Object.entries(days)) {
-      if (!links || typeof links !== "object")
-        continue;
-      const kept = Object.fromEntries(Object.entries(links).filter(([, link]) => isLink(link)));
-      if (Object.keys(kept).length > 0)
-        (file.folders[folder] ??= {})[day] = kept;
-    }
-  }
-  return file;
-}
-async function save(file) {
-  const path = linksFile();
-  await mkdir(dirname(path), { recursive: true });
-  const temp = `${path}.${process.pid}.tmp`;
-  await writeFile(temp, `${JSON.stringify(file, null, 2)}
-`, { mode: 384 });
-  await rename(temp, path);
-}
-var queue = Promise.resolve();
-function change(work) {
-  const next = queue.then(async () => {
-    const file = await load();
-    const result = work(file);
-    await save(file);
-    return result;
-  });
-  queue = next.catch(() => {});
-  return next;
-}
-async function dayLinks(folder, day) {
-  await queue;
-  return (await load()).folders[folder]?.[day] ?? {};
-}
-async function linkedDays(folder) {
-  await queue;
-  const days = (await load()).folders[folder] ?? {};
-  return Object.entries(days).map(([day, links]) => ({ day, linked: Object.values(links).filter((l) => l.task !== null).length })).sort((a, b) => b.day.localeCompare(a.day));
-}
-function putLinks(folder, day, links, opts = {}) {
-  return change((file) => {
-    const kept = (file.folders[folder] ??= {})[day] ??= {};
-    for (const [key, link] of Object.entries(links)) {
-      if (opts.keepManual && kept[key]?.source === "manual")
-        continue;
-      kept[key] = link;
-    }
-    return kept;
-  });
-}
-function removeLinks(folder, day, which) {
-  return change((file) => {
-    const days = file.folders[folder];
-    const kept = days?.[day];
-    if (!days || !kept)
-      return {};
-    for (const [key, link] of Object.entries(kept)) {
-      if ("key" in which ? key === which.key : link.source === which.source)
-        delete kept[key];
-    }
-    if (Object.keys(kept).length === 0)
-      delete days[day];
-    if (Object.keys(days).length === 0)
-      delete file.folders[folder];
-    return kept;
-  });
-}
-
 // plugins/time-tracking/src/server/tasks.ts
-import { join as join2 } from "node:path";
+import { join as join3 } from "node:path";
 var TASKS_ROUTE = "/api/tasks";
 var EXCERPT_CHARS = 240;
 var isTaskFile = (fileName) => fileName.startsWith("tasks/") && fileName.endsWith(".md") && !fileName.split("/").includes("..");
@@ -701,7 +944,7 @@ async function readTasks(routes, req, dir) {
     if (!isTaskFile(fileName))
       continue;
     const project = projectOf(fileName, projects);
-    const markdown = await readTextFile(join2(dir, fileName)).catch(() => null) ?? "";
+    const markdown = await readTextFile(join3(dir, fileName)).catch(() => null) ?? "";
     tasks.push({
       fileName,
       name: text2(page.name) || fileName.slice(fileName.lastIndexOf("/") + 1, -3),
@@ -712,6 +955,132 @@ async function readTasks(routes, req, dir) {
     });
   }
   return tasks;
+}
+
+// plugins/time-tracking/src/server/validate.ts
+var RECENT_MS = 3 * 60000;
+var EVENTS_READ = 20;
+var EVENTS_TIMEOUT_MS = 4000;
+var ACCESSIBILITY = "System Settings → Privacy & Security → Accessibility";
+function eventsOf(answer) {
+  if (!Array.isArray(answer))
+    return [];
+  return answer.flatMap((raw) => {
+    if (!raw || typeof raw !== "object")
+      return [];
+    const e = raw;
+    const start = typeof e.timestamp === "string" ? Date.parse(e.timestamp) : Number.NaN;
+    if (!Number.isFinite(start))
+      return [];
+    const seconds = typeof e.duration === "number" && Number.isFinite(e.duration) ? e.duration : 0;
+    return [
+      {
+        end: start + seconds * 1000,
+        title: typeof e.data?.title === "string" ? e.data.title.trim() : "",
+        status: typeof e.data?.status === "string" ? e.data.status : ""
+      }
+    ];
+  });
+}
+function ago(ms) {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  if (seconds < 5)
+    return "just now";
+  if (seconds < 90)
+    return `${seconds} seconds ago`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 90)
+    return `${minutes} minutes ago`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${hours} hours ago` : `${Math.round(hours / 24)} days ago`;
+}
+var waiting = (id, label) => ({ id, ok: null, label });
+async function validate(base, options = {}) {
+  const now = options.now ?? Date.now();
+  const mac = (options.platform ?? process.platform) === "darwin";
+  const rest = [
+    waiting("window", "The window watcher"),
+    waiting("afk", "The AFK watcher"),
+    waiting("recording", "Recording"),
+    waiting("titles", "Window titles"),
+    waiting("present", "Somebody at the keyboard")
+  ];
+  let source;
+  try {
+    source = await awSource(base);
+  } catch (e) {
+    return { ok: false, checks: [{ id: "server", ok: false, label: e.message }, ...rest] };
+  }
+  const checks = [
+    {
+      id: "server",
+      ok: true,
+      label: `ActivityWatch${source.version ? ` ${source.version}` : ""} is answering at ${base}${source.hostname ? `, on ${source.hostname}` : ""}.`
+    },
+    source.window ? { id: "window", ok: true, label: `The window watcher is there (${source.window}).` } : {
+      id: "window",
+      ok: false,
+      label: "The window watcher has no bucket yet.",
+      hint: `It starts with ActivityWatch and shows up within a minute.${mac ? ` On macOS it needs the Accessibility permission: ${ACCESSIBILITY}.` : ""}`
+    },
+    source.afk ? { id: "afk", ok: true, label: `The AFK watcher is there (${source.afk}).` } : {
+      id: "afk",
+      ok: false,
+      label: "The AFK watcher has no bucket yet.",
+      hint: "It starts with ActivityWatch too. Without it, time away from the keyboard counts as time on a window."
+    }
+  ];
+  if (!source.window) {
+    checks.push(...rest.slice(2));
+    return { ok: false, checks };
+  }
+  const newestIn = async (bucket) => eventsOf(await fetchJson("ActivityWatch", `${base}/api/0/buckets/${encodeURIComponent(bucket)}/events?limit=${EVENTS_READ}`, {
+    timeoutMs: EVENTS_TIMEOUT_MS
+  }));
+  let events;
+  try {
+    events = await newestIn(source.window);
+  } catch (e) {
+    checks.push({ id: "recording", ok: false, label: e.message }, ...rest.slice(3));
+    return { ok: false, checks };
+  }
+  const newest = events.reduce((latest, e) => Math.max(latest, e.end), Number.NEGATIVE_INFINITY);
+  if (events.length === 0) {
+    checks.push({ id: "recording", ok: false, label: "No window has been recorded yet.", hint: "Give it a minute, with a window in front." }, ...rest.slice(3));
+    return { ok: false, checks };
+  }
+  const age = now - newest;
+  checks.push(age <= RECENT_MS ? { id: "recording", ok: true, label: `The window in front was recorded ${ago(age)}.` } : {
+    id: "recording",
+    ok: false,
+    label: `The last window was recorded ${ago(age)}, and nothing since.`,
+    hint: "The window watcher has stopped. Restart ActivityWatch."
+  });
+  checks.push(events.some((e) => e.title) ? { id: "titles", ok: true, label: "Window titles are recorded." } : {
+    id: "titles",
+    ok: false,
+    label: "Windows are recorded without their titles.",
+    hint: mac ? `Give ActivityWatch the Accessibility permission (${ACCESSIBILITY}), then restart it. Titles are most of what the model goes on.` : "Titles are most of what the model goes on. See ActivityWatch's own page for what its window watcher needs on this system."
+  });
+  checks.push(source.afk ? await presence(source.afk) : rest[4]);
+  return { ok: checks.every((c) => c.ok === true), checks };
+  async function presence(bucket) {
+    let stretches;
+    try {
+      stretches = await newestIn(bucket);
+    } catch (e) {
+      return { id: "present", ok: false, label: e.message };
+    }
+    const seen = stretches.filter((e) => e.status === "not-afk").reduce((latest, e) => Math.max(latest, e.end), Number.NEGATIVE_INFINITY);
+    if (now - seen <= RECENT_MS)
+      return { id: "present", ok: true, label: `Somebody was seen at the keyboard ${ago(now - seen)}.` };
+    return {
+      id: "present",
+      ok: false,
+      label: Number.isFinite(seen) ? `Nobody has been seen at the keyboard since ${ago(now - seen)}.` : "Nobody has been seen at the keyboard yet.",
+      hint: `Time away from the keyboard is left out of a day, so the day stays empty until the AFK watcher sees a key or the mouse. Use the computer for a moment${mac ? `; if this does not change, look at ActivityWatch’s permissions under ${ACCESSIBILITY.replace(" → Accessibility", "")}` : ""}.`
+    };
+  }
 }
 
 // plugins/time-tracking/src/host.ts
@@ -759,7 +1128,7 @@ var plugin = {
       try {
         return await work(req, params);
       } catch (e) {
-        const status = e instanceof DraftError ? 400 : e instanceof NotReadyError ? 409 : e instanceof UpstreamError ? 502 : 500;
+        const status = e instanceof DraftError ? 400 : e instanceof NotReadyError || e instanceof UnsupportedError ? 409 : e instanceof UpstreamError ? 502 : 500;
         return json({ error: errorMessage(e) }, status);
       }
     };
@@ -806,6 +1175,12 @@ var plugin = {
       await config.settings.write(settingsPatch(await bodyOf(req)));
       return json({ settings: await settings() });
     });
+    add("GET", `${ROUTE}/install`, async () => json(await installView()));
+    add("POST", `${ROUTE}/install`, async () => {
+      await startInstall();
+      return json(await installView());
+    });
+    add("GET", `${ROUTE}/check`, async () => json(await validate((await settings()).activityWatchUrl)));
     addDay("GET", `${ROUTE}/days`, async (dir) => json({ days: await linkedDays(dir) }));
     addDay("GET", `${ROUTE}/days/:day`, async (dir, req, params) => json(await report(dir, req, dayOfParams(params))));
     addDay("POST", `${ROUTE}/days/:day/infer`, async (dir, req, params) => {
@@ -870,5 +1245,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=3DA33C1E4BEA9A9664756E2164756E21
+//# debugId=A98D59DD287781B364756E2164756E21
 //# sourceMappingURL=host.js.map

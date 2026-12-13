@@ -12,10 +12,14 @@
 //   PUT    /api/time-tracking/days/:day/link      link one activity by hand
 //   DELETE /api/time-tracking/days/:day/link      forget one activity's link
 //   DELETE /api/time-tracking/days/:day/links     forget what the model decided that day
+//   GET    /api/time-tracking/install             what the plugin can install here, and an install under way
+//   POST   /api/time-tracking/install             install ActivityWatch, or start the one that is there
+//   GET    /api/time-tracking/check               is ActivityWatch there, and recording what a day needs
 //
 // Nothing is written to ActivityWatch, to the tasks or to the data folder:
 // the links are kept on this computer (server/store.ts). The window titles
-// of a day go to LM Studio's address and nowhere else.
+// of a day go to LM Studio's address and nowhere else. ActivityWatch
+// itself is installed only when the person asks (server/install.ts).
 //
 // Node APIs only: the same bundle runs in the Bun server and in the
 // desktop app's Electron main process.
@@ -37,11 +41,13 @@ import { activityKey, listActivities, type Listed } from "./server/activities";
 import { awDay, awSource } from "./server/activitywatch";
 import { UpstreamError } from "./server/http";
 import { BATCH_SIZE, MAX_EXAMPLES, inferBatch, type Example } from "./server/infer";
+import { UnsupportedError, installView, startInstall } from "./server/install";
 import { chooseModel, lmJson, lmModels } from "./server/lmstudio";
 import { buildReport } from "./server/report";
 import { DraftError, settingsOf, settingsPatch } from "./server/settings";
 import { dayLinks, linkedDays, putLinks, removeLinks, type DayLinks, type StoredLink } from "./server/store";
 import { readTasks, type TaskInfo } from "./server/tasks";
+import { validate } from "./server/validate";
 
 export const ROUTE = "/api/time-tracking";
 
@@ -97,7 +103,8 @@ const plugin: Plugin<Context, HostConfig> = {
         try {
           return await work(req, params);
         } catch (e) {
-          const status = e instanceof DraftError ? 400 : e instanceof NotReadyError ? 409 : e instanceof UpstreamError ? 502 : 500;
+          const status =
+            e instanceof DraftError ? 400 : e instanceof NotReadyError || e instanceof UnsupportedError ? 409 : e instanceof UpstreamError ? 502 : 500;
           return json({ error: errorMessage(e) }, status);
         }
       };
@@ -161,6 +168,18 @@ const plugin: Plugin<Context, HostConfig> = {
       await config.settings.write(settingsPatch(await bodyOf(req)));
       return json({ settings: await settings() });
     });
+
+    // ActivityWatch for someone who does not have it: the pinned release is
+    // downloaded, checked and opened in the background, and the tab asks
+    // where that stands — then asks /check until it is recording.
+    add("GET", `${ROUTE}/install`, async () => json(await installView()));
+
+    add("POST", `${ROUTE}/install`, async () => {
+      await startInstall();
+      return json(await installView());
+    });
+
+    add("GET", `${ROUTE}/check`, async () => json(await validate((await settings()).activityWatchUrl)));
 
     addDay("GET", `${ROUTE}/days`, async (dir) => json({ days: await linkedDays(dir) }));
 

@@ -9,7 +9,9 @@ import { CORE_SETTINGS_ORDER, settingsSections, visibleSettingsSections } from "
 import { tabReachable } from "@specdriven/app/src/plugins/client/tabs";
 import timeClient from "../src/client";
 import { parseTimeRoute, taskHref, timePath } from "../src/route";
-import type { DayReport, InferStep, Status } from "../src/shared";
+import type { DayReport, InferStep, InstallView, Status, Validation } from "../src/shared";
+import { ActivityWatchSetup, SetupActions, installNote, progressLine, serverDown, waitingLine } from "../src/ui/Setup";
+import { pace, setup, setupState } from "../src/ui/setupStore";
 import { linkingNote, sidebarDays, taskGroups, TimePane, TimeSidebar } from "../src/ui/TimePane";
 import { serviceLine, TimeSettings } from "../src/ui/TimeSettings";
 import { time, timeState } from "../src/ui/store";
@@ -48,6 +50,44 @@ const STATUS: Status = {
   lmStudio: { url: "http://localhost:1234", ok: true, model: "qwen3", models: ["qwen3", "gemma"] },
 };
 
+const VIEW: InstallView = {
+  supported: true,
+  version: "0.14.3",
+  page: "https://github.com/ActivityWatch/activitywatch/releases/tag/v0.14.3",
+  file: "activitywatch-v0.14.3-macos-arm64.dmg",
+  sizeBytes: 67_250_584,
+  kind: "app",
+  phase: "idle",
+};
+
+const DOWN: Validation = {
+  ok: false,
+  checks: [
+    { id: "server", ok: false, label: "ActivityWatch is not answering at http://localhost:5600. Is it running?" },
+    { id: "window", ok: null, label: "The window watcher" },
+    { id: "afk", ok: null, label: "The AFK watcher" },
+    { id: "recording", ok: null, label: "Recording" },
+    { id: "titles", ok: null, label: "Window titles" },
+    { id: "present", ok: null, label: "Somebody at the keyboard" },
+  ],
+};
+
+const NO_TITLES: Validation = {
+  ok: false,
+  checks: [
+    { id: "server", ok: true, label: "ActivityWatch v0.14.3 is answering at http://localhost:5600, on mac." },
+    { id: "window", ok: true, label: "The window watcher is there (aw-watcher-window_mac)." },
+    { id: "afk", ok: true, label: "The AFK watcher is there (aw-watcher-afk_mac)." },
+    { id: "recording", ok: true, label: "The window in front was recorded just now." },
+    { id: "titles", ok: false, label: "Windows are recorded without their titles.", hint: "Give ActivityWatch the Accessibility permission." },
+    { id: "present", ok: true, label: "Somebody was seen at the keyboard just now." },
+  ],
+};
+
+const UP: Validation = { ok: true, checks: NO_TITLES.checks.map((c) => (c.id === "titles" ? { id: c.id, ok: true, label: "Window titles are recorded." } : c)) };
+
+const REAL_PACE = { ...pace };
+
 const realFetch = globalThis.fetch;
 let sent: { url: string; method: string; body: unknown }[] = [];
 /** Answer the page's calls: each by its method and url, a Response or an object to send as JSON. */
@@ -67,6 +107,8 @@ afterEach(async () => {
   await unmount?.();
   unmount = null;
   time.reset();
+  setup.reset();
+  Object.assign(pace, REAL_PACE);
   globalThis.fetch = realFetch;
 });
 
@@ -289,12 +331,27 @@ describe("the pane", () => {
     expect(linkingNote({ ...REPORT, pending: 0 }, down)).toBeNull();
   });
 
-  test("a day that could not be read says why and where ActivityWatch comes from; an empty one says so", async () => {
-    answer(() => Response.json({ error: "ActivityWatch is not answering at http://localhost:5600. Is it running?" }, { status: 502 }));
+  test("a day that could not be read says why and offers to install ActivityWatch; an empty one says so", async () => {
+    answer(({ url }) =>
+      url.endsWith("/install")
+        ? VIEW
+        : url.endsWith("/check")
+          ? DOWN
+          : Response.json({ error: "ActivityWatch is not answering at http://localhost:5600. Is it running?" }, { status: 502 }),
+    );
     await time.loadDay(DAY);
+    // What the pane's setup asks for when it comes on screen.
+    await setup.load();
+    await setup.check();
     const markup = html(<TimePane day={DAY} today={TODAY} onNavigate={() => {}} />);
     expect(markup).toContain('<p class="error">ActivityWatch is not answering at http://localhost:5600. Is it running?</p>');
-    expect(markup).toContain("Install it from activitywatch.net");
+    expect(markup).toContain("which has to be running; its address is in Settings → Time tracking.");
+    expect(markup).toMatch(/<button type="button" class="btn btn-primary"><svg[^>]*lucide-download[^>]*>.*?<\/svg>Install ActivityWatch<\/button>/);
+    expect(markup).toContain(
+      '<p class="hint">This downloads ActivityWatch 0.14.3 (67 MB) from github.com/ActivityWatch and opens it only if it is the release this plugin was checked against, then puts it in Applications and starts it.</p>',
+    );
+    expect(markup).toContain('<ul class="tt-checks" aria-label="ActivityWatch checks"><li class="tt-check tt-check-failed">');
+    expect(markup.match(/tt-check-waiting/g)).toHaveLength(5);
     time.reset();
     await seed({ ...REPORT, total: 0, activities: [], tasks: [], short: { count: 0, seconds: 0 }, linked: 0, pending: 0 });
     expect(html(<TimePane day={DAY} today={TODAY} onNavigate={() => {}} />)).toContain("ActivityWatch recorded nothing on this day.");
@@ -312,6 +369,178 @@ describe("the pane", () => {
       [null, ["B", "D"]],
       ["P", ["A", "C"]],
     ]);
+  });
+});
+
+describe("installing ActivityWatch", () => {
+  test("what the button will do is said before it is pressed", () => {
+    expect(installNote(VIEW)).toBe(
+      "This downloads ActivityWatch 0.14.3 (67 MB) from github.com/ActivityWatch and opens it only if it is the release this plugin was checked against, then puts it in Applications and starts it.",
+    );
+    expect(installNote({ ...VIEW, kind: "installer", sizeBytes: 84_463_590 })).toEndWith("checked against, then opens its installer for you to go through.");
+    expect(installNote({ ...VIEW, installed: "/Applications/ActivityWatch.app" })).toBe(
+      "ActivityWatch is on this computer (/Applications/ActivityWatch.app) but is not answering. This starts it.",
+    );
+  });
+
+  test("an install under way says how far it is", () => {
+    expect(progressLine(VIEW)).toBeNull();
+    expect(progressLine({ ...VIEW, phase: "downloading", receivedBytes: 23_400_000, totalBytes: 67_250_584 })).toBe("Downloading ActivityWatch 0.14.3… 23 MB of 67 MB");
+    expect(progressLine({ ...VIEW, phase: "installing" })).toBe("Putting ActivityWatch in Applications…");
+    expect(progressLine({ ...VIEW, phase: "starting" })).toBe("Starting ActivityWatch…");
+    expect(progressLine({ ...VIEW, kind: "installer", phase: "starting" })).toBe("Opening ActivityWatch’s installer…");
+    expect(progressLine({ ...VIEW, phase: "started" })).toBeNull();
+  });
+
+  test("the button is offered only where ActivityWatch itself is what does not answer", () => {
+    const actions = (validation: Validation | null, view: InstallView | null = VIEW, more = {}) =>
+      html(<SetupActions store={{ view, validation, checking: false, watching: false, gaveUp: false, ...more }} />);
+    expect(serverDown(DOWN)).toBe(true);
+    expect([serverDown(NO_TITLES), serverDown(null)]).toEqual([false, false]);
+    expect(actions(DOWN)).toContain("Install ActivityWatch");
+    expect(actions(DOWN, { ...VIEW, installed: "/Applications/ActivityWatch.app" })).toContain("Start ActivityWatch");
+    // Running but without titles: installing it again would not help.
+    expect(actions(NO_TITLES)).not.toContain("Install ActivityWatch");
+    expect(actions(NO_TITLES)).toContain("Check ActivityWatch");
+    // Not on a computer the plugin has no installer for, nor while one is running or the check repeats.
+    expect(actions(DOWN, { ...VIEW, supported: false })).not.toContain("Install ActivityWatch");
+    expect(actions(DOWN, { ...VIEW, phase: "downloading" })).not.toContain("Install ActivityWatch");
+    expect(actions(DOWN, { ...VIEW, phase: "downloading" })).toContain('disabled=""');
+    expect(actions(DOWN, VIEW, { watching: true })).toBe('<div class="tt-setup-actions"><button type="button" class="btn btn-secondary">Stop checking</button></div>');
+    // Where the plugin's routes refuse, there is nothing to press.
+    expect(actions(null, null)).toBe("");
+  });
+
+  test("installing follows the install to its end, then checks until ActivityWatch records", async () => {
+    Object.assign(pace, { install: 1, check: 1 });
+    const phases: InstallView[] = [
+      { ...VIEW, phase: "downloading", receivedBytes: 1_000_000, totalBytes: 67_250_584 },
+      { ...VIEW, phase: "installing" },
+      { ...VIEW, phase: "started", installed: "/Applications/ActivityWatch.app" },
+    ];
+    const checks = [DOWN, NO_TITLES, UP];
+    const seen: string[] = [];
+    setup.subscribe(() => {
+      const { view, validation, watching } = setupState();
+      seen.push(`${view?.phase}${watching ? " watching" : ""}${validation ? ` ${validation.checks.filter((c) => c.ok).length}/6` : ""}`);
+    });
+    answer(({ url, method }) => {
+      if (url.endsWith("/install")) return method === "POST" ? { ...VIEW, phase: "downloading" } : (phases.shift() ?? { ...VIEW, phase: "started" });
+      return checks.shift() ?? UP;
+    });
+    let ready = 0;
+    await setup.install(() => ready++);
+    expect(sent.map((c) => `${c.method} ${c.url.replace("/api/time-tracking", "")}`)).toEqual([
+      "POST /install",
+      "GET /install",
+      "GET /install",
+      "GET /install",
+      "GET /check",
+      "GET /check",
+      "GET /check",
+    ]);
+    // Each state the pane drew, without the repeats.
+    expect(seen.filter((s, i) => s !== seen[i - 1])).toEqual([
+      "downloading",
+      "installing",
+      "started",
+      "started watching",
+      "started watching 0/6",
+      "started watching 5/6",
+      "started watching 6/6",
+      "started 6/6",
+    ]);
+    expect(ready).toBe(1);
+    expect(setupState().gaveUp).toBe(false);
+  });
+
+  test("an install that fails is not followed by a check, and says why with where to get it", async () => {
+    Object.assign(pace, { install: 1, check: 1 });
+    answer(({ method }) => (method === "POST" ? { ...VIEW, phase: "downloading" } : { ...VIEW, phase: "failed", error: "Could not download ActivityWatch: HTTP 404" }));
+    let ready = 0;
+    await setup.install(() => ready++);
+    expect(sent.map((c) => c.method)).toEqual(["POST", "GET"]);
+    expect([setupState().watching, ready]).toEqual([false, 0]);
+    const markup = html(<ActivityWatchSetup />);
+    expect(markup).toContain(
+      '<p class="error">Could not download ActivityWatch: HTTP 404 <a href="https://github.com/ActivityWatch/activitywatch/releases/tag/v0.14.3" target="_blank" rel="noreferrer">Get ActivityWatch 0.14.3 yourself</a></p>',
+    );
+  });
+
+  test("a check that never passes is given up on, and stopping it stops the asking", async () => {
+    Object.assign(pace, { install: 1, check: 1, giveUpAfter: 30 });
+    answer(() => NO_TITLES);
+    await setup.watch();
+    const { watching, gaveUp, validation } = setupState();
+    expect([watching, gaveUp, validation?.ok]).toEqual([false, true, false]);
+    expect(waitingLine(setupState())).toBe("Still not recording. Check again once the lines below are seen to.");
+    expect(sent.length).toBeGreaterThan(1);
+
+    Object.assign(pace, { check: 5, giveUpAfter: 60_000 });
+    const watch = setup.watch();
+    await new Promise((done) => setTimeout(done, 12));
+    expect(waitingLine(setupState())).toBe("Waiting for ActivityWatch to record… checking every few seconds.");
+    setup.stop();
+    await watch;
+    const asked = sent.length;
+    await new Promise((done) => setTimeout(done, 20));
+    expect([sent.length, setupState().watching]).toEqual([asked, false]);
+  });
+
+  test("on Windows the wait says to go through the installer", () => {
+    const store = { view: { ...VIEW, kind: "installer" as const, phase: "started" as const }, validation: DOWN, checking: false, watching: true, gaveUp: false };
+    expect(waitingLine(store)).toStartWith("Go through ActivityWatch’s installer, then start ActivityWatch if it does not start by itself.");
+  });
+
+  test("where the plugin has no installer, the pane links to the release instead", async () => {
+    answer(({ url }) => (url.endsWith("/install") ? { ...VIEW, supported: false, file: undefined, kind: undefined } : DOWN));
+    await setup.load();
+    await setup.check();
+    const markup = html(<ActivityWatchSetup />);
+    expect(markup).not.toContain("Install ActivityWatch");
+    expect(markup).toContain(
+      'The plugin does not install ActivityWatch on this kind of computer. <a href="https://github.com/ActivityWatch/activitywatch/releases/tag/v0.14.3" target="_blank" rel="noreferrer">Get ActivityWatch 0.14.3</a>, start it, then check again.',
+    );
+  });
+
+  test("a check's lines say what was found, and what to do about what failed", async () => {
+    answer(({ url }) => (url.endsWith("/install") ? VIEW : NO_TITLES));
+    await setup.load();
+    let ready = 0;
+    // Not everything passes, but a day can be read: the pane is told, and reads it.
+    expect(await setup.check(() => ready++)).toBe(false);
+    expect(ready).toBe(1);
+    const markup = html(<ActivityWatchSetup />);
+    expect(markup.match(/tt-check-ok/g)).toHaveLength(5);
+    expect(markup).toMatch(
+      /<li class="tt-check tt-check-failed"><svg[^>]*aria-label="Failed"[^>]*>.*?<\/svg><span><span class="tt-check-label">Windows are recorded without their titles\.<\/span><span class="tt-check-hint">Give ActivityWatch the Accessibility permission\.<\/span><\/span><\/li>/,
+    );
+    answer(() => UP);
+    expect(await setup.check(() => ready++)).toBe(true);
+    expect(ready).toBe(2);
+    // ActivityWatch that does not answer leaves the day as it is.
+    answer(() => DOWN);
+    expect(await setup.check(() => ready++)).toBe(false);
+    expect(ready).toBe(2);
+  });
+
+  test("what a check found wrong stays over a day that reads all the same, and goes once it passes", async () => {
+    answer(({ url }) => (url.endsWith("/install") ? VIEW : url.endsWith("/check") ? NO_TITLES : REPORT));
+    await time.loadDay(DAY);
+    const pane = () => html(<TimePane day={DAY} today={TODAY} onNavigate={() => {}} />);
+    // Nothing was checked: the day alone.
+    expect(pane()).not.toContain("tt-checks");
+    await setup.load();
+    await setup.check();
+    const failing = pane();
+    expect(failing).toContain("Windows are recorded without their titles.");
+    expect(failing).toContain("Check ActivityWatch");
+    expect(failing).not.toContain("Install ActivityWatch");
+    expect(failing).not.toContain('class="error"');
+    expect(failing).toContain("jiraPace.test.ts — plugins");
+    answer(() => UP);
+    await setup.check();
+    expect(pane()).not.toContain("tt-checks");
   });
 });
 

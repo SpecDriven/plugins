@@ -12,12 +12,16 @@ import { handleApi, reloader } from "@specdriven/app/src/server/api";
 import { syncPlugins } from "@specdriven/app/src/plugins/host/loader";
 import { readState, writeState } from "@specdriven/app/src/server/state";
 import { BATCH_SIZE } from "../src/server/infer";
-import type { DayReport, InferStep, Status, TimeSettings } from "../src/shared";
+import { installSettled, resetInstall } from "../src/server/install";
+import type { DayReport, InferStep, InstallView, Status, TimeSettings, Validation } from "../src/shared";
 import { mountPlugin } from "./app";
 import {
+  blockInstall,
   fakeActivityWatch,
+  fakeInstall,
   fakeLmStudio,
   freshHome,
+  pinned,
   promptActivities,
   wordModel,
   type AwEvent,
@@ -96,6 +100,9 @@ afterEach(async () => {
   aw.stop();
   lm.stop();
   reloader.stop();
+  await installSettled();
+  resetInstall();
+  blockInstall();
   await syncPlugins({ tasks: false });
   delete process.env.DEMO_MODE;
   delete process.env.SPECDRIVEN_HOSTED;
@@ -333,6 +340,68 @@ test("the settings are the plugin's own, kept in the app's settings file", async
   expect(report.short).toEqual({ count: 4, seconds: 1555 });
 });
 
+test("ActivityWatch is installed when asked, the install is there to follow, and the check ends it", async () => {
+  // Not there yet: nothing answers at the address, and the plugin has an installer for this Mac.
+  aw.stop();
+  const dmg = "activitywatch-v9.9.9-macos-arm64.dmg";
+  const fake = fakeInstall({ platform: "darwin", release: pinned("darwin-arm64", dmg), hold: true });
+  const before = await api<InstallView>(`${ROUTE}/install`);
+  expect(before.status).toBe(200);
+  expect([before.data.supported, before.data.kind, before.data.file, before.data.phase, before.data.installed]).toEqual([true, "app", dmg, "idle", undefined]);
+  const down = await api<Validation>(`${ROUTE}/check`);
+  expect([down.status, down.data.ok, down.data.checks[0]!.ok]).toEqual([200, false, false]);
+
+  const started = await api<InstallView>(`${ROUTE}/install`, "POST");
+  expect([started.status, started.data.phase]).toEqual([200, "downloading"]);
+  // Asked for again while it runs: the same install, not a second one.
+  expect((await api<InstallView>(`${ROUTE}/install`, "POST")).data.phase).toBe("downloading");
+  fake.release();
+  await installSettled();
+  const after = await api<InstallView>(`${ROUTE}/install`);
+  expect([after.data.phase, after.data.installed]).toEqual(["started", join(fake.appFolders[0]!, "ActivityWatch.app")]);
+  expect(fake.fetched).toHaveLength(1);
+  expect(fake.commands.at(-1)![0]).toBe("open");
+
+  // ActivityWatch comes up and records: the check, at the address in Settings, passes.
+  aw = fakeActivityWatch(EVENTS);
+  aw.stored = [{ timestamp: new Date(Date.now() - 20_000).toISOString(), duration: 18, data: { app: "Code", title: "host.ts — plugins" } }];
+  aw.presence = [{ timestamp: new Date(Date.now() - 30_000).toISOString(), duration: 28, data: { status: "not-afk" } }];
+  await api(`${ROUTE}/settings`, "PUT", { activityWatchUrl: aw.url });
+  const up = await api<Validation>(`${ROUTE}/check`);
+  expect([up.status, up.data.ok]).toEqual([200, true]);
+  expect(up.data.checks.map((c) => [c.id, c.ok])).toEqual([
+    ["server", true],
+    ["window", true],
+    ["afk", true],
+    ["recording", true],
+    ["titles", true],
+    ["present", true],
+  ]);
+});
+
+test("where the plugin installs nothing, asking is refused and the release's page is named", async () => {
+  fakeInstall({ platform: "linux", arch: "x64", release: pinned("darwin-arm64", "x.dmg") });
+  const view = await api<InstallView>(`${ROUTE}/install`);
+  expect([view.data.supported, view.data.page]).toEqual([false, "https://github.com/ActivityWatch/activitywatch/releases/tag/v9.9.9"]);
+  const asked = await api(`${ROUTE}/install`, "POST");
+  expect([asked.status, asked.data.error]).toEqual([
+    409,
+    "The plugin does not install ActivityWatch on this kind of computer. Get it from its release page.",
+  ]);
+});
+
+test("an install that fails says why where the tab asks", async () => {
+  const fake = fakeInstall({ platform: "darwin", release: pinned("darwin-arm64", "a.dmg"), served: Buffer.from("something else") });
+  await api(`${ROUTE}/install`, "POST");
+  await installSettled();
+  const { data } = await api<InstallView>(`${ROUTE}/install`);
+  expect([data.phase, data.error]).toEqual([
+    "failed",
+    "The download is not the ActivityWatch release this plugin was checked against, so it was not opened.",
+  ]);
+  expect(fake.commands).toEqual([]);
+});
+
 test("switching the plugin off takes its routes away", async () => {
   await unmount!();
   unmount = null;
@@ -349,4 +418,10 @@ test("a hosted or demo app offers none of it, since the activity would be the se
   expect((await api(`${ROUTE}/status`)).status).toBe(403);
   expect((await api(`${ROUTE}/days/${DAY}/infer`, "POST")).status).toBe(403);
   expect([aw.queries.length, lm.chats.length]).toEqual([0, 0]);
+  // Nor is anything installed on the server's computer, or looked for there.
+  const fake = fakeInstall({ platform: "darwin", release: pinned("darwin-arm64", "a.dmg") });
+  expect((await api(`${ROUTE}/install`)).status).toBe(403);
+  expect((await api(`${ROUTE}/install`, "POST")).status).toBe(403);
+  expect((await api(`${ROUTE}/check`)).status).toBe(403);
+  expect([fake.fetched, fake.commands]).toEqual([[], []]);
 });

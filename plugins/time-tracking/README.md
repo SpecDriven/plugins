@@ -8,7 +8,7 @@ Everything runs on your computer: ActivityWatch, LM Studio and the links.
 
 ## What you need
 
-- **ActivityWatch**, running, with its window watcher and AFK watcher (both come with it). On macOS, give it the Accessibility permission it asks for; without it the watcher sees apps but no window titles, and titles are most of what the model goes on.
+- **ActivityWatch**, running, with its window watcher and AFK watcher (both come with it). If you do not have it, the tab offers to install it (see [Installing ActivityWatch](#installing-activitywatch)). On macOS, give it the Accessibility permission it asks for; without it the watcher sees apps but no window titles, and titles are most of what the model goes on.
 - **LM Studio**, with a model downloaded and its local server started (the Developer tab, or `lms server start`). A model of 7B parameters or more links more reliably than a smaller one. LM Studio loads the model on the first call if it is not in memory.
 - **Tasks** switched on in Settings → Plugins, with at least one task.
 
@@ -21,7 +21,8 @@ Everything runs on your computer: ActivityWatch, LM Studio and the links.
 - **Link to tasks** asks the model about the activities nobody has decided on yet, twelve per call, longest first. The day fills in as it goes; **Stop** keeps what was decided so far.
 - The picker links an activity by hand: to a task, to **No task**, or back to **Not decided**. A link you made is never replaced by the model, and the next "Link to tasks" shows the model your links of that day as examples to follow.
 - **Forget the model's links** clears what the model decided that day and keeps what you linked, so the day can be asked again (with another model, say).
-- **Settings → Time tracking**: the two servers' addresses, each with a line saying whether it answers; the model to ask; and how short an activity may be before it is left off the list (60 seconds by default). Shorter activities are counted in the day's total, never sent to the model, and count as not linked.
+- **Install ActivityWatch**, under a day that could not be read because ActivityWatch does not answer, and **Check ActivityWatch**, there and in Settings: see [Installing ActivityWatch](#installing-activitywatch).
+- **Settings → Time tracking**: the two servers' addresses, each with a line saying whether it answers; whether ActivityWatch is recording; the model to ask; and how short an activity may be before it is left off the list (60 seconds by default). Shorter activities are counted in the day's total, never sent to the model, and count as not linked.
 - The routes behind the tab, for a script:
 
   ```
@@ -34,9 +35,36 @@ Everything runs on your computer: ActivityWatch, LM Studio and the links.
   PUT    /api/time-tracking/days/:day/link      { app, title, task }   task: "tasks/ship.md", or null for no task
   DELETE /api/time-tracking/days/:day/link      { app, title }
   DELETE /api/time-tracking/days/:day/links     the model's links of that day
+  GET    /api/time-tracking/install             what can be installed here, and an install under way
+  POST   /api/time-tracking/install             install ActivityWatch, or start the one that is there
+  GET    /api/time-tracking/check               is ActivityWatch there and recording
   ```
 
   Not in the demo or the hosted app: the activity would be the server's, not yours.
+
+## Installing ActivityWatch
+
+Where ActivityWatch does not answer, the day's pane has an **Install ActivityWatch** button. Nothing is downloaded until you press it. Then:
+
+1. The plugin downloads one release of ActivityWatch's classic distribution (0.14.3) from that release's page on [github.com/ActivityWatch/activitywatch](https://github.com/ActivityWatch/activitywatch/releases). The file's size and SHA-256 are pinned in the plugin (`src/server/activitywatch-release.json`), and a download that differs is deleted without being opened.
+2. On **macOS** the disk image is mounted out of sight, `ActivityWatch.app` is copied to `/Applications` (to `~/Applications` when that is not writable) and started. An ActivityWatch already in one of those folders is started instead; nothing is downloaded. On **Windows** (x64) ActivityWatch's own installer is opened for you to go through.
+3. The tab then checks every two seconds, for up to ten minutes, until all of these hold, and shows each as passed, failed or not looked at yet:
+   - ActivityWatch answers at the address in Settings;
+   - its window watcher has a bucket for this computer;
+   - so has its AFK watcher;
+   - the window in front was recorded in the last three minutes;
+   - those records carry window titles. On macOS they do not until ActivityWatch has the Accessibility permission, and the failed line says where to give it;
+   - the AFK watcher saw somebody at the keyboard in the last three minutes. Time away is left out of a day, so a watcher that sees nobody leaves every day empty.
+
+The day appears as soon as it can be read; a check that still fails stays above it until it passes. **Check ActivityWatch** runs the same checks once, whenever you like, for an ActivityWatch you installed yourself too.
+
+On Linux, and on Windows on ARM, the plugin installs nothing and links to the release's page: the right package there depends on the distribution and the display server.
+
+A newer ActivityWatch is offered once the pin is moved and the plugin released again:
+
+```bash
+bun scripts/pin-activitywatch.ts
+```
 
 ## How the model is asked
 
@@ -53,6 +81,7 @@ A window title is the name of a document, a page or a chat. So:
 
 - **Nothing is written to the data folder.** The links are in `~/.specdriven/time-tracking/links.json` on this computer, per data folder and per day, and are never committed or pushed. Tasks are read, never changed.
 - **Nothing is written to ActivityWatch.** The plugin queries it and that is all.
+- **Installing ActivityWatch calls github.com**, for the installer and nothing else, and only when you press the button. Nothing about you or your data is sent with it.
 - **Window titles go to LM Studio's address and nowhere else.** By default that is `http://localhost:1234`. If you point the plugin at an LM Studio on another machine, a day's window titles and your tasks' names and first lines are sent there.
 
 ## Limits
@@ -78,4 +107,4 @@ bun test
 bunx tsc --noEmit -p .
 ```
 
-The tests run the plugin inside the app, checked out beside this repository at `../specdriven-app`, with the real Tasks plugin switched on and small stand-in servers for ActivityWatch and LM Studio (`test/fakes.ts`). No test calls a real ActivityWatch, LM Studio or model.
+The tests run the plugin inside the app, checked out beside this repository at `../specdriven-app`, with the real Tasks plugin switched on and small stand-in servers for ActivityWatch and LM Studio (`test/fakes.ts`). No test calls a real ActivityWatch, LM Studio or model, and none downloads or starts ActivityWatch: the install runs against a download served from memory and stand-in commands, and once, on a Mac, against the real `hdiutil` and `ditto` with a disk image the test makes.
