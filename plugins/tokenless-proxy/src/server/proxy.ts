@@ -17,6 +17,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { ProxyBrowser, ProxyResponse } from "./browser";
 import { hostAllowed, parseTarget } from "./hosts";
+import { traceOf, type TracedAnswer, type TraceLog } from "./traces";
 
 /** What the port needs to know of its session, read on every request so an edit applies at once. */
 export interface ProxySession {
@@ -180,8 +181,16 @@ function throughPort(location: string, target: URL, session: ProxySession, via: 
   return `http://${via}/${next.href}`;
 }
 
-/** Answer one request to a session's port. */
-export async function answerCall(call: IncomingCall, session: ProxySession, browser: ProxyBrowser | null): Promise<Answer> {
+/**
+ * Answer one request to a session's port. `onSite` is shown the site's
+ * answer as it came, before it is made the caller's: what a trace keeps.
+ */
+export async function answerCall(
+  call: IncomingCall,
+  session: ProxySession,
+  browser: ProxyBrowser | null,
+  onSite?: (response: ProxyResponse) => void,
+): Promise<Answer> {
   const refused = webPageRefusal(call, session.port);
   if (refused) return refusal(403, refused);
 
@@ -218,6 +227,7 @@ export async function answerCall(call: IncomingCall, session: ProxySession, brow
       ? refusal(503, `The browser of the session “${session.name}” was closed.`)
       : refusal(502, `The call to ${target.host} failed: ${message}`);
   }
+  onSite?.(response);
   return returnedAnswer(response, target, session, header(call, "host")!, call.method === "HEAD");
 }
 
@@ -284,31 +294,67 @@ function shut(server: Server): Promise<void> {
   });
 }
 
+/** What a refusal says, read back from its body. */
+function refusalText(answer: Answer): string {
+  try {
+    const { error } = JSON.parse(answer.body.toString("utf8")) as { error?: unknown };
+    if (typeof error === "string") return error;
+  } catch {
+    // Not one of ours: said by its status alone.
+  }
+  return `Answered ${answer.status} by the proxy.`;
+}
+
 /**
  * Listen on a session's port, on both loopback addresses (`localhost` is
  * ::1 first on many systems). `session` and `browser` are read on every
  * request: the port is taken before the browser has started, and answers
- * 503 until it has.
+ * 503 until it has. Each call is added to `traces`, when given.
  */
 export async function startProxy(
   session: () => ProxySession,
   browser: () => ProxyBrowser | null,
+  traces?: TraceLog,
 ): Promise<RunningProxy> {
   const handler = (req: IncomingMessage, res: ServerResponse): void => {
     void (async () => {
+      const started = new Date();
+      const t0 = performance.now();
       const current = session();
+      const method = req.method ?? "GET";
+      const url = req.url ?? "/";
+      const headers = pairs(req.rawHeaders);
       const body = await readBody(req);
       if (body === null) {
         res.writeHead(413, { connection: "close", [PROXY_ERROR_HEADER]: "1" });
         res.end();
+        traces?.add(
+          traceOf(
+            { method, url, headers, body: Buffer.alloc(0) },
+            {
+              status: 413,
+              headers: [["connection", "close"], [PROXY_ERROR_HEADER, "1"]],
+              body: Buffer.alloc(0),
+              refused: `The request body is larger than ${MAX_BODY_BYTES / 1024 / 1024} MB.`,
+            },
+            started,
+            performance.now() - t0,
+          ),
+        );
         return;
       }
-      const answer = await answerCall(
-        { method: req.method ?? "GET", url: req.url ?? "/", headers: pairs(req.rawHeaders), body },
-        current,
-        browser(),
-      );
-      send(res, answer, req.method === "HEAD");
+      const incoming: IncomingCall = { method, url, headers, body };
+      let site = null as ProxyResponse | null;
+      const answer = await answerCall(incoming, current, browser(), (response) => {
+        site = response;
+      });
+      send(res, answer, method === "HEAD");
+      if (traces) {
+        const traced: TracedAnswer = site
+          ? { site, forwarded: forwardedHeaders(incoming) }
+          : { ...answer, refused: refusalText(answer) };
+        traces.add(traceOf(incoming, traced, started, performance.now() - t0));
+      }
     })().catch(() => {
       if (!res.headersSent) res.statusCode = 500;
       res.end();

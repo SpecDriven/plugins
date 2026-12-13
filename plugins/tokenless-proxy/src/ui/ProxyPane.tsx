@@ -16,6 +16,7 @@ import {
 import type { SessionState, SessionView } from "../server/sessions";
 import { proxyPath } from "../route";
 import { proxy, useProxy, useProxyWatch } from "./store";
+import { TracesPanel } from "./TracesPanel";
 
 type Prompt = (opts: PromptOptions) => Promise<string | null>;
 type Confirm = (opts: ConfirmOptions) => Promise<boolean>;
@@ -237,6 +238,8 @@ function SessionForm({ session, confirm, onClosed }: { session: SessionView; con
               <p className="hint">This session allows no hosts yet, so every call is refused. Add the site’s host below.</p>
             )}
           </section>
+
+          <TracesPanel session={session} />
 
           <form
             className="tp-form"

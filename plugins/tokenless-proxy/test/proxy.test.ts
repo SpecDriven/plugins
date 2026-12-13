@@ -15,6 +15,7 @@ import {
   type RunningProxy,
 } from "../src/server/proxy";
 import type { ProxyBrowser, ProxyRequest, ProxyResponse } from "../src/server/browser";
+import { KEPT_IN_BROWSER, TraceLog } from "../src/server/traces";
 import { call, refused, response } from "./fakes";
 
 const PORT = 48801;
@@ -290,4 +291,46 @@ test("the port answers on this computer, as curl calls it", async () => {
   await running.close();
   running = null;
   expect(await refused(PORT)).toBe(true);
+});
+
+test("each call through the port is traced: what was asked, and what the site or the proxy answered", async () => {
+  const { browser } = browserOf(() =>
+    response(200, '{"ok":true}', { "Content-Type": "application/json", "Set-Cookie": "sid=secret; HttpOnly" }),
+  );
+  const traces = new TraceLog();
+  let open: ProxyBrowser | null = browser;
+  running = await startProxy(() => session, () => open, traces);
+
+  const got = await call(PORT, "/https://portal.example.com/api?x=1", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain", "X-Request-Id": "7" },
+    body: "hello",
+  });
+  expect(got.headers["set-cookie"]).toBeUndefined();
+  await call(PORT, "/https://evil.example/");
+  await call(PORT, "/https://portal.example.com/", { headers: { Origin: "https://evil.example" } });
+  open = null;
+  await call(PORT, "/https://portal.example.com/later");
+
+  const list = traces.list();
+  expect(list.map((t) => [t.method, t.url, t.status, t.refused ?? null])).toEqual([
+    ["GET", "https://portal.example.com/later", 503, "The browser of the session “Portal” is not open yet."],
+    ["GET", "https://portal.example.com/", 403, "Requests from a web page are refused. Call this port from a script or a command line."],
+    ["GET", "https://evil.example/", 403, "evil.example is not one of the hosts the session “Portal” allows."],
+    ["POST", "https://portal.example.com/api?x=1", 200, null],
+  ]);
+
+  const first = traces.get(list[3]!.id)!;
+  expect(first.request.headers).toContainEqual(["X-Request-Id", "7"]);
+  // What the browser sets itself is shown as the caller sent it, marked as not passed on.
+  expect(first.request.notPassedOn).toEqual(["host", "connection", "content-length"]);
+  expect(traces.get(list[2]!.id)!.request.notPassedOn).toBeUndefined();
+  expect(first.request.body).toEqual({ size: 5, text: "hello", truncated: false, binary: false });
+  expect(first.response.headers).toContainEqual(["Set-Cookie", `sid=${KEPT_IN_BROWSER}`]);
+  expect(first.response.body.text).toBe('{"ok":true}');
+  expect(first.ms).toBeGreaterThanOrEqual(0);
+  expect(JSON.stringify(traces.list().map((t) => traces.get(t.id)))).not.toContain("secret");
+
+  const refusedTrace = traces.get(list[2]!.id)!;
+  expect(refusedTrace.response.headers).toContainEqual([PROXY_ERROR_HEADER, "1"]);
 });

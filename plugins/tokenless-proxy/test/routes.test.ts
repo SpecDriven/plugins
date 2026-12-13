@@ -68,6 +68,47 @@ test("a session is made, opened, called through, closed and deleted over the rou
   expect((await api(ROUTE)).data.sessions).toEqual([]);
 });
 
+test("a session's calls are listed, shown one by one and cleared over the routes, and kept until it is deleted", async () => {
+  const { id, port } = (await api(ROUTE, "POST", { name: "Portal", hosts: ["portal.example.com"] })).data.session;
+  type Traces = { traces: Array<{ id: number; url: string; status: number }>; trace: { request: { url: string }; response: { body: { text: string } } }; error: string };
+  expect((await api<Traces>(`${ROUTE}/${id}/traces`)).data.traces).toEqual([]);
+
+  await api(`${ROUTE}/${id}/open`, "POST");
+  await call(port, "/https://portal.example.com/one");
+  await call(port, "/https://portal.example.com/two");
+  const listed = (await api<Traces>(`${ROUTE}/${id}/traces`)).data.traces;
+  expect(listed.map((t) => [t.url, t.status])).toEqual([
+    ["https://portal.example.com/two", 200],
+    ["https://portal.example.com/one", 200],
+  ]);
+
+  const one = await api<Traces>(`${ROUTE}/${id}/traces/${listed[1]!.id}`);
+  expect(one.status).toBe(200);
+  expect(one.data.trace.request.url).toBe("https://portal.example.com/one");
+  expect(one.data.trace.response.body.text).toBe("from the site");
+
+  // Closed and opened again, the calls are still there.
+  await api(`${ROUTE}/${id}/close`, "POST");
+  await api(`${ROUTE}/${id}/open`, "POST");
+  await call(port, "/https://portal.example.com/three");
+  expect((await api<Traces>(`${ROUTE}/${id}/traces`)).data.traces).toHaveLength(3);
+
+  const gone = await api<Traces>(`${ROUTE}/${id}/traces/999`);
+  expect([gone.status, gone.data.error]).toEqual([404, "That call is no longer kept."]);
+  expect((await api<Traces>(`${ROUTE}/${id}/traces/abc`)).status).toBe(404);
+  expect((await api<Traces>(`${ROUTE}/s-nope/traces`)).status).toBe(404);
+
+  expect((await api(`${ROUTE}/${id}/traces`, "DELETE")).status).toBe(200);
+  expect((await api<Traces>(`${ROUTE}/${id}/traces`)).data.traces).toEqual([]);
+
+  // A session made again under the same name starts with none.
+  await call(port, "/https://portal.example.com/four");
+  await api(`${ROUTE}/${id}`, "DELETE");
+  const again = (await api(ROUTE, "POST", { name: "Portal", hosts: ["portal.example.com"] })).data.session;
+  expect((await api<Traces>(`${ROUTE}/${again.id}/traces`)).data.traces).toEqual([]);
+  expect((await api<Traces>(`${ROUTE}/${id}/traces`)).status).toBe(404);
+});
+
 test("a mistake is answered in words, with the status it deserves", async () => {
   const noName = await api(ROUTE, "POST", {});
   expect([noName.status, noName.data.error]).toEqual([400, "A session needs a name."]);

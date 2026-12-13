@@ -513,6 +513,128 @@ function launchBrowser(options) {
 
 // plugins/tokenless-proxy/src/server/proxy.ts
 import { createServer as createServer2 } from "node:http";
+
+// plugins/tokenless-proxy/src/server/traces.ts
+var TRACE_BODY_BYTES = 256 * 1024;
+var TRACE_LIMIT = 200;
+var TRACE_BUDGET_BYTES = 16 * 1024 * 1024;
+var KEPT_IN_BROWSER = "(kept in the browser)";
+var BINARY_TYPE = /^(image|audio|video|font)\/|^application\/(octet-stream|pdf|zip|gzip|x-tar|x-7z|vnd\.ms-|vnd\.openxmlformats|wasm|protobuf|x-protobuf)/i;
+var decoder = new TextDecoder("utf-8", { fatal: true });
+function contentType(headers) {
+  return headers.find(([n]) => n.toLowerCase() === "content-type")?.[1] ?? "";
+}
+function traceBody(body, type = "") {
+  const size = body.length;
+  const truncated = size > TRACE_BODY_BYTES;
+  if (size === 0)
+    return { size, text: "", truncated, binary: false };
+  if (BINARY_TYPE.test(type.trim()))
+    return { size, truncated, binary: true };
+  const kept = truncated ? body.subarray(0, TRACE_BODY_BYTES) : body;
+  for (let drop = 0;drop <= (truncated ? 3 : 0); drop++) {
+    try {
+      const text = decoder.decode(kept.subarray(0, kept.length - drop));
+      if (text.includes("\x00"))
+        break;
+      return { size, text, truncated, binary: false };
+    } catch {}
+  }
+  return { size, truncated, binary: true };
+}
+function keptHeaders(headers) {
+  return headers.map(({ name, value }) => {
+    const key = name.toLowerCase();
+    if (key !== "set-cookie" && key !== "set-cookie2")
+      return [name, value];
+    const cookie = value.split("=", 1)[0].trim();
+    return [name, cookie && cookie !== value.trim() ? `${cookie}=${KEPT_IN_BROWSER}` : KEPT_IN_BROWSER];
+  });
+}
+function traceOf(call, answer, started, ms) {
+  const request = {
+    method: call.method,
+    url: parseTarget(call.url)?.href ?? call.url,
+    headers: call.headers,
+    body: traceBody(call.body, contentType(call.headers))
+  };
+  let response;
+  let refused;
+  if ("site" in answer) {
+    const passed = new Set(Object.keys(answer.forwarded));
+    const dropped = [...new Set(call.headers.map(([n]) => n.toLowerCase()).filter((n) => !passed.has(n)))];
+    if (dropped.length > 0)
+      request.notPassedOn = dropped;
+    const headers = keptHeaders(answer.site.headers);
+    response = {
+      status: answer.site.status,
+      ...answer.site.statusText ? { statusText: answer.site.statusText } : {},
+      headers,
+      body: traceBody(answer.site.body, contentType(headers))
+    };
+  } else {
+    response = { status: answer.status, headers: answer.headers, body: traceBody(answer.body, contentType(answer.headers)) };
+    refused = answer.refused;
+  }
+  return {
+    at: started.toISOString(),
+    ms: Math.max(0, Math.round(ms)),
+    request,
+    response,
+    ...refused !== undefined ? { refused } : {}
+  };
+}
+function costOf(trace) {
+  const headers = (h) => h.reduce((n, [a, b]) => n + a.length + b.length, 0);
+  return 512 + trace.request.url.length + headers(trace.request.headers) + headers(trace.response.headers) + (trace.request.body.text?.length ?? 0) * 2 + (trace.response.body.text?.length ?? 0) * 2;
+}
+function summaryOf(trace) {
+  return {
+    id: trace.id,
+    at: trace.at,
+    ms: trace.ms,
+    method: trace.request.method,
+    url: trace.request.url,
+    status: trace.response.status,
+    ...trace.refused !== undefined ? { refused: trace.refused } : {},
+    requestSize: trace.request.body.size,
+    responseSize: trace.response.body.size
+  };
+}
+
+class TraceLog {
+  limit;
+  budget;
+  entries = [];
+  next = 1;
+  bytes = 0;
+  constructor(limit = TRACE_LIMIT, budget = TRACE_BUDGET_BYTES) {
+    this.limit = limit;
+    this.budget = budget;
+  }
+  add(trace) {
+    const kept = { id: this.next++, ...trace };
+    const cost = costOf(kept);
+    this.entries.push({ trace: kept, cost });
+    this.bytes += cost;
+    while (this.entries.length > 1 && (this.entries.length > this.limit || this.bytes > this.budget)) {
+      this.bytes -= this.entries.shift().cost;
+    }
+    return kept;
+  }
+  list() {
+    return this.entries.map((e) => summaryOf(e.trace)).reverse();
+  }
+  get(id) {
+    return this.entries.find((e) => e.trace.id === id)?.trace;
+  }
+  clear() {
+    this.entries = [];
+    this.bytes = 0;
+  }
+}
+
+// plugins/tokenless-proxy/src/server/proxy.ts
 var MAX_BODY_BYTES = 100 * 1024 * 1024;
 var HOP_BY_HOP = new Set([
   "connection",
@@ -610,7 +732,7 @@ function throughPort(location, target, session, via) {
     return location;
   return `http://${via}/${next.href}`;
 }
-async function answerCall(call, session, browser) {
+async function answerCall(call, session, browser, onSite) {
   const refused = webPageRefusal(call, session.port);
   if (refused)
     return refusal(403, refused);
@@ -636,6 +758,7 @@ async function answerCall(call, session, browser) {
 `)[0].trim();
     return /closed/i.test(message) ? refusal(503, `The browser of the session “${session.name}” was closed.`) : refusal(502, `The call to ${target.host} failed: ${message}`);
   }
+  onSite?.(response);
   return returnedAnswer(response, target, session, header(call, "host"), call.method === "HEAD");
 }
 function readBody(req) {
@@ -693,18 +816,45 @@ function shut(server) {
     server.closeAllConnections?.();
   });
 }
-async function startProxy(session, browser) {
+function refusalText(answer) {
+  try {
+    const { error } = JSON.parse(answer.body.toString("utf8"));
+    if (typeof error === "string")
+      return error;
+  } catch {}
+  return `Answered ${answer.status} by the proxy.`;
+}
+async function startProxy(session, browser, traces) {
   const handler = (req, res) => {
     (async () => {
+      const started = new Date;
+      const t0 = performance.now();
       const current = session();
+      const method = req.method ?? "GET";
+      const url = req.url ?? "/";
+      const headers = pairs(req.rawHeaders);
       const body = await readBody(req);
       if (body === null) {
         res.writeHead(413, { connection: "close", [PROXY_ERROR_HEADER]: "1" });
         res.end();
+        traces?.add(traceOf({ method, url, headers, body: Buffer.alloc(0) }, {
+          status: 413,
+          headers: [["connection", "close"], [PROXY_ERROR_HEADER, "1"]],
+          body: Buffer.alloc(0),
+          refused: `The request body is larger than ${MAX_BODY_BYTES / 1024 / 1024} MB.`
+        }, started, performance.now() - t0));
         return;
       }
-      const answer = await answerCall({ method: req.method ?? "GET", url: req.url ?? "/", headers: pairs(req.rawHeaders), body }, current, browser());
-      send(res, answer, req.method === "HEAD");
+      const incoming = { method, url, headers, body };
+      let site = null;
+      const answer = await answerCall(incoming, current, browser(), (response) => {
+        site = response;
+      });
+      send(res, answer, method === "HEAD");
+      if (traces) {
+        const traced = site ? { site, forwarded: forwardedHeaders(incoming) } : { ...answer, refused: refusalText(answer) };
+        traces.add(traceOf(incoming, traced, started, performance.now() - t0));
+      }
     })().catch(() => {
       if (!res.headersSent)
         res.statusCode = 500;
@@ -741,6 +891,13 @@ class ConflictError extends Error {
 }
 function createManager(options = {}) {
   const live = new Map;
+  const traceLogs = new Map;
+  const traceLog = (id) => {
+    let log = traceLogs.get(id);
+    if (!log)
+      traceLogs.set(id, log = new TraceLog);
+    return log;
+  };
   let records = null;
   let queue = Promise.resolve();
   const serial = (work) => {
@@ -780,7 +937,7 @@ function createManager(options = {}) {
     const state = { state: "opening" };
     live.set(record.id, state);
     try {
-      state.proxy = await startProxy(() => records?.find((s) => s.id === record.id) ?? record, () => state.state === "open" ? state.browser ?? null : null);
+      state.proxy = await startProxy(() => records?.find((s) => s.id === record.id) ?? record, () => state.state === "open" ? state.browser ?? null : null, traceLog(record.id));
       if (live.get(record.id) !== state) {
         await state.proxy.close().catch(() => {});
         return;
@@ -867,9 +1024,25 @@ function createManager(options = {}) {
         await find(id);
         await release(id);
         live.delete(id);
+        traceLogs.delete(id);
         await save(existing.filter((s) => s.id !== id));
         await rm2(profileDir(id), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       });
+    },
+    async traces(id) {
+      await find(id);
+      return traceLogs.get(id)?.list() ?? [];
+    },
+    async trace(id, traceId) {
+      await find(id);
+      const trace = traceLogs.get(id)?.get(traceId);
+      if (!trace)
+        throw new NotFoundError("That call is no longer kept.");
+      return trace;
+    },
+    async clearTraces(id) {
+      await find(id);
+      traceLogs.get(id)?.clear();
     },
     async closeAll() {
       await Promise.all([...live.keys()].map((id) => release(id)));
@@ -947,6 +1120,17 @@ var plugin = {
     add("PUT", `${ROUTE}/:id`, async (req, params) => json({ session: await manager.update(params.id ?? "", await draftOf(req)) }));
     add("POST", `${ROUTE}/:id/open`, async (_req, params) => json({ session: await manager.open(params.id ?? "") }));
     add("POST", `${ROUTE}/:id/close`, async (_req, params) => json({ session: await manager.close(params.id ?? "") }));
+    add("GET", `${ROUTE}/:id/traces`, async (_req, params) => json({ traces: await manager.traces(params.id ?? "") }));
+    add("GET", `${ROUTE}/:id/traces/:traceId`, async (_req, params) => {
+      const traceId = Number(params.traceId);
+      if (!Number.isInteger(traceId) || traceId < 1)
+        throw new NotFoundError("That call is no longer kept.");
+      return json({ trace: await manager.trace(params.id ?? "", traceId) });
+    });
+    add("DELETE", `${ROUTE}/:id/traces`, async (_req, params) => {
+      await manager.clearTraces(params.id ?? "");
+      return json({ ok: true });
+    });
     add("DELETE", `${ROUTE}/:id`, async (_req, params) => {
       await manager.remove(params.id ?? "");
       return json({ ok: true });
@@ -959,5 +1143,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=3E62D3AF8C1275D064756E2164756E21
+//# debugId=EB3199E6C01BB09264756E2164756E21
 //# sourceMappingURL=host.js.map

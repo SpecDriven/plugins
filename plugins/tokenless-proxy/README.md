@@ -12,7 +12,7 @@ The caller never sees a token: the cookies stay in the browser, and `Set-Cookie`
 
 ## What it adds to the app
 
-- A **Tokenless proxy** tab listing the browser sessions. Each has a name, a port, the hosts it may call and an optional start page (usually the site's sign-in page). The pane opens and closes the session's browser, shows whether it is open, and has the command line to copy.
+- A **Tokenless proxy** tab listing the browser sessions. Each has a name, a port, the hosts it may call and an optional start page (usually the site's sign-in page). The pane opens and closes the session's browser, shows whether it is open, has the command line to copy, and lists the session's recent calls (below).
 - Each session is isolated from the others: its own Chrome profile folder, so its own cookies, and its own port. The first session gets 8888, the next 8889, and so on, skipping ports that are taken.
 - Sessions are kept. Closing the browser, or the app, keeps the profile, so the next open is still signed in, session cookies included (Chrome is started with "continue where you left off").
 - The routes behind the tab, for a script that manages sessions itself:
@@ -24,6 +24,9 @@ The caller never sees a token: the cookies stay in the browser, and `Set-Cookie`
   POST   /api/tokenless-proxy/sessions/:id/open
   POST   /api/tokenless-proxy/sessions/:id/close
   DELETE /api/tokenless-proxy/sessions/:id
+  GET    /api/tokenless-proxy/sessions/:id/traces
+  GET    /api/tokenless-proxy/sessions/:id/traces/:traceId
+  DELETE /api/tokenless-proxy/sessions/:id/traces
   ```
 
   Not in the demo or the hosted app: the browser would be the server's, not yours.
@@ -41,6 +44,15 @@ curl -X POST -H 'Content-Type: application/json' -d '{"name":"x"}' http://localh
 - The answer is the site's, status and headers, minus `Set-Cookie`.
 - A redirect is not followed. Its `Location` comes back pointing through the port when the target is one of the session's hosts, so `curl -L` keeps working. A redirect to any other host is returned as the site wrote it; when that host is a sign-in page, the session has expired: open the browser and sign in again.
 - An answer the proxy made itself, not the site, carries the header `X-Tokenless-Proxy-Error: 1` and a JSON body `{ "error": "…" }`: 400 for a request that names no url, 403 for a host the session does not allow, 502 when the call failed, 503 when the browser is not open.
+
+## Seeing the calls
+
+A session's pane lists its **Recent calls**, newest first: the time, the method, the status, the url and how long the answer took. A status the proxy gave itself, not the site, is marked "proxy". Open a call to see its request (method, url, headers and body as the caller sent them) and its response (status, headers and body as the site sent them; for a refusal, the proxy's answer and why). A JSON body is laid out.
+
+- The calls are kept **in memory only**, while the app runs: the last 200 of each session, and no more than 16 MB of them. Nothing is written to disk. **Clear** forgets them; so does deleting the session or restarting the app. Closing and reopening the browser keeps them.
+- A body is kept up to its first 256 KB, with its whole size said. A binary body (an image, a PDF, a zip) is kept as its size only.
+- The site's `Set-Cookie` headers show the cookie's name, not its value: `sid=(kept in the browser)`. The cookies and the User-Agent the browser adds to the call never pass through the port, so they are not shown either.
+- Bodies are shown as the site sent them, so anyone using the app on this computer can read what the session's calls returned. Clear the list when that matters.
 
 ## What keeps the sign-in yours
 
@@ -80,10 +92,11 @@ src/client.tsx         the browser half: the tab
 src/server/store.ts    the kept sessions, their validation, the next free port
 src/server/hosts.ts    which url a request names, which hosts a session allows
 src/server/proxy.ts    a session's port: who is refused, what is passed on, what comes back
+src/server/traces.ts   a session's recent calls, kept in memory for the tab
 src/server/browser.ts  the installed Chrome, started by Playwright on the session's profile
 src/server/runtime.ts  where playwright-core comes from
 src/server/sessions.ts the sessions while the app runs: open, close, delete
-src/ui/                the sidebar, the session pane, their store and styles
+src/ui/                the sidebar, the session pane, its recent calls, their stores and styles
 test/                  bun test, against an app checkout
 ```
 
