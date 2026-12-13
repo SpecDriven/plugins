@@ -116,7 +116,15 @@ function hostAllowed(url, hosts) {
   });
 }
 function parseTarget(requestUrl) {
-  const raw = requestUrl.replace(/^\/+/, "").replace(/^(https?):\/(?!\/)/i, "$1://");
+  let raw = requestUrl.replace(/^\/+/, "");
+  if (/^https?%3A%2F/i.test(raw)) {
+    try {
+      raw = decodeURIComponent(raw);
+    } catch {
+      return null;
+    }
+  }
+  raw = raw.replace(/^(https?)%3A/i, "$1:").replace(/^(https?):\/(?!\/)/i, "$1://");
   if (!/^https?:\/\//i.test(raw))
     return null;
   let url;
@@ -1143,5 +1151,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=EB3199E6C01BB09264756E2164756E21
+//# debugId=67A315469478F34564756E2164756E21
 //# sourceMappingURL=host.js.map
