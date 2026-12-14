@@ -22,6 +22,7 @@ import {
 } from "../shared";
 import { taskHref, timePath } from "../route";
 import { ActivityWatchSetup } from "./Setup";
+import { Timeline } from "./Timeline";
 import { useSetup } from "./setupStore";
 import { time, useTime } from "./store";
 
@@ -158,6 +159,10 @@ function TaskTotals({ tasks, total }: { tasks: TaskTotal[]; total: number }) {
   );
 }
 
+/** Said above a day whose AFK watcher was left out. */
+export const AFK_STUCK_NOTE =
+  "ActivityWatch’s AFK watcher saw nobody at the keyboard all day while the window in front kept changing, so it is stuck and was left out: the day counts every window that was in front, except the lock screen.";
+
 /** What stands between the day and its links, said once above the lists; null when nothing does. */
 export function linkingNote(report: DayReport, status: Status | null): string | null {
   if (!report.tasksOn) return "Tasks is switched off. Switch it on in Settings → Plugins to link activities to tasks.";
@@ -176,6 +181,9 @@ function DayBody({ report, status, busy }: { report: DayReport; status: Status |
   }
   return (
     <>
+      {report.afk === "stuck" && <p className="hint tt-afk-note">{AFK_STUCK_NOTE}</p>}
+      <Timeline spans={report.timeline} />
+
       <section className="tt-stats" aria-label="The day">
         <Stat label="At the computer" seconds={report.total} />
         <Stat label="Linked to tasks" seconds={report.linked} />

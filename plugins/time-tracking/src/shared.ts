@@ -116,10 +116,31 @@ export interface TaskTotal {
   missing?: boolean;
 }
 
+/** One stretch of the day with one app in front, as the timeline draws it. */
+export interface TimelineSpan {
+  /** Epoch milliseconds. */
+  start: number;
+  end: number;
+  app: string;
+  /** The title the app had in front the longest in the stretch. */
+  title: string;
+}
+
+/**
+ * How the AFK watcher was used for a day. `used`: time away from the
+ * keyboard is left out. `none`: there is no AFK watcher, so it counts.
+ * `stuck`: it saw nobody all day while windows changed, so it was left out
+ * and only the lock screen is not counted.
+ */
+export type AfkUse = "used" | "none" | "stuck";
+
 export interface DayReport {
   day: Day;
   /** Seconds at the computer that day, away-from-keyboard time left out. */
   total: number;
+  /** The counted time, in order, joined into one span per app. */
+  timeline: TimelineSpan[];
+  afk: AfkUse;
   /** The activities long enough to list, longest first. */
   activities: ActivityRow[];
   /** What was too short to list: never sent to the model, counted as not linked. */

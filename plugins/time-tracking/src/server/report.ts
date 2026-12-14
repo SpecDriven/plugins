@@ -2,7 +2,7 @@
 // time those links add up to per task. Pure — the activities, the links and
 // the tasks are read elsewhere and joined here.
 
-import type { ActivityRow, Day, DayReport, TaskTotal } from "../shared";
+import type { ActivityRow, AfkUse, Day, DayReport, TaskTotal, TimelineSpan } from "../shared";
 import { activityKey, type Listed } from "./activities";
 import type { DayLinks } from "./store";
 import type { TaskInfo } from "./tasks";
@@ -18,7 +18,13 @@ const nameFromFile = (fileName: string) =>
  * Join a day. `tasks` is null while the Tasks plugin is off: links made
  * earlier still count their time, under the names their files give.
  */
-export function buildReport(day: Day, activities: Listed, links: DayLinks, tasks: TaskInfo[] | null): DayReport {
+export function buildReport(
+  day: Day,
+  activities: Listed,
+  links: DayLinks,
+  tasks: TaskInfo[] | null,
+  recorded: { timeline: TimelineSpan[]; afk: AfkUse } = { timeline: [], afk: "used" },
+): DayReport {
   const byFile = new Map((tasks ?? []).map((t) => [t.fileName, t]));
   const totals = new Map<string, TaskTotal>();
   let linked = 0;
@@ -57,6 +63,8 @@ export function buildReport(day: Day, activities: Listed, links: DayLinks, tasks
   return {
     day,
     total: activities.total,
+    timeline: recorded.timeline,
+    afk: recorded.afk,
     activities: rows,
     short: activities.short,
     tasks: [...totals.values()].sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name)),

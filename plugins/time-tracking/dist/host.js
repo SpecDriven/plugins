@@ -180,6 +180,51 @@ function errorText(body) {
   return body.trim().slice(0, 300);
 }
 
+// plugins/time-tracking/src/server/timeline.ts
+var text2 = (value) => typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+function windowEvents(answer) {
+  if (!Array.isArray(answer))
+    return [];
+  return answer.flatMap((raw) => {
+    if (!raw || typeof raw !== "object")
+      return [];
+    const { timestamp, duration, data } = raw;
+    const start = typeof timestamp === "string" ? Date.parse(timestamp) : Number.NaN;
+    if (!Number.isFinite(start) || typeof duration !== "number" || !Number.isFinite(duration) || duration <= 0)
+      return [];
+    const fields = data && typeof data === "object" ? data : {};
+    return [{ start, seconds: duration, app: text2(fields.app) || "Unknown", title: text2(fields.title) }];
+  }).sort((a, b) => a.start - b.start);
+}
+var total = (events) => events.reduce((sum, e) => sum + e.seconds, 0);
+var WINDOWS_FOR_SOMEBODY = 3;
+function countedEvents(window, present) {
+  if (present === null)
+    return { events: window, afk: "none" };
+  if (total(present) > 0)
+    return { events: present, afk: "used" };
+  const windows = new Set(window.map((e) => JSON.stringify([e.app, e.title])));
+  return windows.size >= WINDOWS_FOR_SOMEBODY ? { events: window, afk: "stuck" } : { events: present, afk: "used" };
+}
+var SPAN_GAP_MS = 60000;
+function timelineOf(events) {
+  const spans = [];
+  for (const e of events) {
+    const end = e.start + e.seconds * 1000;
+    const last = spans.at(-1);
+    if (last && last.app === e.app && e.start - last.end <= SPAN_GAP_MS) {
+      last.end = Math.max(last.end, end);
+      if (e.seconds > last.best) {
+        last.best = e.seconds;
+        last.title = e.title;
+      }
+    } else {
+      spans.push({ start: e.start, end, app: e.app, title: e.title, best: e.seconds });
+    }
+  }
+  return spans.map(({ best: _best, ...span }) => span);
+}
+
 // plugins/time-tracking/src/server/activitywatch.ts
 var INFO_TIMEOUT_MS = 4000;
 var QUERY_TIMEOUT_MS = 30000;
@@ -213,17 +258,18 @@ async function awSource(base) {
     afk: pickBucket(buckets, AFK_TYPE, hostname)
   };
 }
+var LOCK_SCREEN_APPS = ["loginwindow", "LockApp.exe"];
 function dayQuery(window, afk) {
   const id = (bucket) => JSON.stringify(bucket);
   return [
-    `events = flood(query_bucket(${id(window)}));`,
+    `window = flood(query_bucket(${id(window)}));`,
+    `window = exclude_keyvals(window, "app", ${JSON.stringify(LOCK_SCREEN_APPS)});`,
     ...afk ? [
       `not_afk = flood(query_bucket(${id(afk)}));`,
       `not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);`,
-      `events = filter_period_intersect(events, not_afk);`
-    ] : [],
-    `events = merge_events_by_keys(events, ["app", "title"]);`,
-    `RETURN = sort_by_duration(events);`
+      `present = filter_period_intersect(window, not_afk);`,
+      `RETURN = {"window": sort_by_timestamp(window), "present": sort_by_timestamp(present)};`
+    ] : [`RETURN = {"window": sort_by_timestamp(window)};`]
   ];
 }
 function dayPeriod(day) {
@@ -239,7 +285,15 @@ async function awDay(base, source, day) {
     body: JSON.stringify({ timeperiods: [dayPeriod(day)], query: dayQuery(source.window, source.afk) }),
     timeoutMs: QUERY_TIMEOUT_MS
   });
-  return activitiesOf(Array.isArray(answer) ? answer[0] : null);
+  const result = Array.isArray(answer) ? answer[0] : null;
+  const window = windowEvents(result?.window);
+  const present = source.afk ? windowEvents(result?.present) : null;
+  const { events, afk } = countedEvents(window, present);
+  return {
+    activities: activitiesOf(events.map((e) => ({ duration: e.seconds, data: { app: e.app, title: e.title } }))),
+    timeline: timelineOf(events),
+    afk
+  };
 }
 
 // plugins/time-tracking/src/server/infer.ts
@@ -782,7 +836,7 @@ async function lmJson(base, request) {
 
 // plugins/time-tracking/src/server/report.ts
 var nameFromFile = (fileName) => fileName.slice(fileName.lastIndexOf("/") + 1).replace(/\.md$/, "").replace(/-/g, " ");
-function buildReport(day, activities, links, tasks) {
+function buildReport(day, activities, links, tasks, recorded = { timeline: [], afk: "used" }) {
   const byFile = new Map((tasks ?? []).map((t) => [t.fileName, t]));
   const totals = new Map;
   let linked = 0;
@@ -821,6 +875,8 @@ function buildReport(day, activities, links, tasks) {
   return {
     day,
     total: activities.total,
+    timeline: recorded.timeline,
+    afk: recorded.afk,
     activities: rows,
     short: activities.short,
     tasks: [...totals.values()].sort((a, b) => b.seconds - a.seconds || a.name.localeCompare(b.name)),
@@ -919,7 +975,7 @@ function taskExcerpt(markdown, max = EXCERPT_CHARS) {
   const space = cut.lastIndexOf(" ");
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
-var text2 = (value) => typeof value === "string" ? value : "";
+var text3 = (value) => typeof value === "string" ? value : "";
 function projectOf(fileName, projects) {
   const folder = fileName.slice(0, fileName.lastIndexOf("/"));
   return projects.filter((p) => folder === p.folder || folder.startsWith(`${p.folder}/`)).sort((a, b) => b.folder.length - a.folder.length)[0]?.name;
@@ -934,20 +990,20 @@ async function readTasks(routes, req, dir) {
   const listing = await res.json().catch(() => null);
   const projects = (Array.isArray(listing?.projects) ? listing.projects : []).flatMap((p) => {
     const row = p && typeof p === "object" ? p : {};
-    return text2(row.folder) && text2(row.name) ? [{ folder: text2(row.folder), name: text2(row.name) }] : [];
+    return text3(row.folder) && text3(row.name) ? [{ folder: text3(row.folder), name: text3(row.name) }] : [];
   });
   const pages = Array.isArray(listing?.pages) ? listing.pages : [];
   const tasks = [];
   for (const raw of pages) {
     const page = raw && typeof raw === "object" ? raw : {};
-    const fileName = text2(page.fileName);
+    const fileName = text3(page.fileName);
     if (!isTaskFile(fileName))
       continue;
     const project = projectOf(fileName, projects);
     const markdown = await readTextFile(join3(dir, fileName)).catch(() => null) ?? "";
     tasks.push({
       fileName,
-      name: text2(page.name) || fileName.slice(fileName.lastIndexOf("/") + 1, -3),
+      name: text3(page.name) || fileName.slice(fileName.lastIndexOf("/") + 1, -3),
       ...project ? { project } : {},
       ...page.done === true ? { done: true } : {},
       ...typeof page.estimate === "number" ? { estimate: page.estimate } : {},
@@ -977,6 +1033,7 @@ function eventsOf(answer) {
       {
         end: start + seconds * 1000,
         title: typeof e.data?.title === "string" ? e.data.title.trim() : "",
+        app: typeof e.data?.app === "string" ? e.data.app : "",
         status: typeof e.data?.status === "string" ? e.data.status : ""
       }
     ];
@@ -1074,6 +1131,14 @@ async function validate(base, options = {}) {
     const seen = stretches.filter((e) => e.status === "not-afk").reduce((latest, e) => Math.max(latest, e.end), Number.NEGATIVE_INFINITY);
     if (now - seen <= RECENT_MS)
       return { id: "present", ok: true, label: `Somebody was seen at the keyboard ${ago(now - seen)}.` };
+    const windows = new Set(events.filter((e) => e.title && !LOCK_SCREEN_APPS.includes(e.app)).map((e) => JSON.stringify([e.app, e.title])));
+    if (age <= RECENT_MS && windows.size >= WINDOWS_FOR_SOMEBODY) {
+      return {
+        id: "present",
+        ok: true,
+        label: `The AFK watcher has seen nobody ${Number.isFinite(seen) ? `since ${ago(now - seen)}` : "yet"}, while the window in front keeps changing: it is stuck, so a day counts every window that was in front, except the lock screen.`
+      };
+    }
     return {
       id: "present",
       ok: false,
@@ -1134,7 +1199,10 @@ var plugin = {
     };
     const add = (method, pattern, work) => ctx.effect(() => routes.add(method, pattern, guarded(work)));
     const addDay = (method, pattern, work) => add(method, pattern, async (req, params) => data.withDir((dir, request, p) => work(dir, request, p))(req, params));
-    const activitiesOn = async (day, s) => listActivities(await awDay(s.activityWatchUrl, await awSource(s.activityWatchUrl), day), s.minSeconds);
+    const activitiesOn = async (day, s) => {
+      const { activities, timeline, afk } = await awDay(s.activityWatchUrl, await awSource(s.activityWatchUrl), day);
+      return { listed: listActivities(activities, s.minSeconds), recorded: { timeline, afk } };
+    };
     const report = async (dir, req, day, known) => {
       const s = await settings();
       const [activities, links, tasks] = await Promise.all([
@@ -1142,7 +1210,7 @@ var plugin = {
         known?.links ?? dayLinks(dir, day),
         known?.tasks !== undefined ? known.tasks : readTasks(routes, req, dir)
       ]);
-      return buildReport(day, activities, links, tasks);
+      return buildReport(day, activities.listed, links, tasks, activities.recorded);
     };
     add("GET", `${ROUTE}/status`, async () => {
       const s = await settings();
@@ -1191,11 +1259,11 @@ var plugin = {
         throw new NotReadyError("Tasks is switched off. Switch it on in Settings → Plugins to link activities to tasks.");
       if (tasks.length === 0)
         throw new NotReadyError("There are no tasks to link to yet. Add one on the Tasks tab.");
-      const activities = await activitiesOn(day, s);
+      const { listed: activities, recorded } = await activitiesOn(day, s);
       const links = await dayLinks(dir, day);
       const batch = activities.listed.filter((a) => !links[activityKey(a)]).slice(0, BATCH_SIZE);
       if (batch.length === 0) {
-        const step = { report: buildReport(day, activities, links, tasks), decided: 0 };
+        const step = { report: buildReport(day, activities, links, tasks, recorded), decided: 0 };
         return json(step);
       }
       const model = chooseModel(await lmModels(s.lmStudioUrl), s.model);
@@ -1211,7 +1279,7 @@ var plugin = {
         decided[key] = { task: decision.task, source: "inferred", model, ...decision.reason ? { reason: decision.reason } : {} };
       }
       const kept = await putLinks(dir, day, decided, { keepManual: true });
-      const step = { report: buildReport(day, activities, kept, tasks), decided: decisions.size, model };
+      const step = { report: buildReport(day, activities, kept, tasks, recorded), decided: decisions.size, model };
       return json(step);
     });
     addDay("PUT", `${ROUTE}/days/:day/link`, async (dir, req, params) => {
@@ -1245,5 +1313,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=A98D59DD287781B364756E2164756E21
+//# debugId=B0C8209693C2A16A64756E2164756E21
 //# sourceMappingURL=host.js.map

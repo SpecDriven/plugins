@@ -12,7 +12,8 @@ import { parseTimeRoute, taskHref, timePath } from "../src/route";
 import type { DayReport, InferStep, InstallView, Status, Validation } from "../src/shared";
 import { ActivityWatchSetup, SetupActions, installNote, progressLine, serverDown, waitingLine } from "../src/ui/Setup";
 import { pace, setup, setupState } from "../src/ui/setupStore";
-import { linkingNote, sidebarDays, taskGroups, TimePane, TimeSidebar } from "../src/ui/TimePane";
+import { AFK_STUCK_NOTE, linkingNote, sidebarDays, taskGroups, TimePane, TimeSidebar } from "../src/ui/TimePane";
+import { COLOURED_APPS, Timeline, appTotals, clock, timelineRange } from "../src/ui/Timeline";
 import { serviceLine, TimeSettings } from "../src/ui/TimeSettings";
 import { time, timeState } from "../src/ui/store";
 import { manifest, mountClient } from "./app";
@@ -24,6 +25,8 @@ const DAY = "2026-12-11";
 const REPORT: DayReport = {
   day: DAY,
   total: 9655,
+  timeline: [],
+  afk: "used",
   activities: [
     { app: "Code", title: "jiraPace.test.ts — plugins", seconds: 4200, link: { task: "tasks/rate-limit.md", source: "inferred", reason: "The file is the Jira plugin's test" } },
     { app: "Chrome", title: "Pricing (draft)", seconds: 2400, link: { task: "tasks/website/pricing.md", source: "manual" } },
@@ -311,6 +314,29 @@ describe("the pane", () => {
     expect(html(<TimePane day={TODAY} today={TODAY} onNavigate={() => {}} />)).toContain('aria-label="The day after" disabled=""');
   });
 
+  test("a day draws its timeline, and says when its AFK watcher was left out", async () => {
+    const nine = new Date(2026, 11, 11, 9, 0).getTime();
+    const min = 60_000;
+    const timeline = [
+      { start: nine + 10 * min, end: nine + 70 * min, app: "Code", title: "jiraPace.test.ts — plugins" },
+      { start: nine + 70 * min, end: nine + 110 * min, app: "Chrome", title: "Pricing (draft)" },
+    ];
+    await seed({ ...REPORT, timeline, afk: "stuck" });
+    const markup = html(<TimePane day={DAY} today={TODAY} onNavigate={() => {}} />);
+    expect(markup).toContain(AFK_STUCK_NOTE);
+    // 09:00 to 11:00, each app its colour, the legend naming them.
+    expect(markup).toContain('aria-label="From 09:00 to 11:00: Code 1h, Chrome 40m"');
+    expect(markup).toContain('<span class="tt-span" data-slot="1" style="left:8.333333333333332%;width:50%"></span>');
+    expect(markup).toContain('<span class="tt-legend-app">Chrome</span><span class="tt-legend-time">40m</span>');
+    // The timeline comes before the figures.
+    expect(markup.indexOf("tt-timeline")).toBeLessThan(markup.indexOf("tt-stats"));
+    time.reset();
+    await seed();
+    const plain = html(<TimePane day={DAY} today={TODAY} onNavigate={() => {}} />);
+    expect(plain).not.toContain(AFK_STUCK_NOTE);
+    expect(plain).not.toContain("tt-timeline");
+  });
+
   test("with every activity decided, or no task to link to, there is nothing to ask the model", async () => {
     await seed({ ...REPORT, pending: 0 });
     expect(html(<TimePane day={DAY} today={TODAY} onNavigate={() => {}} />)).toMatch(/class="btn btn-primary" disabled="">.*Link to tasks/);
@@ -561,5 +587,29 @@ describe("the sidebar", () => {
     expect(markup).toContain('<a href="/time-tracking/2026-12-11" class="page-entry tt-entry active" aria-current="page" title="2 activities linked to tasks">');
     expect(markup).toContain('<span class="tt-dot tt-dot-linked" aria-hidden="true"></span><span class="tt-entry-name">Yesterday</span><span class="tt-entry-time">2h 41m</span>');
     expect(markup).toContain('<input type="date" aria-label="Go to a day" max="2026-12-12" value="2026-12-11"/>');
+  });
+});
+
+describe("the timeline", () => {
+  const at = (h: number, m = 0) => new Date(2026, 11, 11, h, m).getTime();
+  const span = (from: number, to: number, app: string) => ({ start: from, end: to, app, title: "" });
+
+  test("it spans whole hours from the first stretch to the last, marked every hour, then every two or three", () => {
+    expect(timelineRange([])).toBeNull();
+    const short = timelineRange([span(at(9, 20), at(9, 25), "Code")])!;
+    expect([clock(short.from), clock(short.to), short.ticks.map(clock)]).toEqual(["09:00", "10:00", ["09:00", "10:00"]]);
+    // Ending on the hour does not add one.
+    expect(clock(timelineRange([span(at(9, 20), at(11), "Code")])!.to)).toBe("11:00");
+    expect(timelineRange([span(at(1), at(2), "a"), span(at(18, 5), at(18, 6), "b")])!.ticks.map(clock)).toEqual(
+      ["01:00", "03:00", "05:00", "07:00", "09:00", "11:00", "13:00", "15:00", "17:00", "19:00"],
+    );
+  });
+
+  test("the longest apps get a colour each, and the rest share one", () => {
+    const spans = Array.from({ length: COLOURED_APPS + 2 }, (_, i) => span(at(9, i * 5), at(9, i * 5 + 10 - i), `App ${i}`));
+    expect(appTotals(spans).map((t) => t.app)[0]).toBe("App 0");
+    const markup = renderToStaticMarkup(<Timeline spans={spans} />);
+    expect(markup.match(/data-slot="other"/g)).toHaveLength(3); // two stretches and their legend entry
+    expect(markup).toContain('<span class="tt-legend-app">Other (2 apps)</span>');
   });
 });

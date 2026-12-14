@@ -27,23 +27,23 @@ test("the window and AFK buckets read are this computer's, ActivityWatch's own f
   expect(pickBucket(buckets, "app.editor.activity", HOSTNAME)).toBeNull();
 });
 
-test("the query adds the window events up per app and title, cut to the time at the keyboard", () => {
+test("the query reads the window events without the lock screen, and those cut to the time at the keyboard", () => {
   expect(dayQuery("aw-watcher-window_mac", "aw-watcher-afk_mac")).toEqual([
-    'events = flood(query_bucket("aw-watcher-window_mac"));',
+    'window = flood(query_bucket("aw-watcher-window_mac"));',
+    'window = exclude_keyvals(window, "app", ["loginwindow","LockApp.exe"]);',
     'not_afk = flood(query_bucket("aw-watcher-afk_mac"));',
     'not_afk = filter_keyvals(not_afk, "status", ["not-afk"]);',
-    "events = filter_period_intersect(events, not_afk);",
-    'events = merge_events_by_keys(events, ["app", "title"]);',
-    "RETURN = sort_by_duration(events);",
+    "present = filter_period_intersect(window, not_afk);",
+    'RETURN = {"window": sort_by_timestamp(window), "present": sort_by_timestamp(present)};',
   ]);
   // Without an AFK watcher the window events stand as they are.
   expect(dayQuery("w", null)).toEqual([
-    'events = flood(query_bucket("w"));',
-    'events = merge_events_by_keys(events, ["app", "title"]);',
-    "RETURN = sort_by_duration(events);",
+    'window = flood(query_bucket("w"));',
+    'window = exclude_keyvals(window, "app", ["loginwindow","LockApp.exe"]);',
+    'RETURN = {"window": sort_by_timestamp(window)};',
   ]);
   // A bucket's id is quoted as a string, whatever it holds.
-  expect(dayQuery('odd"id', null)[0]).toBe('events = flood(query_bucket("odd\\"id"));');
+  expect(dayQuery('odd"id', null)[0]).toBe('window = flood(query_bucket("odd\\"id"));');
 });
 
 test("a day's period runs from this computer's midnight to the next", () => {
@@ -103,7 +103,11 @@ test("a day is asked of the server's query route, for that day only", async () =
       window: `aw-watcher-window_${HOSTNAME}`,
       afk: `aw-watcher-afk_${HOSTNAME}`,
     });
-    expect(await awDay(aw.url, source, "2026-12-12")).toEqual([{ app: "Code", title: "x", seconds: 120 }]);
+    const day = await awDay(aw.url, source, "2026-12-12");
+    expect(day.activities).toEqual([{ app: "Code", title: "x", seconds: 120 }]);
+    expect(day.afk).toBe("used");
+    const nine = dayStart("2026-12-12").getTime() + 9 * 3600_000;
+    expect(day.timeline).toEqual([{ start: nine, end: nine + 120_000, app: "Code", title: "x" }]);
     expect(aw.queries).toHaveLength(1);
     expect(aw.queries[0]!.timeperiods).toEqual([dayPeriod("2026-12-12")]);
     expect(aw.queries[0]!.query).toEqual(dayQuery(source.window!, source.afk));
@@ -126,4 +130,24 @@ test("an ActivityWatch that is not there, or has no window watcher, is said in w
   const gone = awSource(url);
   await expect(gone).rejects.toBeInstanceOf(UpstreamError);
   await expect(gone).rejects.toThrow(`ActivityWatch is not answering at ${url}. Is it running?`);
+});
+
+test("a day whose AFK watcher saw nobody while windows changed is read without it", async () => {
+  const aw = fakeActivityWatch([
+    { duration: 600, data: { app: "Code", title: "a" } },
+    { duration: 300, data: { app: "Chrome", title: "b" } },
+    { duration: 60, data: { app: "Code", title: "c" } },
+  ]);
+  aw.away = true;
+  try {
+    const day = await awDay(aw.url, await awSource(aw.url), "2026-12-12");
+    expect(day.afk).toBe("stuck");
+    expect(day.activities.map((a) => a.seconds)).toEqual([600, 300, 60]);
+    // One window left in front is no sign of anybody: the day stays empty.
+    aw.events = [{ duration: 3600, data: { app: "Firefox", title: "a video" } }];
+    const quiet = await awDay(aw.url, await awSource(aw.url), "2026-12-12");
+    expect([quiet.afk, quiet.activities, quiet.timeline]).toEqual(["used", [], []]);
+  } finally {
+    aw.stop();
+  }
 });
