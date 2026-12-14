@@ -81,6 +81,14 @@ feature, `[Jira:ABC-1](url)` ticket links, and what makes a url an issue's.
   be chosen per site under Settings → Jira → "Tools for the Jira tab's
   hours". An action with no tool is not offered on that site; without a
   tool that says who is signed in, no worklog is edited or deleted.
+- **What a tool answered is shown when it cannot be used.** An answer the
+  tab cannot read is said with its shape ("an object with the fields
+  total, nodes"), and the error's details — in the tab and in the app's
+  log (the Observability page, component `jira`) — hold the tool, what it
+  was called with, and its answer; a tool's refusal carries the same.
+  Every tool call is also logged at debug level, with its arguments, the
+  kinds of content it answered, an excerpt of that answer and how long it
+  took.
 
 Anthropic's API is called with the official `@anthropic-ai/sdk`, bundled
 into the host half.

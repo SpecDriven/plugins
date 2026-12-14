@@ -43778,12 +43778,36 @@ async function withMcpSession(url, provider, ask) {
         }
         return tools;
       },
-      call: (tool, args) => client.request({ method: "tools/call", params: { name: tool, arguments: args } }, CallToolResultSchema, options)
+      async call(tool, args) {
+        const started = performance.now();
+        const result = await client.request({ method: "tools/call", params: { name: tool, arguments: args } }, CallToolResultSchema, options);
+        log.debug(`tools/call ${tool} → ${result.isError ? "error" : "answered"}`, callAttributes(url, tool, args, result, started));
+        return result;
+      }
     });
   } finally {
     await transport.terminateSession().catch(() => {});
     await client.close().catch(() => {});
   }
+}
+function resultExcerpt(result) {
+  if (result.structuredContent && typeof result.structuredContent === "object") {
+    return bodyExcerpt(JSON.stringify(result.structuredContent, null, 2), "application/json");
+  }
+  return bodyExcerpt(resultWords(result));
+}
+function callAttributes(url, tool, args, result, started) {
+  const parts = (result.content ?? []).map((p) => p.type);
+  return {
+    "url.full": url,
+    "mcp.tool.name": tool,
+    "mcp.tool.arguments": JSON.stringify(args),
+    "mcp.result.is_error": result.isError === true,
+    "mcp.result.content_types": parts.join(",") || "none",
+    "mcp.result.structured": result.structuredContent !== undefined,
+    "http.response.body": resultExcerpt(result),
+    duration_ms: Math.round(performance.now() - started)
+  };
 }
 var needsSignIn = (e) => e instanceof SignInNeeded || e instanceof UnauthorizedError;
 function mcpFailure(e, url) {
@@ -43813,7 +43837,7 @@ function mcpFailure(e, url) {
   return new JiraError(`Could not reach the MCP server at ${url}: ${cause}`, 502, { method: "POST", url, cause, time });
 }
 function logged(error, url) {
-  log[error.status >= 500 ? "error" : "warn"](error.message, { "url.full": url, ...error.details?.cause ? { "error.cause": error.details.cause } : {} });
+  log[error.status >= 500 ? "error" : "warn"](error.message, error.details ? failureAttributes(error.details) : { "url.full": url });
   return error;
 }
 var issueToolNamed = (tools, chosen) => pickIssueTool(tools.map((name) => ({ name })), chosen)?.name ?? null;
@@ -44117,6 +44141,22 @@ function listIn(answer, ...wanted) {
   }
   return null;
 }
+function shapeOf(answer) {
+  if (typeof answer === "string")
+    return answer.trim() ? `text of ${answer.trim().length} characters` : "nothing";
+  if (Array.isArray(answer)) {
+    const kinds = [...new Set(answer.map((v) => v === null ? "null" : Array.isArray(v) ? "list" : typeof v === "object" ? "object" : typeof v))];
+    return answer.length === 0 ? "an empty list" : `a list of ${answer.length} ${kinds.join(" and ")}${answer.length === 1 ? "" : "s"}`;
+  }
+  if (isObject2(answer)) {
+    const keys = Object.keys(answer);
+    if (keys.length === 0)
+      return "an empty object";
+    const shown = keys.slice(0, 12).join(", ");
+    return `an object with the fields ${shown}${keys.length > 12 ? ` and ${keys.length - 12} more` : ""}`;
+  }
+  return answer === null || answer === undefined ? "nothing" : `the ${typeof answer} ${String(answer)}`;
+}
 function issueRows(base, answer) {
   const list = listIn(answer, "issues", "results", "items", "data");
   if (!list)
@@ -44373,7 +44413,13 @@ function answerOf(session, server) {
     if (result.isError) {
       const said = bodyExcerpt(words || "no reason given").slice(0, 500);
       const status = NOT_FOUND2.test(said) ? 404 : FORBIDDEN.test(said) ? 403 : 502;
-      throw new JiraError(`The MCP server at ${server.url} could not ${doing}: ${said}`, status);
+      throw new JiraError(`The MCP server at ${server.url} could not ${doing}: ${said}`, status, {
+        method: "tools/call",
+        url: server.url,
+        requestBody: callBody(tool, args),
+        body: resultExcerpt(result),
+        time: new Date().toISOString()
+      });
     }
     if (result.structuredContent && typeof result.structuredContent === "object")
       return result.structuredContent;
@@ -44411,7 +44457,16 @@ async function asking(server, ask) {
   }
 }
 var missing = (server, what) => new JiraError(`The MCP server at ${server.url} has no tool that ${what} — choose one under Settings → Jira, if it has one by another name.`, 501);
-var unreadable = (tool, what) => new JiraError(`The MCP server's tool ${tool.name} answered in a form ${what} cannot be read from.`, 502);
+var callBody = (tool, args) => JSON.stringify({ name: tool.name, arguments: args }, null, 2);
+var answerExcerpt = (answer) => typeof answer === "string" ? bodyExcerpt(answer) : bodyExcerpt(JSON.stringify(answer, null, 2) ?? String(answer), "application/json");
+var unreadable = (server, tool, args, what, answer) => new JiraError(`The MCP server's tool ${tool.name} answered in a form ${what} cannot be read from: ${shapeOf(answer)}.`, 502, {
+  method: "tools/call",
+  url: server.url,
+  requestBody: callBody(tool, args),
+  contentType: typeof answer === "string" ? "text/plain" : "application/json",
+  body: answerExcerpt(answer),
+  time: new Date().toISOString()
+});
 async function siteAbilities(server) {
   return asking(server, async ({ tools, who }) => ({ can: canWith(tools), user: (await who())?.name ?? "" }));
 }
@@ -44423,14 +44478,14 @@ async function search({ tools, call }, server, jql) {
   const args = searchArguments(tool, server.site, jql);
   if (!args)
     throw new JiraError(`The MCP server's tool ${tool.name} names no argument a search goes in — choose another under Settings → Jira.`, 502);
-  return { tool, answer: await call(tool, args, "search Jira") };
+  return { tool, args, answer: await call(tool, args, "search Jira") };
 }
 async function findIssues(server, jql) {
   return asking(server, async (a) => {
-    const { tool, answer } = await search(a, server, jql);
+    const { tool, args, answer } = await search(a, server, jql);
     const rows = issueRows(server.site, answer);
     if (!rows)
-      throw unreadable(tool, "issues");
+      throw unreadable(server, tool, args, "issues", answer);
     return rows;
   });
 }
@@ -44442,9 +44497,10 @@ async function worklogsOf(a, server, key) {
   const args = issueArguments(tool, { base: server.site, key });
   if (!args)
     return null;
-  const list = worklogsFrom(await a.call(tool, args, `list the worklogs of ${key}`), await a.who());
+  const answer = await a.call(tool, args, `list the worklogs of ${key}`);
+  const list = worklogsFrom(answer, await a.who());
   if (!list)
-    throw unreadable(tool, "worklogs");
+    throw unreadable(server, tool, args, "worklogs", answer);
   return list;
 }
 async function view(a, server, key) {
@@ -45658,5 +45714,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=5827A697686BDFC264756E2164756E21
+//# debugId=D978E31FBE40D27D64756E2164756E21
 //# sourceMappingURL=host.js.map

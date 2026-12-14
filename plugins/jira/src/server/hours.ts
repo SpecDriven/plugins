@@ -11,7 +11,7 @@
 import { bodyExcerpt } from "@specdriven/host";
 import type { Can, IssueHours, IssueRow, Worklog } from "../pane/protocol";
 import { JiraError } from "./errors";
-import { logged, mcpFailure, needsSignIn, withMcpSession, type McpSession } from "./mcp";
+import { logged, mcpFailure, needsSignIn, resultExcerpt, withMcpSession, type McpSession } from "./mcp";
 import { mcpAuthProvider, noteMcpReached } from "./mcpAuth";
 import {
   MY_OPEN_ISSUES,
@@ -23,6 +23,7 @@ import {
   pickHoursTools,
   removeArguments,
   searchArguments,
+  shapeOf,
   whoamiArguments,
   worklogArguments,
   worklogsFrom,
@@ -66,7 +67,13 @@ function answerOf(session: McpSession, server: McpServer): Asking["call"] {
     if (result.isError) {
       const said = bodyExcerpt(words || "no reason given").slice(0, 500);
       const status = NOT_FOUND.test(said) ? 404 : FORBIDDEN.test(said) ? 403 : 502;
-      throw new JiraError(`The MCP server at ${server.url} could not ${doing}: ${said}`, status);
+      throw new JiraError(`The MCP server at ${server.url} could not ${doing}: ${said}`, status, {
+        method: "tools/call",
+        url: server.url,
+        requestBody: callBody(tool, args),
+        body: resultExcerpt(result),
+        time: new Date().toISOString(),
+      });
     }
     if (result.structuredContent && typeof result.structuredContent === "object") return result.structuredContent;
     if (/^[[{]/.test(words)) {
@@ -113,8 +120,26 @@ async function asking<T>(server: McpServer, ask: (a: Asking) => Promise<T>): Pro
 const missing = (server: McpServer, what: string) =>
   new JiraError(`The MCP server at ${server.url} has no tool that ${what} — choose one under Settings → Jira, if it has one by another name.`, 501);
 
-const unreadable = (tool: McpTool, what: string) =>
-  new JiraError(`The MCP server's tool ${tool.name} answered in a form ${what} cannot be read from.`, 502);
+/** The call as an error's details say it: the tool and what it was called with. */
+const callBody = (tool: McpTool, args: Record<string, unknown>) => JSON.stringify({ name: tool.name, arguments: args }, null, 2);
+
+/** An answer as an error's details show it: JSON indented, words as they are. */
+const answerExcerpt = (answer: unknown) =>
+  typeof answer === "string" ? bodyExcerpt(answer) : bodyExcerpt(JSON.stringify(answer, null, 2) ?? String(answer), "application/json");
+
+/**
+ * An answer the pane cannot read: what shape it had in the message, and in
+ * the details — the error's box and the log — the call and the answer itself.
+ */
+const unreadable = (server: McpServer, tool: McpTool, args: Record<string, unknown>, what: string, answer: unknown) =>
+  new JiraError(`The MCP server's tool ${tool.name} answered in a form ${what} cannot be read from: ${shapeOf(answer)}.`, 502, {
+    method: "tools/call",
+    url: server.url,
+    requestBody: callBody(tool, args),
+    contentType: typeof answer === "string" ? "text/plain" : "application/json",
+    body: answerExcerpt(answer),
+    time: new Date().toISOString(),
+  });
 
 /** What a site's server lets the pane do, and who is signed in to it. Asks the server for its tools. */
 export async function siteAbilities(server: McpServer): Promise<{ can: Can; user: string }> {
@@ -124,20 +149,24 @@ export async function siteAbilities(server: McpServer): Promise<{ can: Can; user
 /** Whether a failure is the server asking for a sign-in. */
 export const asksForSignIn = (e: unknown): boolean => needsSignIn(e) || (e instanceof JiraError && e.status === 401);
 
-async function search({ tools, call }: Asking, server: McpServer, jql: string): Promise<{ tool: McpTool; answer: unknown }> {
+async function search(
+  { tools, call }: Asking,
+  server: McpServer,
+  jql: string,
+): Promise<{ tool: McpTool; args: Record<string, unknown>; answer: unknown }> {
   const tool = tools.search;
   if (!tool) throw missing(server, "searches issues");
   const args = searchArguments(tool, server.site, jql);
   if (!args) throw new JiraError(`The MCP server's tool ${tool.name} names no argument a search goes in — choose another under Settings → Jira.`, 502);
-  return { tool, answer: await call(tool, args, "search Jira") };
+  return { tool, args, answer: await call(tool, args, "search Jira") };
 }
 
 /** The issues a JQL query finds, each with its logged hours. */
 export async function findIssues(server: McpServer, jql: string): Promise<IssueRow[]> {
   return asking(server, async (a) => {
-    const { tool, answer } = await search(a, server, jql);
+    const { tool, args, answer } = await search(a, server, jql);
     const rows = issueRows(server.site, answer);
-    if (!rows) throw unreadable(tool, "issues");
+    if (!rows) throw unreadable(server, tool, args, "issues", answer);
     return rows;
   });
 }
@@ -158,8 +187,9 @@ async function worklogsOf(a: Asking, server: McpServer, key: string): Promise<Wo
   if (!tool) return null;
   const args = issueArguments(tool, { base: server.site, key });
   if (!args) return null;
-  const list = worklogsFrom(await a.call(tool, args, `list the worklogs of ${key}`), await a.who());
-  if (!list) throw unreadable(tool, "worklogs");
+  const answer = await a.call(tool, args, `list the worklogs of ${key}`);
+  const list = worklogsFrom(answer, await a.who());
+  if (!list) throw unreadable(server, tool, args, "worklogs", answer);
   return list;
 }
 

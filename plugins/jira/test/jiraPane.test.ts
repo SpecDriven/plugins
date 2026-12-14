@@ -210,6 +210,27 @@ describe("Hours through a site's MCP server", () => {
     expect(jira.writes()).toEqual([]);
   });
 
+  test("an answer the pane cannot read is said with its shape, and the call and the answer are in the error's details", async () => {
+    jira.override = (c) => (c.name === "jira_search" ? { content: [{ type: "text", text: JSON.stringify({ total: 1, nodes: [{ id: "x" }] }) }] } : undefined);
+    const { status, body } = await call<{ details?: { method: string; url: string; requestBody?: string; body?: string } }>(
+      "GET",
+      `/api/jira/pane/issues?site=${encodeURIComponent(SITE)}`,
+    );
+    expect(status).toBe(502);
+    expect(body.error).toBe("The MCP server's tool jira_search answered in a form issues cannot be read from: an object with the fields total, nodes.");
+    expect(body.details).toMatchObject({ method: "tools/call", url: jira.url });
+    expect(JSON.parse(body.details!.requestBody!)).toMatchObject({ name: "jira_search", arguments: { jql: expect.stringContaining("currentUser()") } });
+    expect(JSON.parse(body.details!.body!)).toEqual({ total: 1, nodes: [{ id: "x" }] });
+  });
+
+  test("a tool's refusal carries the call and what it said", async () => {
+    jira.override = (c) => (c.name === "jira_search" ? { content: [{ type: "text", text: "JQL is invalid" }], isError: true } : undefined);
+    const { status, body } = await call<{ details?: { requestBody?: string; body?: string } }>("GET", `/api/jira/pane/issues?site=${encodeURIComponent(SITE)}`);
+    expect(status).toBe(502);
+    expect(body.details?.body).toBe("JQL is invalid");
+    expect(body.details?.requestBody).toContain('"jira_search"');
+  });
+
   test("The tools for hours can be chosen: a tool named otherwise works once it is picked in Settings", async () => {
     jira.tools = jira.tools.map((t) => (t.name === "jira_add_worklog" ? { ...t, name: "tempo_book" } : t));
     const real = jira.override;
