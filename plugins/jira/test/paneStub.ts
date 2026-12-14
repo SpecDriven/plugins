@@ -3,6 +3,12 @@
 // worklogs behind tools named as a common Jira MCP server names them. Every
 // tool call is noted, so a test can say what reached "Jira" — a write above
 // all — and what did not.
+//
+// It can also stand in for a server of another make (`wrapped`): one built
+// on FastMCP that hands every answer over as text wrapped in one field,
+// trims an issue to a few fields of its own naming, gives an issue's time
+// only in words and in its worklogs, and has no tool that only adds a
+// worklog — work is logged through the tool that updates an issue.
 
 import type { McpTool } from "../src/server/mcpIssue";
 
@@ -38,6 +44,38 @@ export const ALL_TOOLS: McpTool[] = [
   { name: "jira_get_myself", inputSchema: { properties: {} } },
 ];
 
+/**
+ * The tools of a server that logs work through the tool that updates an
+ * issue: that tool's `comment` is a comment on the issue, and no tool says
+ * who is signed in — the one about users must be told whom to look up.
+ */
+export const UPDATE_ISSUE_TOOLS: McpTool[] = [
+  { name: "jira_get_user_profile", inputSchema: { properties: { user_identifier: s() }, required: ["user_identifier"] } },
+  { name: "jira_get_issue", inputSchema: { properties: { issue_key: s(), fields: s(), expand: s(), comment_limit: { type: "integer" }, include: s() }, required: ["issue_key"] } },
+  { name: "jira_search", inputSchema: { properties: { jql: s(), fields: s(), limit: { type: "integer" }, start_at: { type: "integer" }, expand: s() }, required: ["jql"] } },
+  { name: "jira_search_fields", inputSchema: { properties: { keyword: s(), limit: { type: "integer" } } } },
+  { name: "jira_get_worklog", inputSchema: { properties: { issue_key: s() }, required: ["issue_key"] } },
+  {
+    name: "jira_update_issue",
+    description: "Update an issue and optionally transition, comment, and log work.",
+    inputSchema: {
+      properties: {
+        issue_key: s(),
+        fields: s("JSON string of fields to update."),
+        additional_fields: s(),
+        transition: s(),
+        comment: s("(Optional) Comment text in Markdown format."),
+        comment_visibility: s(),
+        worklog: s("(Optional) Time spent to log, such as '1h 30m'."),
+        worklog_started: s("(Optional) ISO datetime when the worklog started."),
+        return_fields: s(),
+      },
+      required: ["issue_key"],
+    },
+  },
+  { name: "jira_add_comment", inputSchema: { properties: { issue_key: s(), body: s() }, required: ["issue_key", "body"] } },
+];
+
 export const ME = { name: "dvydra", displayName: "David V" };
 export const PAT = { name: "pat", displayName: "Pat Example" };
 
@@ -55,6 +93,10 @@ export interface PaneStub {
   calls: { name: string; arguments: Record<string, unknown> }[];
   /** The calls that write. */
   writes(): { name: string; arguments: Record<string, unknown> }[];
+  /** Answer as a server of the other make does: see the head of this file. Set together with `tools = UPDATE_ISSUE_TOOLS`. */
+  wrapped: boolean;
+  /** Comments put on issues — never a worklog's. */
+  comments: { key: string; body: string }[];
   /** What a tool answers in the place of the stub's own answer, when set. */
   override: ((call: { name: string; arguments: Record<string, unknown> }) => unknown | undefined) | null;
   stop(): void;
@@ -82,6 +124,8 @@ export function paneStub(): PaneStub {
       { key: "ABC-3", summary: "Nothing logged yet", status: "Open", worklogs: [] },
     ],
     calls: [],
+    wrapped: false,
+    comments: [],
     writes: () => stub.calls.filter((c) => /add|update|delete/.test(c.name)),
     override: null,
     stop: () => server.stop(true),
@@ -103,9 +147,80 @@ export function paneStub(): PaneStub {
       },
     };
   };
+  // --- The other make ------------------------------------------------------------
+  /** Every answer as text, and the same text wrapped in one field as its structured content. */
+  const wrap = (value: unknown) => {
+    const result = JSON.stringify(value, null, 2);
+    return { content: [{ type: "text", text: result }], structuredContent: { result } };
+  };
+  /** A time as Jira says it where a day is eight hours: "1d 2h". */
+  const jiraWords = (total: number) => {
+    const d = Math.floor(total / 28800);
+    const h = Math.floor((total % 28800) / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    return [d && `${d}d`, h && `${h}h`, m && `${m}m`].filter(Boolean).join(" ") || "0h";
+  };
+  /** An issue as this make trims it: only what was asked for, under its own names. */
+  const trimmed = (issue: StubIssue, fields: string) => {
+    const asked = fields.split(",").map((f) => f.trim());
+    const own = spent(issue);
+    return {
+      id: `9${issue.key.replace(/\D/g, "")}`,
+      key: issue.key,
+      summary: issue.summary,
+      browse_url: `https://jira.acme.com/browse/${issue.key}`,
+      status: { name: issue.status, category: issue.status, color: "default" },
+      issue_type: { name: issue.parent ? "Sub-Task" : "Story" },
+      ...(issue.parent && asked.includes("parent") ? { parent: { id: "1", key: issue.parent, self: "https://jira.acme.com/rest/api/2/issue/1" } } : {}),
+      // Jira hands over the first twenty worklogs of an issue, with how many there are.
+      ...(asked.includes("worklog") ? { worklog: { startAt: 0, maxResults: 20, total: issue.worklogs.length, worklogs: issue.worklogs.slice(0, 20) } } : {}),
+      ...(asked.includes("timetracking") && own ? { timetracking: { original_estimate: "0h", remaining_estimate: "0h", time_spent: jiraWords(own) } } : {}),
+    };
+  };
+  const answerWrapped = (call: { name: string; arguments: Record<string, unknown> }): unknown => {
+    const a = call.arguments;
+    const issue = stub.issues.find((i) => i.key === a.issue_key);
+    const missing = () => ({ ...refuse(`Issue ${String(a.issue_key)} does not exist`), structuredContent: undefined });
+    switch (call.name) {
+      case "jira_search": {
+        const jql = String(a.jql);
+        const one = /^key = "([A-Z]+-\d+)" OR parent = "\1"$/.exec(jql)?.[1];
+        const found = one ? stub.issues.filter((i) => i.key === one || i.parent === one) : stub.issues.filter((i) => !i.parent);
+        return wrap({ total: found.length, start_at: 0, max_results: Number(a.limit ?? 10), issues: found.map((i) => trimmed(i, String(a.fields ?? "summary,status,issuetype"))) });
+      }
+      case "jira_get_issue":
+        return issue ? wrap(trimmed(issue, String(a.fields ?? "summary,status,issuetype"))) : missing();
+      case "jira_get_worklog":
+        if (!issue) return missing();
+        return wrap({
+          worklogs: issue.worklogs.map((w) => ({
+            id: w.id,
+            comment: w.comment,
+            // A date as Python writes one.
+            started: w.started.replace("T", " ").replace(/\.000([+-]\d{2})(\d{2})$/, "$1:$2"),
+            time_spent: jiraWords(w.timeSpentSeconds),
+            time_spent_seconds: w.timeSpentSeconds,
+            author: w.author.displayName,
+          })),
+        });
+      case "jira_update_issue": {
+        if (!issue) return missing();
+        if (a.comment !== undefined) stub.comments.push({ key: issue.key, body: String(a.comment) });
+        if (a.worklog !== undefined) {
+          issue.worklogs.push({ id: String(nextId++), author: ME, started: String(a.worklog_started ?? "2026-12-12T09:00:00.000+0000"), timeSpentSeconds: seconds(String(a.worklog)), comment: "" });
+        }
+        return wrap({ message: "Issue updated successfully", issue: { key: issue.key, summary: issue.summary } });
+      }
+      case "jira_get_user_profile":
+        return typeof a.user_identifier === "string" ? wrap({ success: true, user: { name: a.user_identifier } }) : refuse("1 validation error for call[get_user_profile]\nuser_identifier\n  Missing required argument");
+      default:
+        return refuse(`No tool ${call.name}`);
+    }
+  };
   const answer = (call: { name: string; arguments: Record<string, unknown> }): unknown => {
     const over = stub.override?.(call);
     if (over !== undefined) return over;
+    if (stub.wrapped) return answerWrapped(call);
     const a = call.arguments;
     const issue = stub.issues.find((i) => i.key === a.issue_key);
     switch (call.name) {

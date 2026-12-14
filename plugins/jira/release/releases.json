@@ -2,6 +2,16 @@
   "plugin": "jira",
   "releases": [
     {
+      "version": "2.1.0",
+      "file": "jira-2.1.0.zip",
+      "sha256": "702cf53c675a5bf6ebde9dac0a0447abddf3a1b9cd2004c72f0bedc76a413270",
+      "size": 336513,
+      "date": "2026-12-14",
+      "api": "1",
+      "minAppVersion": "0.1.324",
+      "notes": "Works with Jira MCP servers built on mcp-atlassian and FastMCP: an answer wrapped in one result field is read as what is inside; where the server has no tool that only adds a worklog, work is logged through the tool that updates an issue (its worklog arguments only — the form has no comment field there, and a worklog's id is never put where that tool takes a time); an issue's hours are read from its worklogs or its time tracking where the server gives no seconds; a tool that must be told whom to look up is not asked who is signed in."
+    },
+    {
       "version": "2.0.1",
       "file": "jira-2.0.1.zip",
       "sha256": "9e99d0db3b3c14e76e861782b65bd874d35d839474bb19a37754687319fdb8e9",

@@ -1078,7 +1078,8 @@ function WorklogFields({
   date,
   comment,
   onChange,
-  disabled
+  disabled,
+  noComment
 }) {
   return /* @__PURE__ */ jsxs("div", {
     className: "jira-worklog-fields",
@@ -1098,7 +1099,10 @@ function WorklogFields({
         disabled,
         onChange: (e) => onChange({ time, date: e.target.value, comment })
       }),
-      /* @__PURE__ */ jsx("input", {
+      noComment ? /* @__PURE__ */ jsx("span", {
+        className: "hint",
+        children: "No comment: this site's MCP server logs the time without one."
+      }) : /* @__PURE__ */ jsx("input", {
         "aria-label": `Comment on the work on ${label}`,
         className: "jira-comment",
         value: comment,
@@ -1300,7 +1304,8 @@ function IssueView({ block }) {
             label: issue.key,
             ...form,
             onChange: setForm,
-            disabled: busy !== null
+            disabled: busy !== null,
+            noComment: can.comment === false
           }),
           /* @__PURE__ */ jsx("button", {
             className: "btn btn-secondary",
@@ -1363,7 +1368,8 @@ function ProposalView({ block }) {
         label: draft.key,
         ...fields,
         onChange: setFields,
-        disabled: busy !== null
+        disabled: busy !== null,
+        noComment: block.noComment === true
       }) : /* @__PURE__ */ jsxs("p", {
         children: [
           draft.time,
@@ -2183,5 +2189,5 @@ export {
   jiraTab
 };
 
-//# debugId=1620FF95A3EBDAE964756E2164756E21
+//# debugId=D6DBCF1CC2F9972A64756E2164756E21
 //# sourceMappingURL=client.js.map

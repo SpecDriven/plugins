@@ -136,7 +136,8 @@ export async function runTool(settings: PluginSettings, call: ToolCall): Promise
         const action = call.name === "propose_worklog" ? "add" : call.name === "propose_worklog_edit" ? "edit" : "delete";
         const block = await propose(settings, { action, site, key: a.key, worklogId: a.worklog_id, time: a.time, date: a.date, comment: a.comment });
         const what = action === "delete" ? `delete the worklog of ${block.draft.time}` : `${action === "add" ? "log" : "change the worklog to"} ${block.draft.time} for ${block.draft.date}`;
-        return { blocks: [block], said: `A card is shown to the user: ${what} on ${block.draft.key}. Nothing is written until they press its button; do not say it was done.` };
+        const bare = block.noComment ? " This site's server takes no comment with a worklog, so the card has none." : "";
+        return { blocks: [block], said: `A card is shown to the user: ${what} on ${block.draft.key}.${bare} Nothing is written until they press its button; do not say it was done.` };
       }
       default:
         return { blocks: [], said: `Not done: there is no tool named ${call.name}.` };

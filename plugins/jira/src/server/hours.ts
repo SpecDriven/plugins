@@ -24,6 +24,7 @@ import {
   removeArguments,
   searchArguments,
   shapeOf,
+  takesComment,
   whoamiArguments,
   worklogArguments,
   worklogsFrom,
@@ -31,7 +32,7 @@ import {
   type Me,
   type WorklogEntry,
 } from "./mcpHours";
-import { issueArguments, resultWords, type McpTool } from "./mcpIssue";
+import { issueArguments, resultValue, resultWords, type McpTool } from "./mcpIssue";
 import type { McpServer } from "./mcpServers";
 import { noteMcpTools } from "./mcpSignIn";
 
@@ -54,7 +55,7 @@ const FORBIDDEN = /\b(permission|not allowed|forbidden|403)\b/i;
 /** One session's worth of a server: its tools for hours, and a call that answers JSON where the tool did. */
 interface Asking {
   tools: HoursTools;
-  /** A tool's answer: what it structured or wrote as JSON, else its words. A JiraError when the tool refused. */
+  /** A tool's answer: what it structured or wrote as JSON — unwrapped, where the server wrapped it — else its words. A JiraError when the tool refused. */
   call(tool: McpTool, args: Record<string, unknown>, doing: string): Promise<unknown>;
   /** Who is signed in; null when no tool says, or the one that does would not. */
   who(): Promise<Me | null>;
@@ -75,15 +76,7 @@ function answerOf(session: McpSession, server: McpServer): Asking["call"] {
         time: new Date().toISOString(),
       });
     }
-    if (result.structuredContent && typeof result.structuredContent === "object") return result.structuredContent;
-    if (/^[[{]/.test(words)) {
-      try {
-        return JSON.parse(words) as unknown;
-      } catch {
-        // Not JSON after all: the words as they are.
-      }
-    }
-    return words;
+    return resultValue(result);
   };
 }
 
@@ -92,18 +85,17 @@ async function asking<T>(server: McpServer, ask: (a: Asking) => Promise<T>): Pro
   try {
     return await withMcpSession(server.url, await mcpAuthProvider(server.url), async (session) => {
       const all = await session.tools();
-      noteMcpTools(
-        server.url,
-        all.map((t) => t.name),
-      );
+      noteMcpTools(server.url, all);
       const tools = pickHoursTools(all, server);
       const call = answerOf(session, server);
       const who = async (): Promise<Me | null> => {
         if (me.has(server.url)) return me.get(server.url)!;
         let found: Me | null = null;
-        if (tools.whoami) {
+        // A tool that must be told whom to look up cannot say who is asking: it is not called.
+        const args = tools.whoami ? whoamiArguments(tools.whoami, server.site) : null;
+        if (tools.whoami && args) {
           // A view is not lost to a tool that will not say who is asking.
-          found = await call(tools.whoami, whoamiArguments(tools.whoami, server.site), "say who is signed in").then(meFrom, () => null);
+          found = await call(tools.whoami, args, "say who is signed in").then(meFrom, () => null);
         }
         me.set(server.url, found);
         return found;
@@ -219,6 +211,10 @@ export async function addWorklog(server: McpServer, key: string, entry: WorklogE
     if (!tool) throw missing(server, "adds a worklog");
     const args = worklogArguments(tool, { base: server.site, key }, entry);
     if (!args) throw new JiraError(`The MCP server's tool ${tool.name} names no argument for the issue or the time — choose another under Settings → Jira.`, 502);
+    // A comment the tool has no place for is not dropped unsaid, and never put where it would be a comment on the issue.
+    if (entry.comment && !takesComment(tool)) {
+      throw new JiraError(`The MCP server's tool ${tool.name} has no place for a worklog's comment — log the time without one.`, 400);
+    }
     await a.call(tool, args, `log work on ${key}`);
     return view(a, server, key);
   });

@@ -110,10 +110,12 @@ export async function propose(settings: PluginSettings, p: Proposed): Promise<Pr
     if (!worklog.mine) throw new JiraError(`That worklog is ${worklog.author || "another person"}'s — only the user's own are changed or deleted.`, 403);
     was = { time: sayDuration(worklog.seconds), date: worklogDay(worklog), comment: worklog.comment };
   }
+  // Where the server adds a worklog without a comment, the card proposes none.
+  const noComment = p.action === "add" && view.can.comment === false;
   const typed = {
     time: words(p.time, 40) || was?.time,
     date: words(p.date, 20) || was?.date,
-    comment: typeof p.comment === "string" ? p.comment : was?.comment,
+    comment: noComment ? "" : typeof p.comment === "string" ? p.comment : was?.comment,
   };
   const entry = p.action === "delete" ? null : readEntry(typed);
   return {
@@ -132,6 +134,7 @@ export async function propose(settings: PluginSettings, p: Proposed): Promise<Pr
       comment: entry ? entry.comment : (was?.comment ?? ""),
     },
     ...(was ? { was } : {}),
+    ...(noComment ? { noComment } : {}),
     state: "open",
   };
 }

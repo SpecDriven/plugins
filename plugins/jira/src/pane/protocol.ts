@@ -16,6 +16,12 @@ export interface Can {
   add: boolean;
   edit: boolean;
   remove: boolean;
+  /**
+   * Whether a worklog that is added can carry a comment: false where the
+   * server's tool has no place for one. Absent in a view an earlier version
+   * kept, which is read as true.
+   */
+  comment?: boolean;
 }
 
 /** A Jira site the pane reads. */
@@ -117,6 +123,8 @@ export interface ProposalBlock extends BlockBase {
   summary: string;
   /** For a change or a deletion: the worklog as it is now. */
   was?: { time: string; date: string; comment: string };
+  /** The site's server has no place for a comment on a worklog it adds: the card has no field for one. */
+  noComment?: true;
   state: "open" | "done" | "dismissed" | "expired";
   /** What was written, once it was: "Logged 2h on ABC-12 — 16h 30m in all". */
   result?: string;
