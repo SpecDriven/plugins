@@ -262,6 +262,26 @@ function listIn(answer: unknown, ...wanted: string[]): unknown[] | null {
   return null;
 }
 
+/**
+ * What a tool answered, said in a few words — for an error that cannot read
+ * it: "text of 312 characters", "a list of 3 objects", "an object with the
+ * fields total, startAt, values".
+ */
+export function shapeOf(answer: unknown): string {
+  if (typeof answer === "string") return answer.trim() ? `text of ${answer.trim().length} characters` : "nothing";
+  if (Array.isArray(answer)) {
+    const kinds = [...new Set(answer.map((v) => (v === null ? "null" : Array.isArray(v) ? "list" : typeof v === "object" ? "object" : typeof v)))];
+    return answer.length === 0 ? "an empty list" : `a list of ${answer.length} ${kinds.join(" and ")}${answer.length === 1 ? "" : "s"}`;
+  }
+  if (isObject(answer)) {
+    const keys = Object.keys(answer);
+    if (keys.length === 0) return "an empty object";
+    const shown = keys.slice(0, 12).join(", ");
+    return `an object with the fields ${shown}${keys.length > 12 ? ` and ${keys.length - 12} more` : ""}`;
+  }
+  return answer === null || answer === undefined ? "nothing" : `the ${typeof answer} ${String(answer)}`;
+}
+
 /** The issues a search answered; null when the answer is no list of issues. */
 export function issueRows(base: string, answer: unknown): IssueRow[] | null {
   const list = listIn(answer, "issues", "results", "items", "data");

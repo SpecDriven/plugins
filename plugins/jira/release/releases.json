@@ -2,6 +2,16 @@
   "plugin": "jira",
   "releases": [
     {
+      "version": "2.0.1",
+      "file": "jira-2.0.1.zip",
+      "sha256": "9e99d0db3b3c14e76e861782b65bd874d35d839474bb19a37754687319fdb8e9",
+      "size": 335081,
+      "date": "2026-12-14",
+      "api": "1",
+      "minAppVersion": "0.1.324",
+      "notes": "An answer from the Jira MCP server that the Jira tab cannot read is said with its shape, and the error's details in the tab and the log hold the tool, what it was called with, and its answer; a tool's refusal carries the same. Every tool call is logged at debug level."
+    },
+    {
       "version": "2.0.0",
       "file": "jira-2.0.0.zip",
       "sha256": "8e27f033dde51b25310a68535363c68ad956f32732512d92108ff06b282282fc",

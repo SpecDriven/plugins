@@ -10,7 +10,7 @@ import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotoc
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CallToolResultSchema, ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
-import { bodyExcerpt, getLogger, jiraIssueUrl } from "@specdriven/host";
+import { bodyExcerpt, failureAttributes, getLogger, jiraIssueUrl } from "@specdriven/host";
 import { JiraError } from "./errors";
 import { SignInNeeded, mcpAuthProvider, noteMcpReached } from "./mcpAuth";
 import { issueArguments, pickIssueTool, resultText, resultWords, type McpTool, type McpToolResult } from "./mcpIssue";
@@ -72,14 +72,48 @@ export async function withMcpSession<T>(
         }
         return tools;
       },
-      call: (tool, args) =>
-        client.request({ method: "tools/call", params: { name: tool, arguments: args } }, CallToolResultSchema, options) as Promise<McpToolResult>,
+      async call(tool, args) {
+        const started = performance.now();
+        const result = (await client.request(
+          { method: "tools/call", params: { name: tool, arguments: args } },
+          CallToolResultSchema,
+          options,
+        )) as McpToolResult;
+        log.debug(`tools/call ${tool} → ${result.isError ? "error" : "answered"}`, callAttributes(url, tool, args, result, started));
+        return result;
+      },
     });
   } finally {
     // Tell the server the session is over, when it keeps one; then hang up.
     await transport.terminateSession().catch(() => {});
     await client.close().catch(() => {});
   }
+}
+
+/**
+ * A tool's answer as text a person can read in the log or an error's box:
+ * its structured content as JSON when it gave some, else its words.
+ */
+export function resultExcerpt(result: McpToolResult): string {
+  if (result.structuredContent && typeof result.structuredContent === "object") {
+    return bodyExcerpt(JSON.stringify(result.structuredContent, null, 2), "application/json");
+  }
+  return bodyExcerpt(resultWords(result));
+}
+
+/** What a tool call was asked and answered, as log attributes. */
+function callAttributes(url: string, tool: string, args: Record<string, unknown>, result: McpToolResult, started: number) {
+  const parts = (result.content ?? []).map((p) => p.type);
+  return {
+    "url.full": url,
+    "mcp.tool.name": tool,
+    "mcp.tool.arguments": JSON.stringify(args),
+    "mcp.result.is_error": result.isError === true,
+    "mcp.result.content_types": parts.join(",") || "none",
+    "mcp.result.structured": result.structuredContent !== undefined,
+    "http.response.body": resultExcerpt(result),
+    duration_ms: Math.round(performance.now() - started),
+  };
 }
 
 /** Whether a failure is the server asking for a sign-in the plugin does not hold. */
@@ -114,7 +148,7 @@ export function mcpFailure(e: unknown, url: string): JiraError {
 
 /** Record a failed call in the app's log: what cannot be reached or breaks as an error, a refusal as a warning. */
 export function logged(error: JiraError, url: string): JiraError {
-  log[error.status >= 500 ? "error" : "warn"](error.message, { "url.full": url, ...(error.details?.cause ? { "error.cause": error.details.cause } : {}) });
+  log[error.status >= 500 ? "error" : "warn"](error.message, error.details ? failureAttributes(error.details) : { "url.full": url });
   return error;
 }
 

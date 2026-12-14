@@ -18,6 +18,7 @@ import {
   removeArguments,
   searchArguments,
   secondsOf,
+  shapeOf,
   worklogArguments,
   worklogsFrom,
 } from "../src/server/mcpHours";
@@ -71,6 +72,19 @@ describe("Time is typed as hours and minutes", () => {
     expect(dayStarted("2026-12-10T09:00:00.000+0000")).toBe(dayOf(new Date("2026-12-10T09:00:00.000Z")));
     expect(dayStarted("")).toBe("");
     expect(dayStarted("soon")).toBe("");
+  });
+});
+
+describe("What a tool answered is said in a few words", () => {
+  test("text, lists and objects", () => {
+    expect(shapeOf("")).toBe("nothing");
+    expect(shapeOf("# ABC-1\nQuote a policy")).toBe("text of 22 characters");
+    expect(shapeOf([])).toBe("an empty list");
+    expect(shapeOf([{ a: 1 }, { b: 2 }])).toBe("a list of 2 objects");
+    expect(shapeOf({ total: 0, startAt: 0, values: [] })).toBe("an object with the fields total, startAt, values");
+    const many = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`f${i}`, i]));
+    expect(shapeOf(many)).toEndWith("f11 and 2 more");
+    expect(shapeOf(null)).toBe("nothing");
   });
 });
 
