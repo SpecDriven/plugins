@@ -4,7 +4,8 @@
 // streamable HTTP — the handshake, the server's tools, one tool call — made
 // with the MCP SDK, which also carries the sign-in (./mcpAuth.ts). A
 // session lasts one question: it is opened, asked and closed. Only tools
-// are used, and only to read; nothing is written to Jira.
+// are used; the import only reads, and the Jira tab's one write is a
+// worklog (./hours.ts).
 
 import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -13,7 +14,7 @@ import { CallToolResultSchema, ErrorCode, McpError } from "@modelcontextprotocol
 import { bodyExcerpt, failureAttributes, getLogger, jiraIssueUrl } from "@specdriven/host";
 import { JiraError } from "./errors";
 import { SignInNeeded, mcpAuthProvider, noteMcpReached } from "./mcpAuth";
-import { issueArguments, pickIssueTool, resultText, resultWords, type McpTool, type McpToolResult } from "./mcpIssue";
+import { issueArguments, pickIssueTool, resultText, resultValue, resultWords, type McpTool, type McpToolResult } from "./mcpIssue";
 import type { McpServer } from "./mcpServers";
 
 const log = getLogger("jira");
@@ -92,13 +93,13 @@ export async function withMcpSession<T>(
 
 /**
  * A tool's answer as text a person can read in the log or an error's box:
- * its structured content as JSON when it gave some, else its words.
+ * JSON when it answered some — unwrapped, where the server wrapped it — else
+ * its words.
  */
 export function resultExcerpt(result: McpToolResult): string {
-  if (result.structuredContent && typeof result.structuredContent === "object") {
-    return bodyExcerpt(JSON.stringify(result.structuredContent, null, 2), "application/json");
-  }
-  return bodyExcerpt(resultWords(result));
+  const value = resultValue(result);
+  if (value && typeof value === "object") return bodyExcerpt(JSON.stringify(value, null, 2), "application/json");
+  return bodyExcerpt(typeof value === "string" ? value : resultWords(result));
 }
 
 /** What a tool call was asked and answered, as log attributes. */
@@ -157,15 +158,15 @@ export const issueToolNamed = (tools: string[], chosen?: string): string | null 
   pickIssueTool(tools.map((name) => ({ name })), chosen)?.name ?? null;
 
 /**
- * Ask a server for its tools' names with the sign-in that is kept. A
- * JiraError when it cannot be reached; whatever the SDK threw when it asks
- * for a sign-in (`needsSignIn`), which the caller may answer with a browser.
+ * Ask a server for its tools with the sign-in that is kept. A JiraError
+ * when it cannot be reached; whatever the SDK threw when it asks for a
+ * sign-in (`needsSignIn`), which the caller may answer with a browser.
  */
-export async function mcpTools(server: McpServer): Promise<string[]> {
+export async function mcpTools(server: McpServer): Promise<McpTool[]> {
   try {
     const tools = await withMcpSession(server.url, await mcpAuthProvider(server.url), (session) => session.tools());
     await noteMcpReached(server.url);
-    return tools.map((t) => t.name);
+    return tools;
   } catch (e) {
     throw needsSignIn(e) ? e : logged(mcpFailure(e, server.url), server.url);
   }

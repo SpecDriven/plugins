@@ -43655,16 +43655,31 @@ function resultWords(result) {
 
 `);
 }
-function resultText(result) {
-  const words = resultWords(result);
-  if (result.structuredContent && typeof result.structuredContent === "object")
-    return outline(result.structuredContent);
-  if (/^[[{]/.test(words)) {
+function parsed(words) {
+  if (/^\s*[[{]/.test(words)) {
     try {
-      return outline(JSON.parse(words));
+      return JSON.parse(words);
     } catch {}
   }
   return words;
+}
+function resultValue(result) {
+  const structured = result.structuredContent;
+  if (structured && typeof structured === "object") {
+    const keys = Object.keys(structured);
+    if (!Array.isArray(structured) && keys.length === 1 && keys[0] === "result") {
+      const inner = structured.result;
+      return typeof inner === "string" ? parsed(inner.trim()) : inner;
+    }
+    return structured;
+  }
+  return parsed(resultWords(result));
+}
+function resultText(result) {
+  const value = resultValue(result);
+  if (value && typeof value === "object")
+    return outline(value);
+  return typeof value === "string" ? value : value === null || value === undefined ? "" : String(value);
 }
 var NOISE = new Set([
   "self",
@@ -43791,10 +43806,10 @@ async function withMcpSession(url, provider, ask) {
   }
 }
 function resultExcerpt(result) {
-  if (result.structuredContent && typeof result.structuredContent === "object") {
-    return bodyExcerpt(JSON.stringify(result.structuredContent, null, 2), "application/json");
-  }
-  return bodyExcerpt(resultWords(result));
+  const value = resultValue(result);
+  if (value && typeof value === "object")
+    return bodyExcerpt(JSON.stringify(value, null, 2), "application/json");
+  return bodyExcerpt(typeof value === "string" ? value : resultWords(result));
 }
 function callAttributes(url, tool, args, result, started) {
   const parts = (result.content ?? []).map((p) => p.type);
@@ -43845,7 +43860,7 @@ async function mcpTools(server) {
   try {
     const tools = await withMcpSession(server.url, await mcpAuthProvider(server.url), (session) => session.tools());
     await noteMcpReached(server.url);
-    return tools.map((t) => t.name);
+    return tools;
   } catch (e) {
     throw needsSignIn(e) ? e : logged(mcpFailure(e, server.url), server.url);
   }
@@ -43961,6 +43976,7 @@ var NAMES = {
   remove: ["deleteworklog", "removeworklog", "deleteissueworklog", "worklogdelete"],
   whoami: ["myself", "getmyself", "whoami", "getcurrentuser", "currentuser", "userinfo", "getuserinfo", "getme", "me"]
 };
+var ISSUE_UPDATE_TOOLS = ["updateissue", "editissue", "issueupdate", "issueedit"];
 function pickHoursTool(tools, action, chosen) {
   if (chosen)
     return tools.find((t) => t.name === chosen) ?? null;
@@ -43968,6 +43984,13 @@ function pickHoursTool(tools, action, chosen) {
     const found = tools.find((t) => bare(t.name) === name);
     if (found)
       return found;
+  }
+  if (action === "add") {
+    for (const name of ISSUE_UPDATE_TOOLS) {
+      const found = tools.find((t) => bare(t.name) === name && argument(t, WORKLOG_TIME) !== undefined);
+      if (found)
+        return found;
+    }
   }
   return null;
 }
@@ -43977,14 +44000,18 @@ function pickHoursTools(tools, chosen = {}) {
     picked[action] = pickHoursTool(tools, action, chosen.tools?.[action]);
   return picked;
 }
+var ANY_ISSUE = { base: "https://jira.invalid", key: "ANY-1" };
+var ANY_ENTRY = { seconds: 60, day: "2000-01-01", comment: "" };
 function canWith(tools) {
   const own = tools.worklogs !== null && tools.whoami !== null;
+  const add = tools.add !== null && worklogArguments(tools.add, ANY_ISSUE, ANY_ENTRY) !== null;
   return {
     list: tools.search !== null,
     read: tools.search !== null || tools.issue !== null,
-    add: tools.add !== null,
-    edit: tools.edit !== null && own,
-    remove: tools.remove !== null && own
+    add,
+    edit: tools.edit !== null && own && worklogArguments(tools.edit, ANY_ISSUE, ANY_ENTRY, "1") !== null,
+    remove: tools.remove !== null && own && removeArguments(tools.remove, ANY_ISSUE, "1") !== null,
+    comment: add && takesComment(tools.add)
   };
 }
 var properties = (tool) => tool.inputSchema?.properties ?? {};
@@ -44005,7 +44032,7 @@ function siteArgument(tool, base) {
   const site = argument(tool, ["cloudid"]);
   return site ? { [site]: new URL(base).origin } : {};
 }
-var HOURS_FIELDS = ["summary", "status", "issuetype", "timespent", "aggregatetimespent", "parent"];
+var HOURS_FIELDS = ["summary", "status", "issuetype", "timespent", "aggregatetimespent", "parent", "timetracking", "worklog"];
 var MOST_ISSUES = 50;
 function searchArguments(tool, base, jql) {
   const query = argument(tool, ["jql", "jqlquery", "query", "q", "searchstring"]);
@@ -44020,27 +44047,53 @@ function searchArguments(tool, base, jql) {
     ...siteArgument(tool, base)
   };
 }
+var WORKLOG_TIME = ["worklog", "worklogtime", "worklogtimespent", "worklogduration", "logwork"];
+var WORKLOG_STARTED = ["worklogstarted", "worklogstartedat", "worklogstart", "worklogstarttime", "worklogdate"];
+var WORKLOG_COMMENT = ["worklogcomment", "worklogdescription", "worklognote"];
+var TIME_SECONDS = ["timespentseconds", "seconds", "durationseconds"];
+var TIME = ["timespent", "time", "duration", "timelogged"];
+var STARTED = ["started", "startedat", "starttime", "startdate", "datestarted", "start", "date"];
+var COMMENT = ["comment", "commentbody", "worklogcomment", "description", "note"];
+var WORKLOG_ID = ["worklogid", "worklog", "id"];
+function worklogPlaces(tool) {
+  const seconds = argument(tool, TIME_SECONDS);
+  const time = argument(tool, TIME);
+  if (seconds || time) {
+    return { seconds, time, started: argument(tool, STARTED), comment: argument(tool, COMMENT), beside: false };
+  }
+  const beside = argument(tool, WORKLOG_TIME);
+  if (!beside)
+    return null;
+  return { seconds: undefined, time: beside, started: argument(tool, WORKLOG_STARTED), comment: argument(tool, WORKLOG_COMMENT), beside: true };
+}
+function worklogIdArgument(tool) {
+  const places = worklogPlaces(tool);
+  const time = places?.beside && !/worklog/.test(bare(tool.name)) ? squash(places.time) : "";
+  return argument(tool, WORKLOG_ID.filter((name) => name !== time));
+}
+var takesComment = (tool) => worklogPlaces(tool)?.comment !== undefined;
+var RETURN_FIELDS = ["returnfields"];
 function worklogArguments(tool, issue, entry, worklogId) {
   const args = issueArguments(tool, issue);
-  if (!args)
+  const places = worklogPlaces(tool);
+  if (!args || !places)
     return null;
-  const seconds = argument(tool, ["timespentseconds", "seconds", "durationseconds"]);
-  const time = argument(tool, ["timespent", "time", "duration", "timelogged"]);
-  if (!seconds && !time)
-    return null;
-  if (seconds)
-    args[seconds] = entry.seconds;
+  if (places.seconds)
+    args[places.seconds] = entry.seconds;
   else
-    args[time] = sayDuration(entry.seconds);
-  const started = argument(tool, ["started", "startedat", "starttime", "startdate", "datestarted", "start", "date"]);
-  if (started)
-    args[started] = startedOn(entry.day);
-  const comment = argument(tool, ["comment", "commentbody", "worklogcomment", "description", "note"]);
-  if (comment && entry.comment)
-    args[comment] = entry.comment;
+    args[places.time] = sayDuration(entry.seconds);
+  if (places.started)
+    args[places.started] = startedOn(entry.day);
+  if (places.comment && entry.comment)
+    args[places.comment] = entry.comment;
+  if (places.beside) {
+    const answered = argument(tool, RETURN_FIELDS);
+    if (answered)
+      args[answered] = "summary";
+  }
   if (worklogId !== undefined) {
-    const id = argument(tool, ["worklogid", "worklog", "id"]);
-    if (!id)
+    const id = worklogIdArgument(tool);
+    if (!id || id in args)
       return null;
     args[id] = worklogId;
   }
@@ -44048,12 +44101,15 @@ function worklogArguments(tool, issue, entry, worklogId) {
 }
 function removeArguments(tool, issue, worklogId) {
   const args = issueArguments(tool, issue);
-  const id = argument(tool, ["worklogid", "worklog", "id"]);
+  const id = worklogIdArgument(tool);
   if (!args || !id || id in args)
     return null;
   return { ...args, [id]: worklogId };
 }
-var whoamiArguments = (tool, base) => siteArgument(tool, base);
+function whoamiArguments(tool, base) {
+  const args = siteArgument(tool, base);
+  return (tool.inputSchema?.required ?? []).every((name) => (name in args)) ? args : null;
+}
 var isObject2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 function field(object, ...wanted) {
   for (const want of wanted) {
@@ -44093,6 +44149,22 @@ function timeOf(object, ...wanted) {
   }
   return null;
 }
+function worklogsTotal(value) {
+  const list = Array.isArray(value) ? value : isObject2(value) ? field(value, "worklogs") : undefined;
+  if (!Array.isArray(list) || list.length === 0)
+    return null;
+  const count = isObject2(value) ? field(value, "total") : undefined;
+  if (typeof count === "number" && count > list.length)
+    return null;
+  let sum = 0;
+  for (const raw of list) {
+    const seconds = isObject2(raw) ? timeOf(raw, "timespentseconds", "timespent") : null;
+    if (seconds === null)
+      return null;
+    sum += seconds;
+  }
+  return sum;
+}
 function issueRow(base, raw) {
   if (!isObject2(raw))
     return null;
@@ -44103,7 +44175,7 @@ function issueRow(base, raw) {
   const fields = isObject2(nested) ? { ...raw, ...nested } : raw;
   const tracking = field(fields, "timetracking");
   const tracked = isObject2(tracking) ? tracking : {};
-  const spent = timeOf(fields, "timespent", "timespentseconds") ?? timeOf(tracked, "timespentseconds", "timespent");
+  const spent = timeOf(fields, "timespent", "timespentseconds") ?? timeOf(tracked, "timespentseconds") ?? worklogsTotal(field(fields, "worklog", "worklogs")) ?? timeOf(tracked, "timespent");
   const total = timeOf(fields, "aggregatetimespent", "aggregatetimespentseconds", "totaltimespent");
   const summary = field(fields, "summary", "title");
   return {
@@ -44258,7 +44330,8 @@ var waiting = new Map;
 var known = new Map;
 function mcpSignInState(url) {
   const flow = [...waiting.values()].find((w) => w.server.url === url);
-  return { ...flow ? { page: flow.page } : {}, ...known.get(url) };
+  const { tools, error } = known.get(url) ?? {};
+  return { ...flow ? { page: flow.page } : {}, ...tools ? { tools: tools.map((t) => t.name), listed: tools } : {}, ...error ? { error } : {} };
 }
 function forgetMcpSignInState(url) {
   for (const [state, flow] of waiting) {
@@ -44277,7 +44350,7 @@ async function connectMcp(server, appOrigin) {
   try {
     const tools = await mcpTools(server);
     known.set(server.url, { tools });
-    return { tools };
+    return { tools: tools.map((t) => t.name) };
   } catch (e) {
     if (!needsSignIn(e))
       throw e;
@@ -44303,7 +44376,7 @@ async function connectMcp(server, appOrigin) {
     listener?.close();
     const tools = await mcpTools(server);
     known.set(server.url, { tools });
-    return { tools };
+    return { tools: tools.map((t) => t.name) };
   }
   if (page.protocol !== "https:" && page.protocol !== "http:") {
     listener?.close();
@@ -44421,29 +44494,23 @@ function answerOf(session, server) {
         time: new Date().toISOString()
       });
     }
-    if (result.structuredContent && typeof result.structuredContent === "object")
-      return result.structuredContent;
-    if (/^[[{]/.test(words)) {
-      try {
-        return JSON.parse(words);
-      } catch {}
-    }
-    return words;
+    return resultValue(result);
   };
 }
 async function asking(server, ask) {
   try {
     return await withMcpSession(server.url, await mcpAuthProvider(server.url), async (session) => {
       const all = await session.tools();
-      noteMcpTools(server.url, all.map((t) => t.name));
+      noteMcpTools(server.url, all);
       const tools = pickHoursTools(all, server);
       const call = answerOf(session, server);
       const who = async () => {
         if (me.has(server.url))
           return me.get(server.url);
         let found = null;
-        if (tools.whoami) {
-          found = await call(tools.whoami, whoamiArguments(tools.whoami, server.site), "say who is signed in").then(meFrom, () => null);
+        const args = tools.whoami ? whoamiArguments(tools.whoami, server.site) : null;
+        if (tools.whoami && args) {
+          found = await call(tools.whoami, args, "say who is signed in").then(meFrom, () => null);
         }
         me.set(server.url, found);
         return found;
@@ -44530,6 +44597,9 @@ async function addWorklog(server, key, entry) {
     const args = worklogArguments(tool, { base: server.site, key }, entry);
     if (!args)
       throw new JiraError(`The MCP server's tool ${tool.name} names no argument for the issue or the time — choose another under Settings → Jira.`, 502);
+    if (entry.comment && !takesComment(tool)) {
+      throw new JiraError(`The MCP server's tool ${tool.name} has no place for a worklog's comment — log the time without one.`, 400);
+    }
     await a.call(tool, args, `log work on ${key}`);
     return view(a, server, key);
   });
@@ -45105,10 +45175,11 @@ async function propose(settings, p) {
       throw new JiraError(`That worklog is ${worklog.author || "another person"}'s — only the user's own are changed or deleted.`, 403);
     was = { time: sayDuration(worklog.seconds), date: worklogDay(worklog), comment: worklog.comment };
   }
+  const noComment = p.action === "add" && view.can.comment === false;
   const typed = {
     time: words(p.time, 40) || was?.time,
     date: words(p.date, 20) || was?.date,
-    comment: typeof p.comment === "string" ? p.comment : was?.comment
+    comment: noComment ? "" : typeof p.comment === "string" ? p.comment : was?.comment
   };
   const entry = p.action === "delete" ? null : readEntry(typed);
   return {
@@ -45127,6 +45198,7 @@ async function propose(settings, p) {
       comment: entry ? entry.comment : was?.comment ?? ""
     },
     ...was ? { was } : {},
+    ...noComment ? { noComment } : {},
     state: "open"
   };
 }
@@ -45173,9 +45245,9 @@ async function dismissProposal(id) {
 var MOST_ROUNDS = 6;
 var SITE = { type: "string", description: "The Jira site's url. Leave out when there is only one site." };
 var KEY = { type: "string", description: "The issue's key, like ABC-12." };
-var TIME = { type: "string", description: "The time worked, in hours and minutes: 1h 30m, 45m, 2h. Never days or weeks." };
+var TIME2 = { type: "string", description: "The time worked, in hours and minutes: 1h 30m, 45m, 2h. Never days or weeks." };
 var DATE = { type: "string", description: "The day the work was done, as yyyy-mm-dd. Leave out for today." };
-var COMMENT = { type: "string", description: "What was done, in the user's words. Leave out when they gave none." };
+var COMMENT2 = { type: "string", description: "What was done, in the user's words. Leave out when they gave none." };
 var WORKLOG = { type: "string", description: "The worklog's id, from show_issue." };
 var object3 = (properties, required = []) => ({ type: "object", properties, required });
 var TOOLS = [
@@ -45193,12 +45265,12 @@ var TOOLS = [
   {
     name: "propose_worklog",
     description: "Propose logging time on an issue. The user sees a card and decides; nothing is written by this tool.",
-    parameters: object3({ key: KEY, time: TIME, date: DATE, comment: COMMENT, site: SITE }, ["key", "time"])
+    parameters: object3({ key: KEY, time: TIME2, date: DATE, comment: COMMENT2, site: SITE }, ["key", "time"])
   },
   {
     name: "propose_worklog_edit",
     description: "Propose changing one of the user's own worklogs. Give only what changes. The user sees a card and decides; nothing is written by this tool.",
-    parameters: object3({ key: KEY, worklog_id: WORKLOG, time: TIME, date: DATE, comment: COMMENT, site: SITE }, ["key", "worklog_id"])
+    parameters: object3({ key: KEY, worklog_id: WORKLOG, time: TIME2, date: DATE, comment: COMMENT2, site: SITE }, ["key", "worklog_id"])
   },
   {
     name: "propose_worklog_delete",
@@ -45284,7 +45356,8 @@ async function runTool(settings, call) {
         const action = call.name === "propose_worklog" ? "add" : call.name === "propose_worklog_edit" ? "edit" : "delete";
         const block = await propose(settings, { action, site, key: a.key, worklogId: a.worklog_id, time: a.time, date: a.date, comment: a.comment });
         const what = action === "delete" ? `delete the worklog of ${block.draft.time}` : `${action === "add" ? "log" : "change the worklog to"} ${block.draft.time} for ${block.draft.date}`;
-        return { blocks: [block], said: `A card is shown to the user: ${what} on ${block.draft.key}. Nothing is written until they press its button; do not say it was done.` };
+        const bare = block.noComment ? " This site's server takes no comment with a worklog, so the card has none." : "";
+        return { blocks: [block], said: `A card is shown to the user: ${what} on ${block.draft.key}.${bare} Nothing is written until they press its button; do not say it was done.` };
       }
       default:
         return { blocks: [], said: `Not done: there is no tool named ${call.name}.` };
@@ -45412,9 +45485,9 @@ function forgetPaneState() {
   asked.clear();
 }
 async function describe2(server) {
-  const known = mcpSignInState(server.url).tools;
+  const known = mcpSignInState(server.url).listed;
   if (known && asked.has(server.url)) {
-    const can = canWith(pickHoursTools(known.map((name) => ({ name })), server));
+    const can = canWith(pickHoursTools(known, server));
     return { base: server.site, user: signedInAs(server.url), can };
   }
   try {
@@ -45423,7 +45496,7 @@ async function describe2(server) {
     return { base: server.site, user, can };
   } catch (e) {
     const problem = asksForSignIn(e) ? "Its MCP server asks for a sign-in — sign in under Settings → Jira." : e.message;
-    return { base: server.site, user: "", can: { list: false, read: false, add: false, edit: false, remove: false }, problem };
+    return { base: server.site, user: "", can: { list: false, read: false, add: false, edit: false, remove: false, comment: false }, problem };
   }
 }
 var blockItem = (block) => ({ kind: "block", id: randomUUID5(), block });
@@ -45551,7 +45624,7 @@ function paneRoutes(settings) {
 var unlessHosted = (handler) => (req, params) => isHostedMode() ? json({ error: HOSTED_REFUSAL }, 403) : handler(req, params);
 var unlessDemo = (handler) => (req, params) => isDemoMode() ? json({ error: "The demo reads no Jira." }, 403) : handler(req, params);
 async function describeMcp(server) {
-  const { page, tools, error } = mcpSignInState(server.url);
+  const { page, tools, listed, error } = mcpSignInState(server.url);
   return {
     site: server.site,
     url: server.url,
@@ -45561,14 +45634,13 @@ async function describeMcp(server) {
     ...error ? { error } : {},
     ...tools ? { tools, reads: issueToolNamed(tools, server.tool) } : {},
     ...server.tools ? { chosen: server.tools } : {},
-    ...tools ? { hours: hoursTools(tools, server) } : {}
+    ...listed ? { hours: hoursTools(listed, server) } : {}
   };
 }
 function hoursTools(tools, server) {
-  const named = tools.map((name) => ({ name }));
   const out = {};
   for (const action of HOURS_ACTIONS)
-    out[action] = pickHoursTool(named, action, server.tools?.[action])?.name ?? null;
+    out[action] = pickHoursTool(tools, action, server.tools?.[action])?.name ?? null;
   return out;
 }
 var mcpList = async (settings) => ({
@@ -45714,5 +45786,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=D978E31FBE40D27D64756E2164756E21
+//# debugId=A18807320BBCAAB864756E2164756E21
 //# sourceMappingURL=host.js.map

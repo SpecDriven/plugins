@@ -1,6 +1,8 @@
 // Hours through a Jira MCP server
 // (specs/jira-integration/jira-pane.feature.md "Hours through a site's MCP
-// server", "The tools for hours can be chosen"): which of the server's
+// server", "The tools for hours can be chosen", "Work is logged through a
+// tool that updates an issue", "An issue's time is read where the server
+// gives it"): which of the server's
 // tools searches issues, lists an issue's worklogs, adds, changes and
 // deletes one, and says who is signed in; what each is called with; and
 // what it answered, as the pane's issues and worklogs. Pure — no call is
@@ -28,12 +30,26 @@ const NAMES: Record<HoursAction, string[]> = {
   whoami: ["myself", "getmyself", "whoami", "getcurrentuser", "currentuser", "userinfo", "getuserinfo", "getme", "me"],
 };
 
-/** The tool for an action: the one chosen in Settings when the server still has it, else the first whose name says so. */
+/** What a tool that changes an issue is called: some log work too, where the server has no tool for that alone. */
+const ISSUE_UPDATE_TOOLS = ["updateissue", "editissue", "issueupdate", "issueedit"];
+
+/**
+ * The tool for an action: the one chosen in Settings when the server still
+ * has it, else the first whose name says so. Where no tool is named for
+ * adding a worklog, the one that changes an issue is, when it takes a
+ * worklog's time among its arguments.
+ */
 export function pickHoursTool(tools: McpTool[], action: HoursAction, chosen?: string): McpTool | null {
   if (chosen) return tools.find((t) => t.name === chosen) ?? null;
   for (const name of NAMES[action]) {
     const found = tools.find((t) => bare(t.name) === name);
     if (found) return found;
+  }
+  if (action === "add") {
+    for (const name of ISSUE_UPDATE_TOOLS) {
+      const found = tools.find((t) => bare(t.name) === name && argument(t, WORKLOG_TIME) !== undefined);
+      if (found) return found;
+    }
   }
   return null;
 }
@@ -53,19 +69,28 @@ export function pickHoursTools(tools: McpTool[], chosen: ChosenTools = {}): Hour
   return picked;
 }
 
+/** An issue and a worklog that stand for any, to see whether a tool's schema has a place for each. */
+const ANY_ISSUE = { base: "https://jira.invalid", key: "ANY-1" };
+const ANY_ENTRY: WorklogEntry = { seconds: 60, day: "2000-01-01", comment: "" };
+
 /**
  * What a server's tools let the pane do. A worklog is changed or deleted
  * only when the plugin can tell it is the user's own, which takes a tool
- * that lists worklogs and one that says who is signed in.
+ * that lists worklogs and one that says who is signed in. A tool counts
+ * for a write only when its schema has a place for what is written: the
+ * issue and the time, and for a change or a deletion the worklog's id — so
+ * a tool chosen in Settings that cannot do it offers no button.
  */
 export function canWith(tools: HoursTools): Can {
   const own = tools.worklogs !== null && tools.whoami !== null;
+  const add = tools.add !== null && worklogArguments(tools.add, ANY_ISSUE, ANY_ENTRY) !== null;
   return {
     list: tools.search !== null,
     read: tools.search !== null || tools.issue !== null,
-    add: tools.add !== null,
-    edit: tools.edit !== null && own,
-    remove: tools.remove !== null && own,
+    add,
+    edit: tools.edit !== null && own && worklogArguments(tools.edit, ANY_ISSUE, ANY_ENTRY, "1") !== null,
+    remove: tools.remove !== null && own && removeArguments(tools.remove, ANY_ISSUE, "1") !== null,
+    comment: add && takesComment(tools.add!),
   };
 }
 
@@ -96,8 +121,12 @@ function siteArgument(tool: McpTool, base: string): Record<string, unknown> {
   return site ? { [site]: new URL(base).origin } : {};
 }
 
-/** The fields the pane reads of an issue. */
-export const HOURS_FIELDS = ["summary", "status", "issuetype", "timespent", "aggregatetimespent", "parent"];
+/**
+ * The fields the pane reads of an issue. Its time is asked for every way a
+ * server may give it: Jira's own seconds, its time tracking, and — for a
+ * server that passes neither on — the worklogs themselves.
+ */
+export const HOURS_FIELDS = ["summary", "status", "issuetype", "timespent", "aggregatetimespent", "parent", "timetracking", "worklog"];
 
 /** The most issues a list holds. */
 export const MOST_ISSUES = 50;
@@ -125,10 +154,63 @@ export interface WorklogEntry {
 }
 
 /**
+ * What a worklog's parts are called by a tool that does more than log work
+ * — one that changes an issue, and logs work beside: each says in its name
+ * that it is the worklog's. Such a tool's plain `comment` is a comment on
+ * the issue, and its `description` the issue's own.
+ */
+const WORKLOG_TIME = ["worklog", "worklogtime", "worklogtimespent", "worklogduration", "logwork"];
+const WORKLOG_STARTED = ["worklogstarted", "worklogstartedat", "worklogstart", "worklogstarttime", "worklogdate"];
+const WORKLOG_COMMENT = ["worklogcomment", "worklogdescription", "worklognote"];
+
+/** What they are called by a tool that only logs work. */
+const TIME_SECONDS = ["timespentseconds", "seconds", "durationseconds"];
+const TIME = ["timespent", "time", "duration", "timelogged"];
+const STARTED = ["started", "startedat", "starttime", "startdate", "datestarted", "start", "date"];
+const COMMENT = ["comment", "commentbody", "worklogcomment", "description", "note"];
+const WORKLOG_ID = ["worklogid", "worklog", "id"];
+
+/** Where a tool's schema puts a worklog's parts; null when it has no place for its time. */
+function worklogPlaces(tool: McpTool) {
+  const seconds = argument(tool, TIME_SECONDS);
+  const time = argument(tool, TIME);
+  if (seconds || time) {
+    return { seconds, time, started: argument(tool, STARTED), comment: argument(tool, COMMENT), beside: false };
+  }
+  // No time of its own: a tool that logs work beside what else it does.
+  const beside = argument(tool, WORKLOG_TIME);
+  if (!beside) return null;
+  return { seconds: undefined, time: beside, started: argument(tool, WORKLOG_STARTED), comment: argument(tool, WORKLOG_COMMENT), beside: true };
+}
+
+/**
+ * The argument a worklog's id goes in. On a tool that is not about worklogs
+ * and logs work beside what else it does, `worklog` is the time to log: an
+ * id put there would be logged as that many minutes.
+ */
+function worklogIdArgument(tool: McpTool): string | undefined {
+  const places = worklogPlaces(tool);
+  const time = places?.beside && !/worklog/.test(bare(tool.name)) ? squash(places.time!) : "";
+  return argument(
+    tool,
+    WORKLOG_ID.filter((name) => name !== time),
+  );
+}
+
+/** Whether the tool that adds a worklog has a place for the worklog's comment. */
+export const takesComment = (tool: McpTool): boolean => worklogPlaces(tool)?.comment !== undefined;
+
+/** An argument that says which of the changed issue's fields the tool answers with. */
+const RETURN_FIELDS = ["returnfields"];
+
+/**
  * What a tool that adds or changes a worklog is called with: the issue's
  * key, the time — in seconds where the schema takes a number of them, else
  * as Jira writes it, "1h 30m" — when it started and the comment, each under
  * the argument the schema names for it, and for a change the worklog's id.
+ * A tool that changes an issue and logs work beside is handed the worklog
+ * under its worklog arguments and nothing else — its comment is the
+ * issue's — and is asked for the issue's summary alone in its answer.
  * Null when the schema has no place for the issue, the time, or the id.
  */
 export function worklogArguments(
@@ -138,19 +220,19 @@ export function worklogArguments(
   worklogId?: string,
 ): Record<string, unknown> | null {
   const args = issueArguments(tool, issue);
-  if (!args) return null;
-  const seconds = argument(tool, ["timespentseconds", "seconds", "durationseconds"]);
-  const time = argument(tool, ["timespent", "time", "duration", "timelogged"]);
-  if (!seconds && !time) return null;
-  if (seconds) args[seconds] = entry.seconds;
-  else args[time!] = sayDuration(entry.seconds);
-  const started = argument(tool, ["started", "startedat", "starttime", "startdate", "datestarted", "start", "date"]);
-  if (started) args[started] = startedOn(entry.day);
-  const comment = argument(tool, ["comment", "commentbody", "worklogcomment", "description", "note"]);
-  if (comment && entry.comment) args[comment] = entry.comment;
+  const places = worklogPlaces(tool);
+  if (!args || !places) return null;
+  if (places.seconds) args[places.seconds] = entry.seconds;
+  else args[places.time!] = sayDuration(entry.seconds);
+  if (places.started) args[places.started] = startedOn(entry.day);
+  if (places.comment && entry.comment) args[places.comment] = entry.comment;
+  if (places.beside) {
+    const answered = argument(tool, RETURN_FIELDS);
+    if (answered) args[answered] = "summary";
+  }
   if (worklogId !== undefined) {
-    const id = argument(tool, ["worklogid", "worklog", "id"]);
-    if (!id) return null;
+    const id = worklogIdArgument(tool);
+    if (!id || id in args) return null;
     args[id] = worklogId;
   }
   return args;
@@ -159,13 +241,20 @@ export function worklogArguments(
 /** What a tool that deletes a worklog is called with; null when its schema names no place for the issue or the id. */
 export function removeArguments(tool: McpTool, issue: { base: string; key: string }, worklogId: string): Record<string, unknown> | null {
   const args = issueArguments(tool, issue);
-  const id = argument(tool, ["worklogid", "worklog", "id"]);
+  const id = worklogIdArgument(tool);
   if (!args || !id || id in args) return null;
   return { ...args, [id]: worklogId };
 }
 
-/** What a tool with no argument but the site is called with: who is signed in. */
-export const whoamiArguments = (tool: McpTool, base: string): Record<string, unknown> => siteArgument(tool, base);
+/**
+ * What a tool that says who is signed in is called with: nothing but the
+ * site. Null for a tool that must be told whom to look up — it says who
+ * somebody is, not who is asking.
+ */
+export function whoamiArguments(tool: McpTool, base: string): Record<string, unknown> | null {
+  const args = siteArgument(tool, base);
+  return (tool.inputSchema?.required ?? []).every((name) => name in args) ? args : null;
+}
 
 // --- What a tool answered ----------------------------------------------------------
 
@@ -214,6 +303,26 @@ function timeOf(object: Json, ...wanted: string[]): number | null {
   return null;
 }
 
+/**
+ * The time of an issue's worklogs, added up, where the answer carries them
+ * all: Jira hands over the first few with how many there are. Null when
+ * some are missing, one has no time, or there are none — nothing logged is
+ * no time, not zero.
+ */
+function worklogsTotal(value: unknown): number | null {
+  const list = Array.isArray(value) ? value : isObject(value) ? field(value, "worklogs") : undefined;
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const count = isObject(value) ? field(value, "total") : undefined;
+  if (typeof count === "number" && count > list.length) return null;
+  let sum = 0;
+  for (const raw of list) {
+    const seconds = isObject(raw) ? timeOf(raw, "timespentseconds", "timespent") : null;
+    if (seconds === null) return null;
+    sum += seconds;
+  }
+  return sum;
+}
+
 /** An issue's row from what a tool answered of it: Jira's own JSON, with its `fields`, or a server's trimmed one. */
 export function issueRow(base: string, raw: unknown): IssueRow | null {
   if (!isObject(raw)) return null;
@@ -223,7 +332,12 @@ export function issueRow(base: string, raw: unknown): IssueRow | null {
   const fields = isObject(nested) ? { ...raw, ...nested } : raw;
   const tracking = field(fields, "timetracking");
   const tracked = isObject(tracking) ? tracking : {};
-  const spent = timeOf(fields, "timespent", "timespentseconds") ?? timeOf(tracked, "timespentseconds", "timespent");
+  // Seconds first; then the worklogs added up, which is exact; then the time in words, which is none in days.
+  const spent =
+    timeOf(fields, "timespent", "timespentseconds") ??
+    timeOf(tracked, "timespentseconds") ??
+    worklogsTotal(field(fields, "worklog", "worklogs")) ??
+    timeOf(tracked, "timespent");
   const total = timeOf(fields, "aggregatetimespent", "aggregatetimespentseconds", "totaltimespent");
   const summary = field(fields, "summary", "title");
   return {

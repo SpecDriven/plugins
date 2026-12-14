@@ -27,6 +27,7 @@ import { setModelSecrets } from "./server/llm/models";
 import { issueToolNamed, readIssueThroughMcp } from "./server/mcp";
 import { forgetMcpSignIn, mcpSignedIn, setMcpSecrets } from "./server/mcpAuth";
 import { HOURS_ACTIONS, pickHoursTool, type HoursAction } from "./server/mcpHours";
+import type { McpTool } from "./server/mcpIssue";
 import {
   listMcpServers,
   mcpServerFor,
@@ -61,7 +62,7 @@ const unlessDemo =
 
 /** A site's MCP server as Settings lists it: never what signs in to it. */
 async function describeMcp(server: McpServer) {
-  const { page, tools, error } = mcpSignInState(server.url);
+  const { page, tools, listed, error } = mcpSignInState(server.url);
   return {
     site: server.site,
     url: server.url,
@@ -74,15 +75,14 @@ async function describeMcp(server: McpServer) {
     ...(tools ? { tools, reads: issueToolNamed(tools, server.tool) } : {}),
     // The tools for the Jira tab's hours: the ones chosen, and — once the server was asked — the ones found.
     ...(server.tools ? { chosen: server.tools } : {}),
-    ...(tools ? { hours: hoursTools(tools, server) } : {}),
+    ...(listed ? { hours: hoursTools(listed, server) } : {}),
   };
 }
 
 /** The tool for each of the hours' actions among a server's tools: the chosen one, else the one found by its name; null when none. */
-function hoursTools(tools: string[], server: McpServer): Record<HoursAction, string | null> {
-  const named = tools.map((name) => ({ name }));
+function hoursTools(tools: McpTool[], server: McpServer): Record<HoursAction, string | null> {
   const out = {} as Record<HoursAction, string | null>;
-  for (const action of HOURS_ACTIONS) out[action] = pickHoursTool(named, action, server.tools?.[action])?.name ?? null;
+  for (const action of HOURS_ACTIONS) out[action] = pickHoursTool(tools, action, server.tools?.[action])?.name ?? null;
   return out;
 }
 

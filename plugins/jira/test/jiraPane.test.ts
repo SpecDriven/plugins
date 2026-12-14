@@ -19,7 +19,7 @@ import type { AssistantModel, ChatEvent, IssueBlock, IssuesBlock, PaneState, Pro
 import { MOST_ROUNDS } from "../src/server/assistant";
 import { mountJira } from "./app";
 import { llmStub, type LlmStub } from "./llmStub";
-import { paneStub, type PaneStub } from "./paneStub";
+import { UPDATE_ISSUE_TOOLS, paneStub, type PaneStub } from "./paneStub";
 
 const SITE = "https://jira.acme.com";
 const KEY = "sk-test-key-never-shown";
@@ -96,7 +96,7 @@ const HOUR = 3600;
 describe("The Jira tab lists my open issues with their logged hours", () => {
   test("a site says who is signed in and what its server's tools let the pane do", async () => {
     const { sites, models, model } = await pane();
-    expect(sites).toEqual([{ base: SITE, user: "David V", can: { list: true, read: true, add: true, edit: true, remove: true } }]);
+    expect(sites).toEqual([{ base: SITE, user: "David V", can: { list: true, read: true, add: true, edit: true, remove: true, comment: true } }]);
     expect(models).toEqual([]);
     expect(model).toBeNull();
   });
@@ -192,7 +192,7 @@ describe("Hours through a site's MCP server", () => {
     jira.tools = jira.tools.filter((t) => ["jira_search", "jira_get_issue"].includes(t.name));
     await jiraOn(false);
     await jiraOn(true);
-    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: false, edit: false, remove: false });
+    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: false, edit: false, remove: false, comment: false });
     const block = await openIssue("ABC-1");
     expect(block.worklogs).toBeNull();
     expect(block.issue.totalSeconds).toBe(4.5 * HOUR);
@@ -205,7 +205,7 @@ describe("Hours through a site's MCP server", () => {
     jira.tools = jira.tools.filter((t) => t.name !== "jira_get_myself");
     await jiraOn(false);
     await jiraOn(true);
-    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: true, edit: false, remove: false });
+    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: true, edit: false, remove: false, comment: true });
     expect((await call("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-1", worklogId: "101", time: "1h", date: "2026-12-10", comment: "" })).status).toBe(501);
     expect(jira.writes()).toEqual([]);
   });
@@ -248,6 +248,76 @@ describe("Hours through a site's MCP server", () => {
     // Blank goes back to the tool found by its name: none here.
     await call("PUT", "/api/jira/mcp/tool", { site: SITE, tool: "", action: "add" });
     expect((await pane()).sites[0]!.can.add).toBe(false);
+  });
+});
+
+describe("Work is logged through a tool that updates an issue", () => {
+  // A server of the other make (./paneStub.ts): answers wrapped in one field, no tool that only adds a worklog.
+  beforeEach(async () => {
+    jira.tools = [...UPDATE_ISSUE_TOOLS];
+    jira.wrapped = true;
+    await jiraOn(false);
+    await jiraOn(true);
+  });
+
+  test("the site logs work and reads hours, offers no edit or delete, and takes no comment", async () => {
+    const { sites } = await pane();
+    expect(sites).toEqual([{ base: SITE, user: "", can: { list: true, read: true, add: true, edit: false, remove: false, comment: false } }]);
+    // The tool about users was not asked who is signed in: it cannot say.
+    expect(jira.calls.map((c) => c.name)).not.toContain("jira_get_user_profile");
+    // What Settings lists is what the pane uses, on a later look too.
+    const listed = await call<{ servers: { hours: Record<string, string | null> }[] }>("GET", "/api/jira/mcp");
+    expect(listed.body.servers[0]!.hours).toEqual({ search: "jira_search", worklogs: "jira_get_worklog", add: "jira_update_issue", edit: null, remove: null, whoami: null });
+    expect((await pane()).sites[0]!.can.add).toBe(true);
+  });
+
+  test("the wrapped answers are read into the list of issues and an issue with its worklogs", async () => {
+    const { status, body } = await call<{ block: IssuesBlock }>("GET", `/api/jira/pane/issues?site=${encodeURIComponent(SITE)}`);
+    expect(status).toBe(200);
+    expect(jira.calls.at(-1)!.arguments).toMatchObject({ fields: "summary,status,issuetype,timespent,aggregatetimespent,parent,timetracking,worklog", limit: 50 });
+    expect(body.block.issues.map((i) => [i.key, i.summary, i.status, i.type, i.spentSeconds])).toEqual([
+      ["ABC-1", "Quote a policy", "In Progress", "Story", 3 * HOUR],
+      ["ABC-3", "Nothing logged yet", "Open", "Story", null],
+    ]);
+    const block = await openIssue("ABC-1");
+    expect([block.issue.spentSeconds, block.issue.totalSeconds, block.issue.subtasks.map((s) => [s.key, s.spentSeconds])]).toEqual([3 * HOUR, 4.5 * HOUR, [["ABC-2", 1.5 * HOUR]]]);
+    expect(block.worklogs!.map((w) => [w.id, w.author, w.seconds, w.started, w.comment])).toEqual([
+      ["101", "David V", 2 * HOUR, "2026-12-10T09:00:00.000Z", "Pricing rules"],
+      ["102", "Pat Example", HOUR, "2026-12-09T09:00:00.000Z", "Review"],
+    ]);
+    expect(block.can).toMatchObject({ add: true, edit: false, remove: false, comment: false });
+  });
+
+  test("a time and a day are logged through the update tool's worklog arguments, and the issue is read again with the hours added", async () => {
+    const { status, body } = await call<{ block: IssueBlock }>("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-3", time: "1h 30m", date: "2026-12-11", comment: "" });
+    expect(status).toBe(200);
+    expect(jira.writes()).toHaveLength(1);
+    const [write] = jira.writes();
+    expect(write!.name).toBe("jira_update_issue");
+    expect(Object.keys(write!.arguments).sort()).toEqual(["issue_key", "return_fields", "worklog", "worklog_started"]);
+    expect(write!.arguments).toMatchObject({ issue_key: "ABC-3", worklog: "1h 30m", return_fields: "summary" });
+    expect(String(write!.arguments.worklog_started)).toMatch(/^2026-12-11T09:00:00\.000[+-]\d{4}$/);
+    expect(body.block.issue).toMatchObject({ key: "ABC-3", spentSeconds: 1.5 * HOUR, totalSeconds: 1.5 * HOUR });
+    expect(body.block.worklogs!.map((w) => w.seconds)).toEqual([1.5 * HOUR]);
+  });
+
+  test("a comment the server has no place for is refused before Jira is asked, and never becomes a comment on the issue", async () => {
+    const { status, body } = await call("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-3", time: "1h", date: "2026-12-11", comment: "Wrote the spec" });
+    expect(status).toBe(400);
+    expect(body.error).toBe("The MCP server's tool jira_update_issue has no place for a worklog's comment — log the time without one.");
+    expect(jira.writes()).toEqual([]);
+    expect(jira.comments).toEqual([]);
+  });
+
+  test("the tools Settings had chosen for it, the update tool for every write, leave logging working and offer no edit or delete", async () => {
+    for (const [action, tool] of [["add", "jira_update_issue"], ["edit", "jira_update_issue"], ["remove", "jira_update_issue"], ["whoami", "jira_get_user_profile"]] as const) {
+      expect((await call("PUT", "/api/jira/mcp/tool", { site: SITE, tool, action })).status).toBe(200);
+    }
+    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: true, edit: false, remove: false, comment: false });
+    jira.calls.length = 0;
+    expect((await call("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-3", time: "45m", date: "2026-12-11", comment: "" })).status).toBe(200);
+    expect(jira.writes().map((w) => [w.name, w.arguments.worklog])).toEqual([["jira_update_issue", "45m"]]);
+    expect(jira.calls.map((c) => c.name)).not.toContain("jira_get_user_profile");
   });
 });
 

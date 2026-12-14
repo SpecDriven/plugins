@@ -81,6 +81,23 @@ feature, `[Jira:ABC-1](url)` ticket links, and what makes a url an issue's.
   be chosen per site under Settings → Jira → "Tools for the Jira tab's
   hours". An action with no tool is not offered on that site; without a
   tool that says who is signed in, no worklog is edited or deleted.
+- **A server with no tool that only adds a worklog** may log work through
+  the tool that updates an issue (`jira_update_issue` with `worklog` and
+  `worklog_started`): that tool is found by itself when it takes a
+  worklog's time. It is handed the issue, the time and the start, and
+  nothing else — its `comment` is a comment on the issue, so the worklog
+  form has no comment field on such a site, and a comment sent anyway is
+  refused before Jira is asked. A tool counts for a write only when its
+  arguments have a place for what is written: one chosen in Settings that
+  cannot take a worklog's id offers no Edit or Delete, and a tool that
+  must be told whom to look up is not asked who is signed in.
+- **Hours are read where the server gives them**: Jira's seconds
+  (`timespent`), else the issue's worklogs added up when the answer holds
+  them all, else its time tracking in words when those are hours and
+  minutes. A time only given in days or weeks is shown as not given.
+- **An answer wrapped in one field** — a server built on FastMCP hands a
+  tool's text over as `{"result": "…"}` — is read as what is inside it,
+  for the tab and for the import alike.
 - **What a tool answered is shown when it cannot be used.** An answer the
   tab cannot read is said with its shape ("an object with the fields
   total, nodes"), and the error's details — in the tab and in the app's

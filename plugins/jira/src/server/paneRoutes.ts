@@ -52,9 +52,9 @@ export function forgetPaneState(): void {
 
 /** A site as the pane lists it. The server is asked once; after that, what is known of its tools is enough. */
 async function describe(server: McpServer): Promise<PaneSite> {
-  const known = mcpSignInState(server.url).tools;
+  const known = mcpSignInState(server.url).listed;
   if (known && asked.has(server.url)) {
-    const can = canWith(pickHoursTools(known.map((name) => ({ name })), server));
+    const can = canWith(pickHoursTools(known, server));
     return { base: server.site, user: signedInAs(server.url), can };
   }
   try {
@@ -63,7 +63,7 @@ async function describe(server: McpServer): Promise<PaneSite> {
     return { base: server.site, user, can };
   } catch (e) {
     const problem = asksForSignIn(e) ? "Its MCP server asks for a sign-in — sign in under Settings → Jira." : (e as Error).message;
-    return { base: server.site, user: "", can: { list: false, read: false, add: false, edit: false, remove: false }, problem };
+    return { base: server.site, user: "", can: { list: false, read: false, add: false, edit: false, remove: false, comment: false }, problem };
   }
 }
 

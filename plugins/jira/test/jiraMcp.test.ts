@@ -556,6 +556,13 @@ describe("an issue read through the site's MCP server", () => {
     expect((await reader().read(refTo("ABC-4"))).text).toBe("key: ABC-4\nsummary: Structured");
   });
 
+  test("an answer a server wraps as text in one result field is read as the issue inside", async () => {
+    await signedIn();
+    const result = JSON.stringify({ key: "ABC-5", summary: "Wrapped", status: { name: "Open", category: "To Do" }, description: "As a broker\nI want a quote." }, null, 2);
+    stubbed.answer = () => ({ content: [{ type: "text", text: result }], structuredContent: { result } });
+    expect((await reader().read(refTo("ABC-5"))).text).toBe(["key: ABC-5", "summary: Wrapped", "status: Open", "description:", "  As a broker", "  I want a quote."].join("\n"));
+  });
+
   test("a token the server no longer takes is renewed without the browser", async () => {
     await signedIn();
     const first = access;

@@ -7,7 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { dayOf, dayStarted, readDay, readDuration, sayDuration, startedOn } from "../src/pane/duration";
-import type { McpTool } from "../src/server/mcpIssue";
+import { resultText, resultValue, type McpTool } from "../src/server/mcpIssue";
 import {
   canWith,
   issueRows,
@@ -19,10 +19,12 @@ import {
   searchArguments,
   secondsOf,
   shapeOf,
+  takesComment,
+  whoamiArguments,
   worklogArguments,
   worklogsFrom,
 } from "../src/server/mcpHours";
-import { ALL_TOOLS } from "./paneStub";
+import { ALL_TOOLS, UPDATE_ISSUE_TOOLS } from "./paneStub";
 
 const SITE = "https://jira.acme.com";
 const tool = (name: string, properties: string[] = []): McpTool => ({ name, inputSchema: { properties: Object.fromEntries(properties.map((p) => [p, { type: "string" }])) } });
@@ -119,17 +121,17 @@ describe("Hours through a site's MCP server", () => {
 
   test("what the pane can do follows the tools: edit and delete need the worklog list and who is signed in", () => {
     const can = (names: string[]) => canWith(pickHoursTools(ALL_TOOLS.filter((t) => names.includes(t.name))));
-    expect(canWith(pickHoursTools(ALL_TOOLS))).toEqual({ list: true, read: true, add: true, edit: true, remove: true });
-    expect(can(["jira_search"])).toEqual({ list: true, read: true, add: false, edit: false, remove: false });
+    expect(canWith(pickHoursTools(ALL_TOOLS))).toEqual({ list: true, read: true, add: true, edit: true, remove: true, comment: true });
+    expect(can(["jira_search"])).toEqual({ list: true, read: true, add: false, edit: false, remove: false, comment: false });
     expect(can(["jira_get_issue"])).toMatchObject({ list: false, add: false });
     expect(can(["jira_search", "jira_add_worklog", "jira_update_worklog", "jira_delete_worklog", "jira_get_worklog"])).toMatchObject({ add: true, edit: false, remove: false });
     expect(can(["jira_search", "jira_update_worklog", "jira_get_myself"])).toMatchObject({ edit: false });
   });
 
   test("a search is asked with the query, the fields the hours are in and a limit, under the names the tool's schema gives", () => {
-    expect(searchArguments(ALL_TOOLS[0]!, SITE, "project = ABC")).toEqual({ jql: "project = ABC", fields: "summary,status,issuetype,timespent,aggregatetimespent,parent", limit: 50 });
+    expect(searchArguments(ALL_TOOLS[0]!, SITE, "project = ABC")).toEqual({ jql: "project = ABC", fields: "summary,status,issuetype,timespent,aggregatetimespent,parent,timetracking,worklog", limit: 50 });
     const cloud: McpTool = { name: "searchJiraIssuesUsingJql", inputSchema: { properties: { cloudId: { type: "string" }, jql: { type: "string" }, fields: { type: "array" }, maxResults: { type: "number" } } } };
-    expect(searchArguments(cloud, SITE, "x")).toEqual({ cloudId: SITE, jql: "x", fields: ["summary", "status", "issuetype", "timespent", "aggregatetimespent", "parent"], maxResults: 50 });
+    expect(searchArguments(cloud, SITE, "x")).toEqual({ cloudId: SITE, jql: "x", fields: ["summary", "status", "issuetype", "timespent", "aggregatetimespent", "parent", "timetracking", "worklog"], maxResults: 50 });
     expect(searchArguments(tool("search", ["text"]), SITE, "x")).toBeNull();
   });
 
@@ -200,5 +202,90 @@ describe("Hours through a site's MCP server", () => {
     ];
     expect(worklogsFrom(two, cloud)!.map((w) => w.mine)).toEqual([true, false]);
     expect(worklogsFrom("nothing here", me)).toBeNull();
+  });
+});
+
+describe("Work is logged through a tool that updates an issue", () => {
+  const issue = { base: SITE, key: "ABC-1" };
+  const update = UPDATE_ISSUE_TOOLS.find((t) => t.name === "jira_update_issue")!;
+
+  test("the tool that updates an issue adds a worklog when it takes a worklog's time and no tool is named for adding one", () => {
+    const picked = pickHoursTools(UPDATE_ISSUE_TOOLS);
+    expect(Object.fromEntries(Object.entries(picked).map(([action, t]) => [action, t?.name ?? null]))).toEqual({
+      search: "jira_search",
+      worklogs: "jira_get_worklog",
+      add: "jira_update_issue",
+      edit: null,
+      remove: null,
+      whoami: null,
+      issue: "jira_get_issue",
+    });
+    // A tool named for adding a worklog comes first, and an update tool with no place for a worklog's time is none.
+    expect(pickHoursTool([...UPDATE_ISSUE_TOOLS, ...ALL_TOOLS], "add")?.name).toBe("jira_add_worklog");
+    expect(pickHoursTool([tool("jira_update_issue", ["issue_key", "fields", "comment"])], "add")).toBeNull();
+    expect(pickHoursTool([tool("editJiraIssue", ["issueIdOrKey", "logWork"])], "add")?.name).toBe("editJiraIssue");
+  });
+
+  test("the time and the start go under the tool's worklog arguments, and its comment, which is the issue's, is never filled", () => {
+    const entry = { seconds: 5400, day: "2026-12-11", comment: "Wrote the spec" };
+    expect(worklogArguments(update, issue, entry)).toEqual({ issue_key: "ABC-1", worklog: "1h 30m", worklog_started: startedOn("2026-12-11"), return_fields: "summary" });
+    expect(takesComment(update)).toBe(false);
+    expect(takesComment(ALL_TOOLS.find((t) => t.name === "jira_add_worklog")!)).toBe(true);
+    // An update tool that names a comment of the worklog's own gets it there.
+    const withComment = tool("update_issue", ["issue_key", "comment", "worklog", "worklog_comment"]);
+    expect(worklogArguments(withComment, issue, entry)).toEqual({ issue_key: "ABC-1", worklog: "1h 30m", worklog_comment: "Wrote the spec" });
+    expect(takesComment(withComment)).toBe(true);
+  });
+
+  test("such a tool is none for changing or deleting a worklog, whatever Settings chose, and a tool about users does not say who is signed in", () => {
+    const chosen = pickHoursTools(UPDATE_ISSUE_TOOLS, { tools: { add: "jira_update_issue", edit: "jira_update_issue", remove: "jira_update_issue", whoami: "jira_get_user_profile" } });
+    expect(worklogArguments(update, issue, { seconds: 60, day: "2026-12-11", comment: "" }, "101")).toBeNull();
+    // Its `worklog` is a time to log: a worklog's id is never put there.
+    expect(removeArguments(update, issue, "101")).toBeNull();
+    expect(removeArguments(tool("jira_delete_worklog", ["issue_key", "worklog"]), issue, "101")).toEqual({ issue_key: "ABC-1", worklog: "101" });
+    expect(canWith(chosen)).toEqual({ list: true, read: true, add: true, edit: false, remove: false, comment: false });
+    expect(whoamiArguments(chosen.whoami!, SITE)).toBeNull();
+    expect(whoamiArguments(ALL_TOOLS.find((t) => t.name === "jira_get_myself")!, SITE)).toEqual({});
+    const cloud: McpTool = { name: "atlassianUserInfo", inputSchema: { properties: { cloudId: { type: "string" } }, required: ["cloudId"] } };
+    expect(whoamiArguments(cloud, SITE)).toEqual({ cloudId: SITE });
+  });
+});
+
+describe("An answer a server wraps is read as what is inside", () => {
+  const wrapped = (value: unknown) => {
+    const result = JSON.stringify(value, null, 2);
+    return { content: [{ type: "text", text: result }], structuredContent: { result } };
+  };
+
+  test("an answer handed over as text in one result field is read as the JSON it holds", () => {
+    const answer = { total: 1, issues: [{ key: "ABC-1", summary: "A" }] };
+    expect(resultValue(wrapped(answer))).toEqual(answer);
+    expect(resultText(wrapped({ key: "ABC-1", summary: "A" }))).toBe("key: ABC-1\nsummary: A");
+    // Words in the field stay words, and an object in it is itself.
+    expect(resultValue({ structuredContent: { result: "Issue updated" } })).toBe("Issue updated");
+    expect(resultValue({ structuredContent: { result: { key: "ABC-2" } } })).toEqual({ key: "ABC-2" });
+    // An answer that only has a field of that name among others is left as it is.
+    expect(resultValue({ structuredContent: { result: "ok", key: "ABC-3" } })).toEqual({ result: "ok", key: "ABC-3" });
+    expect(resultValue({ content: [{ type: "text", text: '[{"key":"ABC-4"}]' }] })).toEqual([{ key: "ABC-4" }]);
+    expect(resultValue({ content: [{ type: "text", text: "No issues were found" }] })).toBe("No issues were found");
+  });
+
+  test("an issue's time is read from its worklogs when all are there, else from its time tracking in hours and minutes", () => {
+    const log = (seconds: number) => ({ id: "1", timeSpentSeconds: seconds });
+    const row = (more: Record<string, unknown>) => issueRows(SITE, { issues: [{ key: "ABC-1", summary: "A", status: { name: "Open" }, issue_type: { name: "Story" }, ...more }] })![0]!.spentSeconds;
+    // Ten hours is "1d 2h" where a day is eight: the worklogs say how long it was.
+    expect(row({ timetracking: { time_spent: "1d 2h" }, worklog: { total: 2, maxResults: 20, worklogs: [log(28800), log(7200)] } })).toBe(36000);
+    // Some worklogs are missing from the answer: the words, when they are hours and minutes.
+    expect(row({ timetracking: { time_spent: "3h 30m" }, worklog: { total: 25, maxResults: 20, worklogs: [log(3600)] } })).toBe(12600);
+    expect(row({ timetracking: { time_spent: "2d" }, worklog: { total: 25, maxResults: 20, worklogs: [log(3600)] } })).toBeNull();
+    expect(row({ timetracking: { time_spent: "1h" } })).toBe(3600);
+    expect(row({ timetracking: { time_spent_seconds: 5400, time_spent: "1h 30m" } })).toBe(5400);
+    // Nothing logged is no time, not zero.
+    expect(row({ worklog: { total: 0, worklogs: [] } })).toBeNull();
+  });
+
+  test("a worklog's start written with a space and its author as a name are read", () => {
+    const answer = { worklogs: [{ id: "30417", comment: "", started: "2026-12-14 06:10:25+00:00", time_spent: "1h", time_spent_seconds: 3600, author: "Lovelace, Ada" }] };
+    expect(worklogsFrom(answer, null)).toEqual([{ id: "30417", author: "Lovelace, Ada", mine: false, started: "2026-12-14T06:10:25.000Z", seconds: 3600, comment: "" }]);
   });
 });

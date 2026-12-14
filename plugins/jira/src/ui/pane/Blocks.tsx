@@ -110,6 +110,7 @@ export function WorklogFields({
   comment,
   onChange,
   disabled,
+  noComment,
 }: {
   /** What the fields are of, for their names: "ABC-1". */
   label: string;
@@ -118,6 +119,8 @@ export function WorklogFields({
   comment: string;
   onChange: (next: { time: string; date: string; comment: string }) => void;
   disabled?: boolean;
+  /** The site's server takes no comment with a worklog: no field for one. */
+  noComment?: boolean;
 }) {
   return (
     <div className="jira-worklog-fields">
@@ -136,14 +139,18 @@ export function WorklogFields({
         disabled={disabled}
         onChange={(e) => onChange({ time, date: e.target.value, comment })}
       />
-      <input
-        aria-label={`Comment on the work on ${label}`}
-        className="jira-comment"
-        value={comment}
-        placeholder="What was done (optional)"
-        disabled={disabled}
-        onChange={(e) => onChange({ time, date, comment: e.target.value })}
-      />
+      {noComment ? (
+        <span className="hint">No comment: this site&apos;s MCP server logs the time without one.</span>
+      ) : (
+        <input
+          aria-label={`Comment on the work on ${label}`}
+          className="jira-comment"
+          value={comment}
+          placeholder="What was done (optional)"
+          disabled={disabled}
+          onChange={(e) => onChange({ time, date, comment: e.target.value })}
+        />
+      )}
     </div>
   );
 }
@@ -270,7 +277,7 @@ export function IssueView({ block }: { block: IssueBlock }) {
             void save(form);
           }}
         >
-          <WorklogFields label={issue.key} {...form} onChange={setForm} disabled={busy !== null} />
+          <WorklogFields label={issue.key} {...form} onChange={setForm} disabled={busy !== null} noComment={can.comment === false} />
           <button className="btn btn-secondary" type="submit" disabled={busy !== null || !form.time.trim()}>
             {busy === "log" ? "Logging…" : `Log on ${issue.key}`}
           </button>
@@ -312,7 +319,7 @@ export function ProposalView({ block }: { block: ProposalBlock }) {
         </p>
       )}
       {action === "delete" ? null : open ? (
-        <WorklogFields label={draft.key} {...fields} onChange={setFields} disabled={busy !== null} />
+        <WorklogFields label={draft.key} {...fields} onChange={setFields} disabled={busy !== null} noComment={block.noComment === true} />
       ) : (
         <p>
           {draft.time} on {draft.date}

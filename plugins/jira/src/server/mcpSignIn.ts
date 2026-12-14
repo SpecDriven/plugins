@@ -20,6 +20,7 @@ import type { AddressInfo } from "node:net";
 import { JiraError } from "./errors";
 import { MCP_TIMEOUT_MS, logged, mcpClient, mcpFailure, mcpTools, needsSignIn } from "./mcp";
 import { forgetMcpTokens, mcpAuthProvider } from "./mcpAuth";
+import type { McpTool } from "./mcpIssue";
 import type { McpServer } from "./mcpServers";
 
 /** How long a sign-in waits for the browser to come back. */
@@ -42,13 +43,18 @@ interface Waiting {
 /** The sign-ins waiting, by the state each sent with the browser. */
 const waiting = new Map<string, Waiting>();
 
-/** What is known of a server since the app started, by its url: its tools' names, or why the last sign-in failed. */
-const known = new Map<string, { tools?: string[]; error?: string }>();
+/** What is known of a server since the app started, by its url: its tools, or why the last sign-in failed. */
+const known = new Map<string, { tools?: McpTool[]; error?: string }>();
 
-/** What Settings shows of a server beyond what is kept. */
-export function mcpSignInState(url: string): { page?: string; tools?: string[]; error?: string } {
+/**
+ * What Settings shows of a server beyond what is kept: its tools' names —
+ * and, for finding the one for a job, the tools as the server listed them,
+ * each with the arguments it takes.
+ */
+export function mcpSignInState(url: string): { page?: string; tools?: string[]; listed?: McpTool[]; error?: string } {
   const flow = [...waiting.values()].find((w) => w.server.url === url);
-  return { ...(flow ? { page: flow.page } : {}), ...known.get(url) };
+  const { tools, error } = known.get(url) ?? {};
+  return { ...(flow ? { page: flow.page } : {}), ...(tools ? { tools: tools.map((t) => t.name), listed: tools } : {}), ...(error ? { error } : {}) };
 }
 
 /** Stop waiting for a server's sign-in, and forget what was learnt of it. */
@@ -78,7 +84,7 @@ export async function connectMcp(server: McpServer, appOrigin: string | null): P
   try {
     const tools = await mcpTools(server);
     known.set(server.url, { tools });
-    return { tools };
+    return { tools: tools.map((t) => t.name) };
   } catch (e) {
     if (!needsSignIn(e)) throw e;
   }
@@ -106,7 +112,7 @@ export async function connectMcp(server: McpServer, appOrigin: string | null): P
     listener?.close();
     const tools = await mcpTools(server);
     known.set(server.url, { tools });
-    return { tools };
+    return { tools: tools.map((t) => t.name) };
   }
   // The page is the server's word, and the browser is told to open it: a web page, nothing else.
   if (page.protocol !== "https:" && page.protocol !== "http:") {
@@ -214,6 +220,6 @@ async function listen(): Promise<{ redirectUrl: string; close(): void }> {
 }
 
 /** Note a server's tools, learnt while it was asked for something else. */
-export function noteMcpTools(url: string, tools: string[]): void {
+export function noteMcpTools(url: string, tools: McpTool[]): void {
   known.set(url, { tools });
 }

@@ -159,6 +159,17 @@ describe("An issue shows its hours, its sub-tasks' and its worklogs", () => {
     expect(html(<BlockView block={{ ...issue(), worklogs: null }} />)).toContain("no tool that lists worklogs");
   });
 
+  test("the form has no comment field where the site's server takes none with a worklog, and says so", () => {
+    const markup = html(<BlockView block={issue({ ...ALL, edit: false, remove: false, comment: false })} />);
+    expect(markup).toContain('aria-label="Time spent on ABC-1"');
+    expect(markup).not.toContain('aria-label="Comment on the work on ABC-1"');
+    expect(markup).toContain("logs the time without one");
+    // A view kept by an earlier version says nothing of comments: the field is there.
+    expect(html(<BlockView block={issue(ALL)} />)).toContain('aria-label="Comment on the work on ABC-1"');
+    // And a card the chat proposed for such a site has none either.
+    expect(html(<BlockView block={proposal({ noComment: true, draft: { site: SITE, key: "ABC-3", time: "2h", date: "2026-12-11", comment: "" } })} />)).not.toContain("Comment on the work");
+  });
+
   test("Time is typed as hours and minutes: the form says what is wrong before the plugin is asked", () => {
     expect(draftProblem("1h 30m", "2026-12-11")).toBeNull();
     expect(draftProblem("2d", "2026-12-11")).toBeTruthy();

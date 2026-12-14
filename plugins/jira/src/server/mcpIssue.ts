@@ -5,8 +5,9 @@
 // import's agent reads. Pure — no call is made here. Servers differ in what
 // they name the tool and its argument (`jira_get_issue` with `issue_key`,
 // `getJiraIssue` with `issueIdOrKey`, …) and in what they answer (markdown,
-// a trimmed JSON object, Jira's own REST JSON), so each is recognised by
-// shape rather than by one server's names.
+// a trimmed JSON object, Jira's own REST JSON — some wrapped in one field:
+// "An answer a server wraps is read as what is inside"), so each is
+// recognised by shape rather than by one server's names.
 
 /** A tool as the server lists it: its name and the arguments it takes. */
 export interface McpTool {
@@ -94,22 +95,46 @@ export function resultWords(result: McpToolResult): string {
     .join("\n\n");
 }
 
+/** Text that is JSON — an object or a list — as what it says; anything else as the words it is. */
+function parsed(words: string): unknown {
+  if (/^\s*[[{]/.test(words)) {
+    try {
+      return JSON.parse(words) as unknown;
+    } catch {
+      // Not JSON after all: the words as they are.
+    }
+  }
+  return words;
+}
+
+/**
+ * What a tool answered, as a value: its structured content, else its words
+ * — read as JSON where they are JSON. A server built on FastMCP hands a
+ * tool's text over wrapped in one field, `{"result": "…"}`: that is read as
+ * what is inside it.
+ */
+export function resultValue(result: McpToolResult): unknown {
+  const structured = result.structuredContent;
+  if (structured && typeof structured === "object") {
+    const keys = Object.keys(structured);
+    if (!Array.isArray(structured) && keys.length === 1 && keys[0] === "result") {
+      const inner = (structured as { result: unknown }).result;
+      return typeof inner === "string" ? parsed(inner.trim()) : inner;
+    }
+    return structured;
+  }
+  return parsed(resultWords(result));
+}
+
 /**
  * What a tool answered, as the text the import reads: JSON — the answer's
  * structured content, or text that parses as an object or a list — as an
  * outline, anything else as the words it is. Empty when it answered nothing.
  */
 export function resultText(result: McpToolResult): string {
-  const words = resultWords(result);
-  if (result.structuredContent && typeof result.structuredContent === "object") return outline(result.structuredContent);
-  if (/^[[{]/.test(words)) {
-    try {
-      return outline(JSON.parse(words));
-    } catch {
-      // Not JSON after all: the words as they are.
-    }
-  }
-  return words;
+  const value = resultValue(result);
+  if (value && typeof value === "object") return outline(value);
+  return typeof value === "string" ? value : value === null || value === undefined ? "" : String(value);
 }
 
 // --- JSON as an outline ------------------------------------------------------------
