@@ -131,6 +131,20 @@ test("an AFK watcher that sees nobody fails the check: every day would read empt
   expect((await look()).ok).toBe(true);
 });
 
+test("an AFK watcher that sees nobody while the window in front keeps changing is stuck, and the check passes", async () => {
+  // Found on macOS 27: the idle time the AFK watcher reads stopped moving six days back.
+  aw.presence = [stretch("afk", -100, 518_971), stretch("not-afk", 518_971, 0)];
+  aw.stored = [event(10, 8, "host.ts", "Code"), event(30, 20, "Inbox", "Mail"), event(60, 30, "docs", "Firefox")];
+  const stuck = await look("darwin");
+  expect(stuck.ok).toBe(true);
+  expect(stuck.checks[5]!.label).toBe(
+    "The AFK watcher has seen nobody since 6 days ago, while the window in front keeps changing: it is stuck, so a day counts every window that was in front, except the lock screen.",
+  );
+  // The lock screen changing its title is nobody at the keyboard.
+  aw.stored = [event(10, 8, "host.ts", "Code"), event(30, 20, "Login", "loginwindow"), event(60, 30, "loginwindow", "loginwindow")];
+  expect((await look()).checks[5]!.ok).toBe(false);
+});
+
 test("events that are not events are passed over", async () => {
   aw.stored = [{ nonsense: true }, null, event(10, 5, "host.ts")] as unknown as FakeActivityWatch["stored"];
   expect((await look()).ok).toBe(true);

@@ -36,7 +36,7 @@ import {
   type Plugin,
   type RouteRegistry,
 } from "@specdriven/host";
-import { isDay, type Day, type DayReport, type InferStep, type Status, type TimeSettings } from "./shared";
+import { isDay, type AfkUse, type Day, type DayReport, type InferStep, type Status, type TimelineSpan, type TimeSettings } from "./shared";
 import { activityKey, listActivities, type Listed } from "./server/activities";
 import { awDay, awSource } from "./server/activitywatch";
 import { UpstreamError } from "./server/http";
@@ -50,6 +50,12 @@ import { readTasks, type TaskInfo } from "./server/tasks";
 import { validate } from "./server/validate";
 
 export const ROUTE = "/api/time-tracking";
+
+/** A day's activities, listed, and what the report draws besides. */
+interface Recorded {
+  listed: Listed;
+  recorded: { timeline: TimelineSpan[]; afk: AfkUse };
+}
 
 /** Something the request asks for that is not there to give: answered with 409. */
 class NotReadyError extends Error {}
@@ -113,9 +119,11 @@ const plugin: Plugin<Context, HostConfig> = {
     const addDay = (method: string, pattern: string, work: DirWork) =>
       add(method, pattern, async (req, params) => data.withDir((dir, request, p) => work(dir, request, p))(req, params));
 
-    /** A day's activities as ActivityWatch has them now. */
-    const activitiesOn = async (day: Day, s: TimeSettings): Promise<Listed> =>
-      listActivities(await awDay(s.activityWatchUrl, await awSource(s.activityWatchUrl), day), s.minSeconds);
+    /** A day's activities as ActivityWatch has them now, and its timeline. */
+    const activitiesOn = async (day: Day, s: TimeSettings): Promise<Recorded> => {
+      const { activities, timeline, afk } = await awDay(s.activityWatchUrl, await awSource(s.activityWatchUrl), day);
+      return { listed: listActivities(activities, s.minSeconds), recorded: { timeline, afk } };
+    };
 
     const report = async (dir: string, req: Request, day: Day, known?: { links?: DayLinks; tasks?: TaskInfo[] | null }): Promise<DayReport> => {
       const s = await settings();
@@ -124,7 +132,7 @@ const plugin: Plugin<Context, HostConfig> = {
         known?.links ?? dayLinks(dir, day),
         known?.tasks !== undefined ? known.tasks : readTasks(routes, req, dir),
       ]);
-      return buildReport(day, activities, links, tasks);
+      return buildReport(day, activities.listed, links, tasks, activities.recorded);
     };
 
     // Whether each server answers, and with what: asked together, and a
@@ -195,12 +203,12 @@ const plugin: Plugin<Context, HostConfig> = {
       const tasks = await readTasks(routes, req, dir);
       if (tasks === null) throw new NotReadyError("Tasks is switched off. Switch it on in Settings → Plugins to link activities to tasks.");
       if (tasks.length === 0) throw new NotReadyError("There are no tasks to link to yet. Add one on the Tasks tab.");
-      const activities = await activitiesOn(day, s);
+      const { listed: activities, recorded } = await activitiesOn(day, s);
       const links = await dayLinks(dir, day);
       const batch = activities.listed.filter((a) => !links[activityKey(a)]).slice(0, BATCH_SIZE);
       // Nothing left to decide: the model is not asked, and need not be there.
       if (batch.length === 0) {
-        const step: InferStep = { report: buildReport(day, activities, links, tasks), decided: 0 };
+        const step: InferStep = { report: buildReport(day, activities, links, tasks, recorded), decided: 0 };
         return json(step);
       }
       const model = chooseModel(await lmModels(s.lmStudioUrl), s.model);
@@ -218,7 +226,7 @@ const plugin: Plugin<Context, HostConfig> = {
         decided[key] = { task: decision.task, source: "inferred", model, ...(decision.reason ? { reason: decision.reason } : {}) };
       }
       const kept = await putLinks(dir, day, decided, { keepManual: true });
-      const step: InferStep = { report: buildReport(day, activities, kept, tasks), decided: decisions.size, model };
+      const step: InferStep = { report: buildReport(day, activities, kept, tasks, recorded), decided: decisions.size, model };
       return json(step);
     });
 

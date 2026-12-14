@@ -15,7 +15,8 @@ Everything runs on your computer: ActivityWatch, LM Studio and the links.
 ## What it adds to the app
 
 - A **Time tracking** tab. The sidebar lists the days, today first; a dot marks a day that holds links. The pane of a day shows:
-  - the time at the computer (time away from the keyboard left out), how much of it is linked to tasks, and how much is not;
+  - a **timeline** of the day: which app was in front when, one colour per app, from the first counted minute to the last. Hover a stretch for its time, its app and its window title;
+  - the time at the computer (time away from the keyboard and the lock screen left out), how much of it is linked to tasks, and how much is not;
   - **Time per task**: each task's time that day, beside its estimate when it has one, with a link to the task;
   - **Activities**: each app and window title with its time and a picker holding its task. A mark beside the picker means the model chose it; hover it for the model's reason.
 - **Link to tasks** asks the model about the activities nobody has decided on yet, twelve per call, longest first. The day fills in as it goes; **Stop** keeps what was decided so far.
@@ -54,7 +55,9 @@ Where ActivityWatch does not answer, the day's pane has an **Install ActivityWat
    - so has its AFK watcher;
    - the window in front was recorded in the last three minutes;
    - those records carry window titles. On macOS they do not until ActivityWatch has the Accessibility permission, and the failed line says where to give it;
-   - the AFK watcher saw somebody at the keyboard in the last three minutes. Time away is left out of a day, so a watcher that sees nobody leaves every day empty.
+   - the AFK watcher saw somebody at the keyboard in the last three minutes. Time away is left out of a day, so a watcher that sees nobody leaves every day empty. A watcher that sees nobody while the window in front keeps changing is stuck, and the check passes and says so (see below).
+
+**A stuck AFK watcher.** On macOS 27 the idle time the AFK watcher reads can stop moving, and the watcher then says nobody has been at the keyboard for days while windows keep changing. A day whose AFK watcher saw nobody at all, while at least three different windows came to the front, is read without it: every window that was in front counts, except the lock screen, and the day says so above its timeline.
 
 The day appears as soon as it can be read; a check that still fails stays above it until it passes. **Check ActivityWatch** runs the same checks once, whenever you like, for an ActivityWatch you installed yourself too.
 

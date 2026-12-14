@@ -903,6 +903,164 @@ a.tt-task-name:hover {
 .tt-setup-row .tt-check-hint {
   font-size: 0.6875rem;
 }
+
+/* ---- The timeline ----
+   The categorical palette in its fixed order, each step chosen for its
+   theme's surface (light-dark, as the app's own tokens are). Light mode's
+   orange, aqua, yellow and pink sit under 3:1 on white, so a colour never
+   names an app alone: the legend names every one, hovering says it too. */
+
+.tt-timeline {
+  --tt-c1: light-dark(#257de0, #338ced);
+  --tt-c2: light-dark(#f47230, #e76624);
+  --tt-c3: light-dark(#00b894, #00a888);
+  --tt-c4: light-dark(#f2a600, #d28e05);
+  --tt-c5: light-dark(#ee7fac, #e24d8b);
+  --tt-c6: light-dark(#008a17, #0aac23);
+  --tt-c7: light-dark(#6a4ce2, #9887ef);
+  --tt-other: light-dark(#b4b8bf, #5a5d63);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.tt-track {
+  position: relative;
+  height: 2rem;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: crosshair;
+}
+
+.tt-span {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  min-width: 1px;
+  border-radius: 2px;
+  /* A hair of surface between two stretches that touch. */
+  box-shadow: inset -1px 0 0 var(--surface-1);
+}
+
+.tt-span-hover {
+  top: 0;
+  bottom: 0;
+  box-shadow: 0 0 0 2px var(--surface-0);
+  z-index: 1;
+}
+
+[data-slot="1"] { background: var(--tt-c1); }
+[data-slot="2"] { background: var(--tt-c2); }
+[data-slot="3"] { background: var(--tt-c3); }
+[data-slot="4"] { background: var(--tt-c4); }
+[data-slot="5"] { background: var(--tt-c5); }
+[data-slot="6"] { background: var(--tt-c6); }
+[data-slot="7"] { background: var(--tt-c7); }
+[data-slot="other"] { background: var(--tt-other); }
+
+.tt-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 12rem;
+  max-width: 24rem;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.75rem;
+  color: var(--text-1);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  transform: translateX(-0.75rem);
+}
+
+.tt-tip-left {
+  transform: translateX(calc(-100% + 0.75rem));
+}
+
+.tt-tip-time {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-tip-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 500;
+}
+
+.tt-tip-title {
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.tt-ticks {
+  position: relative;
+  height: 1rem;
+  font-size: 0.68rem;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-ticks > span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.tt-ticks > span:first-child {
+  transform: none;
+}
+
+.tt-ticks > span:last-child {
+  transform: translateX(-100%);
+}
+
+.tt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.tt-legend > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.tt-legend-app {
+  color: var(--text-1);
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tt-legend-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-swatch {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+}
 `;
 
 // specdriven-shim:@specdriven/client
@@ -1425,6 +1583,157 @@ function ActivityWatchSetup({ onReady }) {
   });
 }
 
+// plugins/time-tracking/src/ui/Timeline.tsx
+var COLOURED_APPS = 7;
+var OTHER = "Other";
+var HOUR = 3600000;
+var two2 = (n) => String(n).padStart(2, "0");
+function clock(ms) {
+  const d = new Date(ms);
+  return `${two2(d.getHours())}:${two2(d.getMinutes())}`;
+}
+function appTotals(spans) {
+  const totals = new Map;
+  for (const s of spans)
+    totals.set(s.app, (totals.get(s.app) ?? 0) + (s.end - s.start) / 1000);
+  return [...totals].map(([app, seconds]) => ({ app, seconds })).sort((a, b) => b.seconds - a.seconds || a.app.localeCompare(b.app));
+}
+function timelineRange(spans) {
+  if (spans.length === 0)
+    return null;
+  const first = new Date(Math.min(...spans.map((s) => s.start)));
+  first.setMinutes(0, 0, 0);
+  const last = new Date(Math.max(...spans.map((s) => s.end)));
+  if (last.getMinutes() !== 0 || last.getSeconds() !== 0 || last.getMilliseconds() !== 0) {
+    last.setMinutes(0, 0, 0);
+    last.setTime(last.getTime() + HOUR);
+  }
+  const from = first.getTime();
+  const to = Math.max(last.getTime(), from + HOUR);
+  const hours = Math.round((to - from) / HOUR);
+  const step = hours <= 12 ? 1 : hours <= 24 ? 2 : 3;
+  const ticks = [];
+  for (let h = 0;h <= hours; h += step)
+    ticks.push(from + h * HOUR);
+  return { from, to, ticks };
+}
+function Timeline({ spans }) {
+  const [hover, setHover] = useState(null);
+  const range = timelineRange(spans);
+  if (!range)
+    return null;
+  const totals = appTotals(spans);
+  const coloured = totals.slice(0, COLOURED_APPS).map((t) => t.app);
+  const slot = (app) => {
+    const i = coloured.indexOf(app);
+    return i === -1 ? "other" : String(i + 1);
+  };
+  const others = totals.slice(COLOURED_APPS);
+  const legend = [
+    ...totals.slice(0, COLOURED_APPS).map((t) => ({ ...t, slot: slot(t.app) })),
+    ...others.length > 0 ? [{ app: others.length === 1 ? others[0].app : `${OTHER} (${others.length} apps)`, seconds: others.reduce((s, t) => s + t.seconds, 0), slot: "other" }] : []
+  ];
+  const width = range.to - range.from;
+  const pos = (ms) => (ms - range.from) / width * 100;
+  const track = (e) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const x = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
+    const at = range.from + x * width;
+    const slack = 4 / box.width * width;
+    let best = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const s of spans) {
+      const distance = at < s.start ? s.start - at : at > s.end ? at - s.end : 0;
+      if (distance < bestDistance) {
+        best = s;
+        bestDistance = distance;
+      }
+    }
+    setHover(best && bestDistance <= slack ? { span: best, x } : null);
+  };
+  return /* @__PURE__ */ jsxs("section", {
+    className: "tt-timeline",
+    "aria-label": "Timeline",
+    children: [
+      /* @__PURE__ */ jsxs("div", {
+        className: "tt-track",
+        role: "img",
+        "aria-label": `From ${clock(range.from)} to ${clock(range.to)}: ${legend.map((l) => `${l.app} ${formatDuration(l.seconds)}`).join(", ")}`,
+        onMouseMove: track,
+        onMouseLeave: () => setHover(null),
+        children: [
+          spans.map((s) => /* @__PURE__ */ jsx("span", {
+            className: `tt-span${hover?.span === s ? " tt-span-hover" : ""}`,
+            "data-slot": slot(s.app),
+            style: { left: `${pos(s.start)}%`, width: `${Math.max(0, pos(s.end) - pos(s.start))}%` }
+          }, s.start)),
+          hover && /* @__PURE__ */ jsxs("div", {
+            className: `tt-tip${hover.x > 0.6 ? " tt-tip-left" : ""}`,
+            role: "tooltip",
+            style: { left: `${hover.x * 100}%` },
+            children: [
+              /* @__PURE__ */ jsxs("span", {
+                className: "tt-tip-time",
+                children: [
+                  clock(hover.span.start),
+                  "–",
+                  clock(hover.span.end),
+                  " · ",
+                  formatDuration((hover.span.end - hover.span.start) / 1000)
+                ]
+              }),
+              /* @__PURE__ */ jsxs("span", {
+                className: "tt-tip-app",
+                children: [
+                  /* @__PURE__ */ jsx("span", {
+                    className: "tt-swatch",
+                    "data-slot": slot(hover.span.app),
+                    "aria-hidden": "true"
+                  }),
+                  hover.span.app
+                ]
+              }),
+              hover.span.title && /* @__PURE__ */ jsx("span", {
+                className: "tt-tip-title",
+                children: hover.span.title
+              })
+            ]
+          })
+        ]
+      }),
+      /* @__PURE__ */ jsx("div", {
+        className: "tt-ticks",
+        "aria-hidden": "true",
+        children: range.ticks.map((t) => /* @__PURE__ */ jsx("span", {
+          style: { left: `${pos(t)}%` },
+          children: clock(t)
+        }, t))
+      }),
+      /* @__PURE__ */ jsx("ul", {
+        className: "tt-legend",
+        "aria-label": "Apps",
+        children: legend.map((l) => /* @__PURE__ */ jsxs("li", {
+          children: [
+            /* @__PURE__ */ jsx("span", {
+              className: "tt-swatch",
+              "data-slot": l.slot,
+              "aria-hidden": "true"
+            }),
+            /* @__PURE__ */ jsx("span", {
+              className: "tt-legend-app",
+              children: l.app
+            }),
+            /* @__PURE__ */ jsx("span", {
+              className: "tt-legend-time",
+              children: formatDuration(l.seconds)
+            })
+          ]
+        }, l.app))
+      })
+    ]
+  });
+}
+
 // plugins/time-tracking/src/ui/TimePane.tsx
 var TITLE = "Time tracking";
 var RECENT_DAYS = 14;
@@ -1571,6 +1880,7 @@ function TaskTotals({ tasks, total }) {
     }, task.fileName))
   });
 }
+var AFK_STUCK_NOTE = "ActivityWatch’s AFK watcher saw nobody at the keyboard all day while the window in front kept changing, so it is stuck and was left out: the day counts every window that was in front, except the lock screen.";
 function linkingNote(report, status) {
   if (!report.tasksOn)
     return "Tasks is switched off. Switch it on in Settings → Plugins to link activities to tasks.";
@@ -1592,6 +1902,13 @@ function DayBody({ report, status, busy }) {
   }
   return /* @__PURE__ */ jsxs(Fragment2, {
     children: [
+      report.afk === "stuck" && /* @__PURE__ */ jsx("p", {
+        className: "hint tt-afk-note",
+        children: AFK_STUCK_NOTE
+      }),
+      /* @__PURE__ */ jsx(Timeline, {
+        spans: report.timeline
+      }),
       /* @__PURE__ */ jsxs("section", {
         className: "tt-stats",
         "aria-label": "The day",
@@ -2270,5 +2587,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=FAAEED12B83E38CB64756E2164756E21
+//# debugId=75646CD43AD7D40964756E2164756E21
 //# sourceMappingURL=client.js.map

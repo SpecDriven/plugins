@@ -28,8 +28,10 @@ export interface AwStoredEvent extends AwEvent {
 
 export interface FakeActivityWatch {
   url: string;
-  /** What the day's query answers; set by the test. */
+  /** The day's window events, laid end to end from 09:00 on the day asked; set by the test. */
   events: AwEvent[];
+  /** The AFK watcher saw nobody that day: the query's `present` is empty. */
+  away: boolean;
   /** The buckets the server lists, by id. */
   buckets: Record<string, { id: string; type: string; client: string; hostname: string }>;
   /** Every query body received. */
@@ -47,6 +49,7 @@ export function fakeActivityWatch(events: AwEvent[] = []): FakeActivityWatch {
   const fake: FakeActivityWatch = {
     url: "",
     events,
+    away: false,
     buckets: {
       [`aw-watcher-window_${HOSTNAME}`]: { id: `aw-watcher-window_${HOSTNAME}`, type: "currentwindow", client: "aw-watcher-window", hostname: HOSTNAME },
       [`aw-watcher-afk_${HOSTNAME}`]: { id: `aw-watcher-afk_${HOSTNAME}`, type: "afkstatus", client: "aw-watcher-afk", hostname: HOSTNAME },
@@ -64,8 +67,17 @@ export function fakeActivityWatch(events: AwEvent[] = []): FakeActivityWatch {
       if (pathname === "/api/0/info") return Response.json({ hostname: HOSTNAME, version: "v0.13.2", testing: false, device_id: "x" });
       if (pathname === "/api/0/buckets/") return Response.json(fake.buckets);
       if (pathname === "/api/0/query/" && req.method === "POST") {
-        fake.queries.push((await req.json()) as FakeActivityWatch["queries"][number]);
-        return Response.json([fake.events]);
+        const body = (await req.json()) as FakeActivityWatch["queries"][number];
+        fake.queries.push(body);
+        const from = Date.parse(body.timeperiods[0]!.split("/")[0]!) + 9 * 3600_000;
+        let at = from;
+        const window = fake.events.map((e) => {
+          const placed = { timestamp: new Date(at).toISOString(), ...e };
+          at += e.duration * 1000;
+          return placed;
+        });
+        const withAfk = body.query.some((line) => line.startsWith("present = "));
+        return Response.json([{ window, ...(withAfk ? { present: fake.away ? [] : window } : {}) }]);
       }
       const listed = /^\/api\/0\/buckets\/([^/]+)\/events$/.exec(pathname);
       const bucket = listed ? fake.buckets[decodeURIComponent(listed[1]!)] : undefined;

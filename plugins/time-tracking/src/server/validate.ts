@@ -16,8 +16,9 @@
 // Only read: GET /api/0/buckets/<id>/events?limit=N, newest events.
 
 import type { Check, Validation } from "../shared";
-import { awSource, type AwSource } from "./activitywatch";
+import { LOCK_SCREEN_APPS, awSource, type AwSource } from "./activitywatch";
 import { fetchJson } from "./http";
+import { WINDOWS_FOR_SOMEBODY } from "./timeline";
 
 /** How old the newest window event may be for ActivityWatch to count as recording. */
 export const RECENT_MS = 3 * 60_000;
@@ -31,6 +32,7 @@ interface WindowEvent {
   /** When the event ended, in epoch milliseconds. */
   end: number;
   title: string;
+  app: string;
   /** The AFK watcher's word for the stretch: `not-afk` or `afk`. */
   status: string;
 }
@@ -39,7 +41,7 @@ function eventsOf(answer: unknown): WindowEvent[] {
   if (!Array.isArray(answer)) return [];
   return answer.flatMap((raw: unknown) => {
     if (!raw || typeof raw !== "object") return [];
-    const e = raw as { timestamp?: unknown; duration?: unknown; data?: { title?: unknown; status?: unknown } | null };
+    const e = raw as { timestamp?: unknown; duration?: unknown; data?: { title?: unknown; app?: unknown; status?: unknown } | null };
     const start = typeof e.timestamp === "string" ? Date.parse(e.timestamp) : Number.NaN;
     if (!Number.isFinite(start)) return [];
     const seconds = typeof e.duration === "number" && Number.isFinite(e.duration) ? e.duration : 0;
@@ -47,6 +49,7 @@ function eventsOf(answer: unknown): WindowEvent[] {
       {
         end: start + seconds * 1000,
         title: typeof e.data?.title === "string" ? e.data.title.trim() : "",
+        app: typeof e.data?.app === "string" ? e.data.app : "",
         status: typeof e.data?.status === "string" ? e.data.status : "",
       },
     ];
@@ -177,6 +180,15 @@ export async function validate(base: string, options: ValidateOptions = {}): Pro
     }
     const seen = stretches.filter((e) => e.status === "not-afk").reduce((latest, e) => Math.max(latest, e.end), Number.NEGATIVE_INFINITY);
     if (now - seen <= RECENT_MS) return { id: "present", ok: true, label: `Somebody was seen at the keyboard ${ago(now - seen)}.` };
+    // Nobody seen, yet the window in front keeps changing: the AFK watcher is stuck, and a day is read without it (timeline.ts).
+    const windows = new Set(events.filter((e) => e.title && !LOCK_SCREEN_APPS.includes(e.app)).map((e) => JSON.stringify([e.app, e.title])));
+    if (age <= RECENT_MS && windows.size >= WINDOWS_FOR_SOMEBODY) {
+      return {
+        id: "present",
+        ok: true,
+        label: `The AFK watcher has seen nobody ${Number.isFinite(seen) ? `since ${ago(now - seen)}` : "yet"}, while the window in front keeps changing: it is stuck, so a day counts every window that was in front, except the lock screen.`,
+      };
+    }
     return {
       id: "present",
       ok: false,
