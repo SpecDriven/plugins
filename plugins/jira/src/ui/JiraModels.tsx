@@ -193,8 +193,8 @@ export function JiraModels({ models, onChange }: { models: AssistantModel[]; onC
       </div>
       {!onThisDevice(baseUrl) && <span className="hint jira-model-remote">{REMOTE_NOTICE}</span>}
       <span className="hint">
-        The model must call tools: press Check once it is added. It only asks the plugin for views and proposes worklogs — it never writes
-        to Jira. A key is kept on this device only.
+        The model must call tools: press Check once it is added. It only asks the plugin for views and proposes worklogs and changes to
+        an issue — it never writes to Jira. A key is kept on this device only.
       </span>
       {status && <p className="error">{status}</p>}
     </div>

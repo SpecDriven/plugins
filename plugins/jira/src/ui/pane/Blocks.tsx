@@ -1,14 +1,14 @@
 // The views of the Jira pane (specs/jira-integration/jira-pane.feature.md):
 // a list of issues with their logged hours, an issue with its sub-tasks,
-// its worklogs and the form that logs more, a worklog the model proposed —
-// written only when its button is pressed — and a note. Each shows what the
-// plugin's host half read from Jira; a kind this version does not know is
-// one quiet line.
+// its worklogs and the form that logs more, a worklog the model proposed
+// and a change to an issue it proposed — each written only when its button
+// is pressed — and a note. Each shows what the plugin's host half read from
+// Jira; a kind this version does not know is one quiet line.
 
 import { useState } from "react";
 import { FailureLine } from "@specdriven/client";
 import { dayOf, dayStarted, readDay, readDuration, sayDuration } from "../../pane/duration";
-import type { Block, Failure, IssueBlock, IssueRow, IssuesBlock, NoteBlock, ProposalBlock, Worklog, WorklogDraft } from "../../pane/protocol";
+import type { Block, ChangeBlock, ChangeValue, Failure, IssueBlock, IssueRow, IssuesBlock, NoteBlock, ProposalBlock, Worklog, WorklogDraft } from "../../pane/protocol";
 import { confirmProposal, deleteWorklog, dismissProposal, openIssue, saveWorklog, type Outcome } from "./store";
 
 /** A logged time as a cell shows it: "—" where the site gave none. */
@@ -351,6 +351,90 @@ export function ProposalView({ block }: { block: ProposalBlock }) {
   );
 }
 
+/** What a change's card holds, checked before the plugin is asked: JSON that is JSON, and something left to change. */
+export function changeProblem(changes: ChangeValue[], values: Record<string, string>): string | null {
+  const left = changes.filter((c) => (values[c.name] ?? "").trim());
+  if (left.length === 0) return "Nothing is left to change — dismiss the card instead.";
+  for (const c of left) {
+    if (!c.json) continue;
+    try {
+      JSON.parse(values[c.name]!);
+    } catch (e) {
+      return `${c.name} is not JSON: ${(e as Error).message}`;
+    }
+  }
+  return null;
+}
+
+/** The lines a value takes in its field, within reason. */
+const rowsOf = (value: string) => Math.min(12, Math.max(1, value.split("\n").length));
+
+/**
+ * "An issue is changed only when confirmed": the model's card — each thing
+ * the site's tool that changes an issue would be handed, by the tool's own
+ * name for it, the user's to change — and its two buttons.
+ */
+export function ChangeView({ block }: { block: ChangeBlock }) {
+  const { busy, problem, setProblem, act } = useAct();
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(block.changes.map((c) => [c.name, c.value])));
+  const open = block.state === "open";
+  const confirm = () => {
+    const wrong = changeProblem(block.changes, values);
+    if (wrong) return setProblem({ error: wrong });
+    void act("confirm", () => confirmProposal(block.id, { changes: values }));
+  };
+  const title = `Change ${block.key}`;
+  return (
+    <section className={`jira-block jira-proposal jira-proposal-${block.state}`} aria-label={title}>
+      <h3>{title}</h3>
+      <p className="hint">{block.summary}</p>
+      <dl className="jira-change">
+        {block.changes.map((c) => (
+          <div key={c.name}>
+            <dt>{c.name}</dt>
+            <dd>
+              {open ? (
+                <textarea
+                  aria-label={`${c.name} of the change to ${block.key}`}
+                  className={c.json ? "jira-change-json" : undefined}
+                  rows={rowsOf(values[c.name] ?? "")}
+                  spellCheck={!c.json}
+                  value={values[c.name] ?? ""}
+                  disabled={busy !== null}
+                  onChange={(e) => setValues({ ...values, [c.name]: e.target.value })}
+                />
+              ) : (
+                <pre className={c.json ? "jira-change-json" : undefined}>{c.value}</pre>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {open ? (
+        <div className="jira-proposal-buttons">
+          <button className="btn btn-primary" disabled={busy !== null} onClick={confirm}>
+            {busy === "confirm" ? "Writing…" : "Change in Jira"}
+          </button>
+          <button className="link" disabled={busy !== null} onClick={() => void act("dismiss", () => dismissProposal(block.id))}>
+            Dismiss
+          </button>
+          <span className="hint">Nothing is written until you press the button.</span>
+        </div>
+      ) : (
+        <p className="jira-proposal-state">
+          {block.state === "done"
+            ? `${block.result ?? "Written"}.`
+            : block.state === "dismissed"
+              ? "Dismissed — nothing was written."
+              : "Expired when the app restarted — nothing was written. Ask again."}
+        </p>
+      )}
+      <Refusal problem={problem} />
+      <Foot site={block.site} when={block.asOf} />
+    </section>
+  );
+}
+
 export function NoteView({ block }: { block: NoteBlock }) {
   if (block.tone === "error") return <FailureLine service="Jira" error={block.text} details={(block.details as Failure | undefined) ?? null} />;
   return <p className="jira-note">{block.text}</p>;
@@ -365,6 +449,8 @@ export function BlockView({ block }: { block: Block }) {
       return <IssueView block={block} />;
     case "proposal":
       return <ProposalView block={block} />;
+    case "change":
+      return <ChangeView block={block} />;
     case "note":
       return <NoteView block={block} />;
     default:

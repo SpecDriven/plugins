@@ -8,7 +8,9 @@
 // on FastMCP that hands every answer over as text wrapped in one field,
 // trims an issue to a few fields of its own naming, gives an issue's time
 // only in words and in its worklogs, and has no tool that only adds a
-// worklog — work is logged through the tool that updates an issue.
+// worklog — work is logged through the tool that updates an issue. That
+// tool also changes the issue: its fields, handed over as JSON in text, its
+// status and a comment; and a tool of this make finds a field by its name.
 
 import type { McpTool } from "../src/server/mcpIssue";
 
@@ -26,7 +28,18 @@ export interface StubIssue {
   status: string;
   parent?: string;
   worklogs: StubWorklog[];
+  /** What else the issue holds, by Jira's field ids — set by the tool that updates an issue. */
+  fields?: Record<string, unknown>;
 }
+
+/** The fields the server of the other make knows, as Jira lists them. */
+export const STUB_FIELDS = [
+  { id: "summary", name: "Summary", custom: false, schema: { type: "string" } },
+  { id: "labels", name: "Labels", custom: false, schema: { type: "array" } },
+  { id: "customfield_10100", name: "Epic Link", custom: true, schema: { type: "any", custom: "com.pyxis.greenhopper.jira:gh-epic-link" } },
+  { id: "customfield_10101", name: "Epic Name", custom: true, schema: { type: "string", custom: "com.pyxis.greenhopper.jira:gh-epic-label" } },
+  { id: "customfield_10200", name: "Story Points", custom: true, schema: { type: "number" } },
+];
 
 const s = (description = "") => ({ type: "string", description });
 
@@ -175,6 +188,8 @@ export function paneStub(): PaneStub {
       // Jira hands over the first twenty worklogs of an issue, with how many there are.
       ...(asked.includes("worklog") ? { worklog: { startAt: 0, maxResults: 20, total: issue.worklogs.length, worklogs: issue.worklogs.slice(0, 20) } } : {}),
       ...(asked.includes("timetracking") && own ? { timetracking: { original_estimate: "0h", remaining_estimate: "0h", time_spent: jiraWords(own) } } : {}),
+      // What the update tool set, where it was asked for by its id — or all of it.
+      ...Object.fromEntries(Object.entries(issue.fields ?? {}).filter(([id]) => asked.includes("*all") || asked.includes(id))),
     };
   };
   const answerWrapped = (call: { name: string; arguments: Record<string, unknown> }): unknown => {
@@ -205,11 +220,27 @@ export function paneStub(): PaneStub {
         });
       case "jira_update_issue": {
         if (!issue) return missing();
+        // Fields come as JSON written in text; an object is refused, as this make's validation does.
+        for (const given of [a.fields, a.additional_fields]) {
+          if (given === undefined) continue;
+          if (typeof given !== "string") return refuse("1 validation error for call[update_issue]\nfields\n  Input should be a valid string");
+          const { summary, ...rest } = JSON.parse(given) as Record<string, unknown>;
+          if (typeof summary === "string") issue.summary = summary;
+          issue.fields = { ...issue.fields, ...rest };
+        }
+        if (a.transition !== undefined) {
+          if (!["Open", "In Progress", "Done"].includes(String(a.transition))) return refuse(`Transition '${String(a.transition)}' is not available for ${issue.key}`);
+          issue.status = String(a.transition);
+        }
         if (a.comment !== undefined) stub.comments.push({ key: issue.key, body: String(a.comment) });
         if (a.worklog !== undefined) {
           issue.worklogs.push({ id: String(nextId++), author: ME, started: String(a.worklog_started ?? "2026-12-12T09:00:00.000+0000"), timeSpentSeconds: seconds(String(a.worklog)), comment: "" });
         }
         return wrap({ message: "Issue updated successfully", issue: { key: issue.key, summary: issue.summary } });
+      }
+      case "jira_search_fields": {
+        const keyword = String(a.keyword ?? "").toLowerCase();
+        return wrap(STUB_FIELDS.filter((f) => f.name.toLowerCase().includes(keyword)).slice(0, Number(a.limit ?? 10)));
       }
       case "jira_get_user_profile":
         return typeof a.user_identifier === "string" ? wrap({ success: true, user: { name: a.user_identifier } }) : refuse("1 validation error for call[get_user_profile]\nuser_identifier\n  Missing required argument");

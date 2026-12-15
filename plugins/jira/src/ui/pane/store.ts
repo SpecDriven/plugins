@@ -8,13 +8,13 @@ import { useSyncExternalStore } from "react";
 import type {
   AssistantModel,
   Block,
+  Card,
   ChatEvent,
   Failure,
   IssueBlock,
   IssuesBlock,
   PaneSite,
   PaneState,
-  ProposalBlock,
   ThreadItem,
   WorklogDraft,
 } from "../../pane/protocol";
@@ -190,10 +190,10 @@ export const deleteWorklog = (draft: WorklogDraft, blockId: string): Promise<Out
     void loadMine(draft.site);
   });
 
-/** The card's button: write what it holds, as changed on the card. */
-export const confirmProposal = (id: string, edits: { time: string; date: string; comment: string }): Promise<Outcome> =>
+/** The card's button: write what it holds, as changed on the card — a worklog's fields, or a change's values by their names. */
+export const confirmProposal = (id: string, edits: { time: string; date: string; comment: string } | { changes: Record<string, string> }): Promise<Outcome> =>
   doing(async () => {
-    const done = await call<{ proposal: ProposalBlock; issue: IssueBlock }>("POST", `/api/jira/pane/proposals/${encodeURIComponent(id)}`, edits);
+    const done = await call<{ proposal: Card; issue: IssueBlock }>("POST", `/api/jira/pane/proposals/${encodeURIComponent(id)}`, edits);
     place(done.proposal, id);
     refreshIssue(done.issue);
     void loadMine(done.issue.site);
@@ -201,7 +201,7 @@ export const confirmProposal = (id: string, edits: { time: string; date: string;
 
 export const dismissProposal = (id: string): Promise<Outcome> =>
   doing(async () => {
-    const { proposal } = await call<{ proposal: ProposalBlock }>("DELETE", `/api/jira/pane/proposals/${encodeURIComponent(id)}`);
+    const { proposal } = await call<{ proposal: Card }>("DELETE", `/api/jira/pane/proposals/${encodeURIComponent(id)}`);
     place(proposal, id);
   });
 

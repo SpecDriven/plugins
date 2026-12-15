@@ -100,6 +100,8 @@ describe("Hours through a site's MCP server", () => {
       edit: "jira_update_worklog",
       remove: "jira_delete_worklog",
       whoami: "jira_get_myself",
+      update: null,
+      fields: null,
       issue: "jira_get_issue",
     });
     // Atlassian's own server names them otherwise.
@@ -121,8 +123,8 @@ describe("Hours through a site's MCP server", () => {
 
   test("what the pane can do follows the tools: edit and delete need the worklog list and who is signed in", () => {
     const can = (names: string[]) => canWith(pickHoursTools(ALL_TOOLS.filter((t) => names.includes(t.name))));
-    expect(canWith(pickHoursTools(ALL_TOOLS))).toEqual({ list: true, read: true, add: true, edit: true, remove: true, comment: true });
-    expect(can(["jira_search"])).toEqual({ list: true, read: true, add: false, edit: false, remove: false, comment: false });
+    expect(canWith(pickHoursTools(ALL_TOOLS))).toEqual({ list: true, read: true, add: true, edit: true, remove: true, comment: true, change: false });
+    expect(can(["jira_search"])).toEqual({ list: true, read: true, add: false, edit: false, remove: false, comment: false, change: false });
     expect(can(["jira_get_issue"])).toMatchObject({ list: false, add: false });
     expect(can(["jira_search", "jira_add_worklog", "jira_update_worklog", "jira_delete_worklog", "jira_get_worklog"])).toMatchObject({ add: true, edit: false, remove: false });
     expect(can(["jira_search", "jira_update_worklog", "jira_get_myself"])).toMatchObject({ edit: false });
@@ -218,6 +220,8 @@ describe("Work is logged through a tool that updates an issue", () => {
       edit: null,
       remove: null,
       whoami: null,
+      update: "jira_update_issue",
+      fields: "jira_search_fields",
       issue: "jira_get_issue",
     });
     // A tool named for adding a worklog comes first, and an update tool with no place for a worklog's time is none.
@@ -243,7 +247,7 @@ describe("Work is logged through a tool that updates an issue", () => {
     // Its `worklog` is a time to log: a worklog's id is never put there.
     expect(removeArguments(update, issue, "101")).toBeNull();
     expect(removeArguments(tool("jira_delete_worklog", ["issue_key", "worklog"]), issue, "101")).toEqual({ issue_key: "ABC-1", worklog: "101" });
-    expect(canWith(chosen)).toEqual({ list: true, read: true, add: true, edit: false, remove: false, comment: false });
+    expect(canWith(chosen)).toEqual({ list: true, read: true, add: true, edit: false, remove: false, comment: false, change: true });
     expect(whoamiArguments(chosen.whoami!, SITE)).toBeNull();
     expect(whoamiArguments(ALL_TOOLS.find((t) => t.name === "jira_get_myself")!, SITE)).toEqual({});
     const cloud: McpTool = { name: "atlassianUserInfo", inputSchema: { properties: { cloudId: { type: "string" } }, required: ["cloudId"] } };

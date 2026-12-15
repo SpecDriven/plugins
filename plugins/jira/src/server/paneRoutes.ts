@@ -1,7 +1,7 @@
 // The routes behind the Jira tab and Settings → Jira → Assistant models
 // (specs/jira-integration/jira-pane.feature.md): the sites and what each
 // lets the pane do, the user's open issues, the thread and what a button of
-// the pane adds to it, a worklog's writes, a proposal's two answers, the
+// the pane adds to it, a worklog's writes, a card's two answers, the
 // chat — its answer streamed a JSON object a line — and the saved models.
 // All of them the plugin's, there while it is mounted, and none in the
 // hosted app or the demo ("Not in the demo or the hosted app").
@@ -63,7 +63,7 @@ async function describe(server: McpServer): Promise<PaneSite> {
     return { base: server.site, user, can };
   } catch (e) {
     const problem = asksForSignIn(e) ? "Its MCP server asks for a sign-in — sign in under Settings → Jira." : (e as Error).message;
-    return { base: server.site, user: "", can: { list: false, read: false, add: false, edit: false, remove: false, comment: false }, problem };
+    return { base: server.site, user: "", can: { list: false, read: false, add: false, edit: false, remove: false, comment: false, change: false }, problem };
   }
 }
 
@@ -111,7 +111,7 @@ export function paneRoutes(settings: PluginSettings): [string, string, Handler][
       const body = await bodyOf(req);
       return place(body, await deleteWork(settings, body));
     })],
-    // "A proposed worklog is written only when confirmed".
+    // "A proposed worklog is written only when confirmed", "An issue is changed only when confirmed".
     ["POST", "/api/jira/pane/proposals/:id", answering(async (req, { id }) => {
       const done = await confirmProposal(settings, id ?? "", await bodyOf(req));
       // The model reads, next time, what became of its card.

@@ -5,17 +5,23 @@
 // "Only my own worklogs are edited or deleted", "Hours through a site's MCP
 // server"): one session with the server per thing the pane asks — its tools
 // listed, the ones for the job found (./mcpHours.ts), called, and their
-// answers read. A worklog is the only thing written, and one is changed or
-// deleted only after the server's own list said it is the user's.
+// answers read. What is written is a worklog — one changed or deleted only
+// after the server's own list said it is the user's — and a change to an
+// issue ("An issue is changed only when confirmed"), each only when the
+// pane's routes were asked to by a button the user pressed.
 
 import { bodyExcerpt } from "@specdriven/host";
 import type { Can, IssueHours, IssueRow, Worklog } from "../pane/protocol";
 import { JiraError } from "./errors";
 import { logged, mcpFailure, needsSignIn, resultExcerpt, withMcpSession, type McpSession } from "./mcp";
 import { mcpAuthProvider, noteMcpReached } from "./mcpAuth";
+import { changeArguments, changePlaces, type Change, type ChangePlace } from "./mcpChange";
 import {
   MY_OPEN_ISSUES,
+  argument,
   canWith,
+  fieldLines,
+  fieldsArguments,
   issueAndSubtasks,
   issueRows,
   issueWithSubtasks,
@@ -25,6 +31,7 @@ import {
   searchArguments,
   shapeOf,
   takesComment,
+  takesList,
   whoamiArguments,
   worklogArguments,
   worklogsFrom,
@@ -32,9 +39,9 @@ import {
   type Me,
   type WorklogEntry,
 } from "./mcpHours";
-import { issueArguments, resultValue, resultWords, type McpTool } from "./mcpIssue";
+import { issueArguments, outline, resultValue, resultWords, type McpTool } from "./mcpIssue";
 import type { McpServer } from "./mcpServers";
-import { noteMcpTools } from "./mcpSignIn";
+import { mcpSignInState, noteMcpTools } from "./mcpSignIn";
 
 /** Who is signed in to each server, once one of its tools said; null where none could. */
 const me = new Map<string, Me | null>();
@@ -253,5 +260,83 @@ export async function removeWorklog(server: McpServer, key: string, worklogId: s
     if (!args) throw new JiraError(`The MCP server's tool ${tool.name} names no argument for the issue or the worklog.`, 502);
     await a.call(tool, args, `delete the worklog on ${key}`);
     return view(a, server, key);
+  });
+}
+
+// --- An issue changed ---------------------------------------------------------------
+
+/** What a site's server lets the chat change of an issue, and whether it finds fields by their names. */
+export interface ChangeWays {
+  /** What the tool that changes an issue takes; none where the server has no such tool. */
+  places: ChangePlace[];
+  /** Whether the server has a tool that finds a field. */
+  fields: boolean;
+}
+
+const waysWith = (tools: HoursTools): ChangeWays => ({ places: tools.update ? changePlaces(tools.update) : [], fields: tools.fields !== null });
+
+/**
+ * What a site's tool that changes an issue takes. From what is known of the
+ * server's tools since the app started; the server is asked only when
+ * nothing is. A server that cannot be reached changes nothing.
+ */
+export async function changeWays(server: McpServer): Promise<ChangeWays> {
+  const known = mcpSignInState(server.url).listed;
+  if (known) return waysWith(pickHoursTools(known, server));
+  return asking(server, async ({ tools }) => waysWith(tools)).catch(() => ({ places: [], fields: false }));
+}
+
+/** An issue as the pane opens it, with what the site's tool that changes one takes: for a change that is proposed. */
+export const readForChange = (server: McpServer, key: string): Promise<{ view: IssueView; places: ChangePlace[] }> =>
+  asking(server, async (a) => ({ view: await view(a, server, key), places: waysWith(a.tools).places }));
+
+/**
+ * "An issue is changed only when confirmed": the tool that changes an issue
+ * called with what the card held, and the issue as it is after. What the
+ * tool has no place for, or a value that is not what its place holds, is
+ * refused before Jira is asked.
+ */
+export async function changeIssue(server: McpServer, key: string, changes: Change[]): Promise<{ view: IssueView; written: Change[] }> {
+  return asking(server, async (a) => {
+    const tool = a.tools.update;
+    if (!tool) throw missing(server, "changes an issue");
+    const args = changeArguments(tool, { base: server.site, key }, changes);
+    if (!args.ok) throw new JiraError(args.error, 400);
+    await a.call(tool, args.value, `change ${key}`);
+    return { view: await view(a, server, key), written: changes.filter((c) => c.name in args.value) };
+  });
+}
+
+/**
+ * An issue's text, as the site's tool that reads one answers it — for a
+ * model that is to change it, and must know what it holds. `fields` names
+ * what to read, where the tool takes that: ids or names with commas
+ * between, or `*all`.
+ */
+export async function readIssueText(server: McpServer, key: string, fields?: string): Promise<string> {
+  return asking(server, async (a) => {
+    const tool = a.tools.issue;
+    if (!tool) throw missing(server, "reads an issue");
+    const args = issueArguments(tool, { base: server.site, key });
+    if (!args) throw new JiraError(`The MCP server's tool ${tool.name} names no argument an issue's key goes in.`, 502);
+    const which = fields ? argument(tool, ["fields"]) : undefined;
+    if (which) args[which] = takesList(tool, which) ? fields!.split(",").map((f) => f.trim()).filter(Boolean) : fields;
+    const answer = await a.call(tool, args, `read ${key}`);
+    const text = answer && typeof answer === "object" ? outline(answer) : typeof answer === "string" ? answer : "";
+    if (!text.trim()) throw new JiraError(`The MCP server's tool ${tool.name} answered nothing for ${key}.`, 502);
+    return text;
+  });
+}
+
+/** The fields whose name holds some words, each as `id | name | type`: what a change names a field by. */
+export async function findFields(server: McpServer, keyword: string): Promise<string[]> {
+  return asking(server, async (a) => {
+    const tool = a.tools.fields;
+    if (!tool) throw missing(server, "finds a field by its name");
+    const { args, searched } = fieldsArguments(tool, server.site, keyword);
+    const answer = await a.call(tool, args, "look up Jira's fields");
+    const lines = fieldLines(answer, searched ? undefined : keyword);
+    if (!lines) throw unreadable(server, tool, args, "fields", answer);
+    return lines;
   });
 }

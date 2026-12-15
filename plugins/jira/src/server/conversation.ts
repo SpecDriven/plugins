@@ -38,7 +38,7 @@ export function setChatSecrets(next: SecretStore | null): void {
 /** A card not answered when the app closed is no longer one to press. */
 function expire(items: ThreadItem[]): ThreadItem[] {
   return items.map((item) =>
-    item.kind === "block" && item.block.kind === "proposal" && item.block.state === "open"
+    item.kind === "block" && (item.block.kind === "proposal" || item.block.kind === "change") && item.block.state === "open"
       ? { ...item, block: { ...item.block, state: "expired" as const } }
       : item,
   );

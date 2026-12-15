@@ -82,14 +82,16 @@ var useAppDialog = m2.useAppDialog;
 var useFocusTrap = m2.useFocusTrap;
 
 // plugins/jira/src/pane/actions.ts
-var HOURS_ACTIONS = ["search", "worklogs", "add", "edit", "remove", "whoami"];
+var HOURS_ACTIONS = ["search", "worklogs", "add", "edit", "remove", "whoami", "update", "fields"];
 var ACTION_LABELS = {
   search: "Searches issues",
   worklogs: "Lists an issue's worklogs",
   add: "Adds a worklog",
   edit: "Changes a worklog",
   remove: "Deletes a worklog",
-  whoami: "Says who is signed in"
+  whoami: "Says who is signed in",
+  update: "Changes an issue",
+  fields: "Finds a field by its name"
 };
 
 // specdriven-shim:react/jsx-runtime
@@ -268,7 +270,7 @@ function JiraMcp({
                   children: [
                     /* @__PURE__ */ jsxs("summary", {
                       children: [
-                        "Tools for the Jira tab's hours",
+                        "Tools for the Jira tab",
                         HOURS_ACTIONS.some((a) => s.hours[a] === null) && " — some are missing"
                       ]
                     }),
@@ -369,7 +371,7 @@ function JiraMcp({
       }),
       /* @__PURE__ */ jsx("span", {
         className: "hint",
-        children: 'The server is reached over HTTP ("transport": "http"). When it asks for a sign-in, the page opens in your browser; what signs in is kept on this device only. The import writes nothing to Jira; the Jira tab writes worklogs, each only when you press the button that says so.'
+        children: 'The server is reached over HTTP ("transport": "http"). When it asks for a sign-in, the page opens in your browser; what signs in is kept on this device only. The import writes nothing to Jira; the Jira tab writes worklogs and the changes to an issue its chat proposed, each only when you press the button that says so.'
       }),
       status && /* @__PURE__ */ jsx("p", {
         className: "error",
@@ -603,7 +605,7 @@ function JiraModels({ models, onChange }) {
       }),
       /* @__PURE__ */ jsx("span", {
         className: "hint",
-        children: "The model must call tools: press Check once it is added. It only asks the plugin for views and proposes worklogs — it never writes to Jira. A key is kept on this device only."
+        children: "The model must call tools: press Check once it is added. It only asks the plugin for views and proposes worklogs and changes to an issue — it never writes to Jira. A key is kept on this device only."
       }),
       status && /* @__PURE__ */ jsx("p", {
         className: "error",
@@ -1412,6 +1414,103 @@ function ProposalView({ block }) {
     ]
   });
 }
+function changeProblem(changes, values) {
+  const left = changes.filter((c) => (values[c.name] ?? "").trim());
+  if (left.length === 0)
+    return "Nothing is left to change — dismiss the card instead.";
+  for (const c of left) {
+    if (!c.json)
+      continue;
+    try {
+      JSON.parse(values[c.name]);
+    } catch (e) {
+      return `${c.name} is not JSON: ${e.message}`;
+    }
+  }
+  return null;
+}
+var rowsOf = (value) => Math.min(12, Math.max(1, value.split(`
+`).length));
+function ChangeView({ block }) {
+  const { busy, problem, setProblem, act } = useAct();
+  const [values, setValues] = useState(() => Object.fromEntries(block.changes.map((c) => [c.name, c.value])));
+  const open = block.state === "open";
+  const confirm = () => {
+    const wrong = changeProblem(block.changes, values);
+    if (wrong)
+      return setProblem({ error: wrong });
+    act("confirm", () => confirmProposal(block.id, { changes: values }));
+  };
+  const title = `Change ${block.key}`;
+  return /* @__PURE__ */ jsxs("section", {
+    className: `jira-block jira-proposal jira-proposal-${block.state}`,
+    "aria-label": title,
+    children: [
+      /* @__PURE__ */ jsx("h3", {
+        children: title
+      }),
+      /* @__PURE__ */ jsx("p", {
+        className: "hint",
+        children: block.summary
+      }),
+      /* @__PURE__ */ jsx("dl", {
+        className: "jira-change",
+        children: block.changes.map((c) => /* @__PURE__ */ jsxs("div", {
+          children: [
+            /* @__PURE__ */ jsx("dt", {
+              children: c.name
+            }),
+            /* @__PURE__ */ jsx("dd", {
+              children: open ? /* @__PURE__ */ jsx("textarea", {
+                "aria-label": `${c.name} of the change to ${block.key}`,
+                className: c.json ? "jira-change-json" : undefined,
+                rows: rowsOf(values[c.name] ?? ""),
+                spellCheck: !c.json,
+                value: values[c.name] ?? "",
+                disabled: busy !== null,
+                onChange: (e) => setValues({ ...values, [c.name]: e.target.value })
+              }) : /* @__PURE__ */ jsx("pre", {
+                className: c.json ? "jira-change-json" : undefined,
+                children: c.value
+              })
+            })
+          ]
+        }, c.name))
+      }),
+      open ? /* @__PURE__ */ jsxs("div", {
+        className: "jira-proposal-buttons",
+        children: [
+          /* @__PURE__ */ jsx("button", {
+            className: "btn btn-primary",
+            disabled: busy !== null,
+            onClick: confirm,
+            children: busy === "confirm" ? "Writing…" : "Change in Jira"
+          }),
+          /* @__PURE__ */ jsx("button", {
+            className: "link",
+            disabled: busy !== null,
+            onClick: () => void act("dismiss", () => dismissProposal(block.id)),
+            children: "Dismiss"
+          }),
+          /* @__PURE__ */ jsx("span", {
+            className: "hint",
+            children: "Nothing is written until you press the button."
+          })
+        ]
+      }) : /* @__PURE__ */ jsx("p", {
+        className: "jira-proposal-state",
+        children: block.state === "done" ? `${block.result ?? "Written"}.` : block.state === "dismissed" ? "Dismissed — nothing was written." : "Expired when the app restarted — nothing was written. Ask again."
+      }),
+      /* @__PURE__ */ jsx(Refusal, {
+        problem
+      }),
+      /* @__PURE__ */ jsx(Foot, {
+        site: block.site,
+        when: block.asOf
+      })
+    ]
+  });
+}
 function NoteView({ block }) {
   if (block.tone === "error")
     return /* @__PURE__ */ jsx(FailureLine, {
@@ -1438,6 +1537,10 @@ function BlockView({ block }) {
       return /* @__PURE__ */ jsx(ProposalView, {
         block
       });
+    case "change":
+      return /* @__PURE__ */ jsx(ChangeView, {
+        block
+      });
     case "note":
       return /* @__PURE__ */ jsx(NoteView, {
         block
@@ -1461,7 +1564,10 @@ var WORKING = {
   show_issue: "Reading the issue…",
   propose_worklog: "Reading the issue for a worklog…",
   propose_worklog_edit: "Reading the worklog…",
-  propose_worklog_delete: "Reading the worklog…"
+  propose_worklog_delete: "Reading the worklog…",
+  read_issue: "Reading the issue's fields…",
+  find_fields: "Looking up Jira's fields…",
+  propose_issue_change: "Reading the issue for a change…"
 };
 var modelLabel = (m) => `${m.model}${m.remote ? " (not on this device)" : ""}`;
 function MineView({ site, mine }) {
@@ -1695,7 +1801,8 @@ function abilities(site) {
   if (!can.list && !can.read)
     return "no tool for hours";
   const writes = [can.add && "log", can.edit && "edit", can.remove && "delete"].filter(Boolean);
-  return writes.length ? `hours: read, ${writes.join(", ")}` : "hours: read only";
+  const hours = writes.length ? `hours: read, ${writes.join(", ")}` : "hours: read only";
+  return can.change ? `${hours} · issues: change, in the chat` : hours;
 }
 function JiraSidebar({ app }) {
   const pane = usePane();
@@ -1945,6 +2052,53 @@ button.link.jira-danger {
   color: var(--status-published, var(--text-1));
 }
 
+.jira-change {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0;
+}
+
+.jira-change dt {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.jira-change dd {
+  margin: 0.15rem 0 0;
+}
+
+.jira-change textarea,
+.jira-change pre {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font: inherit;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.jira-change textarea {
+  resize: vertical;
+}
+
+.jira-change pre {
+  border-color: var(--border);
+  background: transparent;
+}
+
+.jira-change .jira-change-json {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+}
+
 .jira-block-foot {
   margin: 0.6rem 0 0;
   font-size: 0.75rem;
@@ -2189,5 +2343,5 @@ export {
   jiraTab
 };
 
-//# debugId=D6DBCF1CC2F9972A64756E2164756E21
+//# debugId=34C57B678704DA4864756E2164756E21
 //# sourceMappingURL=client.js.map
