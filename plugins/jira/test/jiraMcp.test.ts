@@ -32,7 +32,7 @@ const GET_ISSUE: McpTool = {
 const SEARCH: McpTool = { name: "jira_search", inputSchema: { properties: { jql: { type: "string" } }, required: ["jql"] } };
 
 /** The tools for hours a server with only the two above has. */
-const ONLY_SEARCH = { search: "jira_search", worklogs: null, add: null, edit: null, remove: null, whoami: null };
+const ONLY_SEARCH = { search: "jira_search", worklogs: null, add: null, edit: null, remove: null, whoami: null, update: null, fields: null };
 
 /** The stub's knobs, set by each test. */
 let stubbed: {

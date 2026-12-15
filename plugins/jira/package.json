@@ -1,6 +1,6 @@
 {
   "name": "@specdriven/plugin-jira",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "license": "Apache-2.0",
   "description": "Jira through its MCP server: a tab with the hours logged on your issues and a chat that shows views, and issues read into a new feature",
   "type": "module",

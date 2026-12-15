@@ -20,6 +20,9 @@ const WORKING: Record<string, string> = {
   propose_worklog: "Reading the issue for a worklog…",
   propose_worklog_edit: "Reading the worklog…",
   propose_worklog_delete: "Reading the worklog…",
+  read_issue: "Reading the issue's fields…",
+  find_fields: "Looking up Jira's fields…",
+  propose_issue_change: "Reading the issue for a change…",
 };
 
 /** A model as the chat field's picker names it. */
@@ -193,7 +196,8 @@ export function abilities(site: PaneSite): string {
   const { can } = site;
   if (!can.list && !can.read) return "no tool for hours";
   const writes = [can.add && "log", can.edit && "edit", can.remove && "delete"].filter(Boolean);
-  return writes.length ? `hours: read, ${writes.join(", ")}` : "hours: read only";
+  const hours = writes.length ? `hours: read, ${writes.join(", ")}` : "hours: read only";
+  return can.change ? `${hours} · issues: change, in the chat` : hours;
 }
 
 export function JiraSidebar({ app }: { view: JiraView | null; app: Pick<TabApp, "openSettings" | "confirm"> }) {

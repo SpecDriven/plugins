@@ -27,7 +27,7 @@ export interface JiraMcpServer {
   tools?: string[];
   /** The tool that reads an issue among them, or null when none is named so. */
   reads?: string | null;
-  /** The tools chosen for the Jira tab's hours, by action. */
+  /** The tools chosen for the Jira tab — its hours, and changing an issue — by action. */
   chosen?: Partial<Record<HoursAction, string>>;
   /** The tool each action uses — the chosen one, else the one found by its name — or null when the server has none. */
   hours?: Record<HoursAction, string | null>;
@@ -200,11 +200,11 @@ export function JiraMcp({
                     )}
                   </>
                 )}
-                {/* "The tools for hours can be chosen" (jira-pane.feature.md) */}
+                {/* "The tools for hours can be chosen", and the two for a change to an issue (jira-pane.feature.md) */}
                 {s.tools && s.hours && (
                   <details className="hint">
                     <summary>
-                      Tools for the Jira tab&apos;s hours
+                      Tools for the Jira tab
                       {HOURS_ACTIONS.some((a) => s.hours![a] === null) && " — some are missing"}
                     </summary>
                     <div className="jira-mcp-hours">
@@ -285,8 +285,8 @@ export function JiraMcp({
       </div>
       <span className="hint">
         The server is reached over HTTP (&quot;transport&quot;: &quot;http&quot;). When it asks for a sign-in, the page
-        opens in your browser; what signs in is kept on this device only. The import writes nothing to Jira; the Jira tab writes worklogs, each
-        only when you press the button that says so.
+        opens in your browser; what signs in is kept on this device only. The import writes nothing to Jira; the Jira tab writes worklogs and
+        the changes to an issue its chat proposed, each only when you press the button that says so.
       </span>
       {status && <p className="error">{status}</p>}
     </div>

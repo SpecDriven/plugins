@@ -198,6 +198,53 @@ button.link.jira-danger {
   color: var(--status-published, var(--text-1));
 }
 
+.jira-change {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0;
+}
+
+.jira-change dt {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+.jira-change dd {
+  margin: 0.15rem 0 0;
+}
+
+.jira-change textarea,
+.jira-change pre {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font: inherit;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.jira-change textarea {
+  resize: vertical;
+}
+
+.jira-change pre {
+  border-color: var(--border);
+  background: transparent;
+}
+
+.jira-change .jira-change-json {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+}
+
 .jira-block-foot {
   margin: 0.6rem 0 0;
   font-size: 0.75rem;

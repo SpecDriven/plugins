@@ -15,7 +15,7 @@ import { handleApi, reloader } from "@specdriven/app/src/server/api";
 import { createFeature } from "@specdriven/app/src/server/features";
 import { setSecretBackend } from "@specdriven/app/src/server/secrets";
 import { writeState } from "@specdriven/app/src/server/state";
-import type { AssistantModel, ChatEvent, IssueBlock, IssuesBlock, PaneState, ProposalBlock, ThreadItem } from "../src/pane/protocol";
+import type { AssistantModel, ChangeBlock, ChatEvent, IssueBlock, IssuesBlock, PaneState, ProposalBlock, ThreadItem } from "../src/pane/protocol";
 import { MOST_ROUNDS } from "../src/server/assistant";
 import { mountJira } from "./app";
 import { llmStub, type LlmStub } from "./llmStub";
@@ -96,7 +96,7 @@ const HOUR = 3600;
 describe("The Jira tab lists my open issues with their logged hours", () => {
   test("a site says who is signed in and what its server's tools let the pane do", async () => {
     const { sites, models, model } = await pane();
-    expect(sites).toEqual([{ base: SITE, user: "David V", can: { list: true, read: true, add: true, edit: true, remove: true, comment: true } }]);
+    expect(sites).toEqual([{ base: SITE, user: "David V", can: { list: true, read: true, add: true, edit: true, remove: true, comment: true, change: false } }]);
     expect(models).toEqual([]);
     expect(model).toBeNull();
   });
@@ -192,7 +192,7 @@ describe("Hours through a site's MCP server", () => {
     jira.tools = jira.tools.filter((t) => ["jira_search", "jira_get_issue"].includes(t.name));
     await jiraOn(false);
     await jiraOn(true);
-    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: false, edit: false, remove: false, comment: false });
+    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: false, edit: false, remove: false, comment: false, change: false });
     const block = await openIssue("ABC-1");
     expect(block.worklogs).toBeNull();
     expect(block.issue.totalSeconds).toBe(4.5 * HOUR);
@@ -205,7 +205,7 @@ describe("Hours through a site's MCP server", () => {
     jira.tools = jira.tools.filter((t) => t.name !== "jira_get_myself");
     await jiraOn(false);
     await jiraOn(true);
-    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: true, edit: false, remove: false, comment: true });
+    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: true, edit: false, remove: false, comment: true, change: false });
     expect((await call("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-1", worklogId: "101", time: "1h", date: "2026-12-10", comment: "" })).status).toBe(501);
     expect(jira.writes()).toEqual([]);
   });
@@ -262,12 +262,12 @@ describe("Work is logged through a tool that updates an issue", () => {
 
   test("the site logs work and reads hours, offers no edit or delete, and takes no comment", async () => {
     const { sites } = await pane();
-    expect(sites).toEqual([{ base: SITE, user: "", can: { list: true, read: true, add: true, edit: false, remove: false, comment: false } }]);
+    expect(sites).toEqual([{ base: SITE, user: "", can: { list: true, read: true, add: true, edit: false, remove: false, comment: false, change: true } }]);
     // The tool about users was not asked who is signed in: it cannot say.
     expect(jira.calls.map((c) => c.name)).not.toContain("jira_get_user_profile");
     // What Settings lists is what the pane uses, on a later look too.
     const listed = await call<{ servers: { hours: Record<string, string | null> }[] }>("GET", "/api/jira/mcp");
-    expect(listed.body.servers[0]!.hours).toEqual({ search: "jira_search", worklogs: "jira_get_worklog", add: "jira_update_issue", edit: null, remove: null, whoami: null });
+    expect(listed.body.servers[0]!.hours).toEqual({ search: "jira_search", worklogs: "jira_get_worklog", add: "jira_update_issue", edit: null, remove: null, whoami: null, update: "jira_update_issue", fields: "jira_search_fields" });
     expect((await pane()).sites[0]!.can.add).toBe(true);
   });
 
@@ -313,7 +313,7 @@ describe("Work is logged through a tool that updates an issue", () => {
     for (const [action, tool] of [["add", "jira_update_issue"], ["edit", "jira_update_issue"], ["remove", "jira_update_issue"], ["whoami", "jira_get_user_profile"]] as const) {
       expect((await call("PUT", "/api/jira/mcp/tool", { site: SITE, tool, action })).status).toBe(200);
     }
-    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: true, edit: false, remove: false, comment: false });
+    expect((await pane()).sites[0]!.can).toEqual({ list: true, read: true, add: true, edit: false, remove: false, comment: false, change: true });
     jira.calls.length = 0;
     expect((await call("POST", "/api/jira/pane/worklog", { site: SITE, key: "ABC-3", time: "45m", date: "2026-12-11", comment: "" })).status).toBe(200);
     expect(jira.writes().map((w) => [w.name, w.arguments.worklog])).toEqual([["jira_update_issue", "45m"]]);
@@ -631,5 +631,167 @@ describe("The conversation stays on this device", () => {
     await jiraOn(false);
     await jiraOn(true);
     expect(await thread()).toEqual([]);
+  });
+});
+
+describe("An issue is changed only when confirmed", () => {
+  // A server whose tool that updates an issue takes its fields as JSON in text, a transition and a comment (./paneStub.ts).
+  beforeEach(async () => {
+    jira.tools = [...UPDATE_ISSUE_TOOLS];
+    jira.wrapped = true;
+    await jiraOn(false);
+    await jiraOn(true);
+  });
+
+  const changeIn = (items: ThreadItem[]) => blocks(items).find((b): b is ChangeBlock => b.kind === "change")!;
+  const told = (request: number) => (llm!.requests[request]!.body.messages as { role: string; content: string }[]).filter((m) => m.role === "tool").map((m) => m.content);
+  const confirm = (id: string, body: unknown = {}) => call<{ proposal: ChangeBlock; issue: IssueBlock }>("POST", `/api/jira/pane/proposals/${id}`, body);
+  /** Ask the chat to set an issue's epic: the model looks the field up, then proposes. */
+  const proposeEpic = async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [
+      { calls: [{ name: "find_fields", args: { keyword: "epic" } }] },
+      { calls: [{ name: "propose_issue_change", args: { key: "ABC-3", fields: { customfield_10100: "ABC-1" } } }] },
+      { text: "The card is ready." },
+    ];
+    const { items } = await say("set the epic of ABC-3 to ABC-1", id);
+    return { id, items, card: changeIn(items) };
+  };
+
+  test("the model is offered the site's own ways to change an issue, and none where a site's server has no such tool", async () => {
+    const { items } = await proposeEpic();
+    const offered = llm!.requests[0]!.body.tools as { function: { name: string; parameters: { properties: Record<string, unknown> } } }[];
+    expect(offered.map((t) => t.function.name)).toEqual([
+      "show_my_issues", "find_issues", "show_issue", "propose_worklog", "propose_worklog_edit", "propose_worklog_delete", "read_issue", "find_fields", "propose_issue_change",
+    ]);
+    // Every argument of the server's tool but the issue, a worklog's and what it answers with.
+    expect(Object.keys(offered.at(-1)!.function.parameters.properties)).toEqual(["key", "fields", "additional_fields", "transition", "comment", "comment_visibility", "site"]);
+    expect(String((llm!.requests[0]!.body.messages as { role: string; content: string }[])[0]!.content)).toContain("propose_issue_change");
+    // What it looked up is said in the pane, and told to the model as ids.
+    expect(items.map((i) => (i.kind === "block" ? i.block.kind : i.kind))).toEqual(["user", "note", "change", "text"]);
+    expect(told(1)[0]).toBe(`Fields of ${SITE} (id | name | type):\ncustomfield_10100 | Epic Link | any (gh-epic-link)\ncustomfield_10101 | Epic Name | string (gh-epic-label)`);
+  });
+
+  test("a field is set from a card: nothing reaches Jira until its button is pressed, and then the fields go as the tool takes them", async () => {
+    const { card } = await proposeEpic();
+    expect(card).toMatchObject({ site: SITE, key: "ABC-3", summary: "Nothing logged yet", state: "open", changes: [{ name: "fields", value: '{\n  "customfield_10100": "ABC-1"\n}', json: true }] });
+    expect(told(2).at(-1)).toContain("A card is shown to the user: change ABC-3 — fields (customfield_10100).");
+    expect(jira.writes()).toEqual([]);
+    const done = await confirm(card.id);
+    expect(done.status).toBe(200);
+    expect(jira.writes()).toEqual([{ name: "jira_update_issue", arguments: { issue_key: "ABC-3", fields: '{"customfield_10100":"ABC-1"}', return_fields: "summary" } }]);
+    expect(jira.issues.find((i) => i.key === "ABC-3")!.fields).toEqual({ customfield_10100: "ABC-1" });
+    expect(done.body.proposal).toMatchObject({ state: "done", result: "Changed ABC-3: fields (customfield_10100)" });
+    expect(done.body.issue.issue.key).toBe("ABC-3");
+    // Pressed twice, written once; and the model reads what became of its card.
+    expect((await confirm(card.id)).status).toBe(409);
+    expect(jira.writes()).toHaveLength(1);
+    expect(changeIn(await thread()).state).toBe("done");
+    llm!.script = [{ text: "Yes." }];
+    await say("did it work?", (await pane()).model!);
+    expect(JSON.stringify(llm!.requests.at(-1)!.body.messages)).toContain("The user pressed the card's button. Changed ABC-3: fields (customfield_10100).");
+  });
+
+  test("a status, a summary and a comment change in one card, and what the user changed on the card is what is written", async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [
+      { calls: [{ name: "propose_issue_change", args: { key: "abc-3", fields: '{"summary": "Quote a renewal"}', transition: "In Progress", comment: "Picked up" } }] },
+      { text: "The card is ready." },
+    ];
+    const card = changeIn((await say("start ABC-3, rename it, and say I picked it up", id)).items);
+    expect(card.changes.map((c) => [c.name, c.json ?? false])).toEqual([["fields", true], ["transition", false], ["comment", false]]);
+    // The user blanks the comment and rewrites the fields; a name the card did not hold does not join.
+    const done = await confirm(card.id, { changes: { fields: '{"summary": "Quote a renewal", "labels": ["renewal"]}', comment: "", worklog: "8h" } });
+    expect(done.status).toBe(200);
+    expect(jira.writes()[0]!.arguments).toEqual({ issue_key: "ABC-3", fields: '{"summary":"Quote a renewal","labels":["renewal"]}', transition: "In Progress", return_fields: "summary" });
+    expect(jira.comments).toEqual([]);
+    expect(done.body.proposal.result).toBe("Changed ABC-3: fields (summary, labels), transition");
+    expect(done.body.proposal.changes.map((c) => c.name)).toEqual(["fields", "transition"]);
+    // The issue is read again, as it is after.
+    expect(done.body.issue.issue).toMatchObject({ key: "ABC-3", summary: "Quote a renewal", status: "In Progress" });
+  });
+
+  test("the issue is read for the model before a change that depends on what it holds", async () => {
+    jira.issues.find((i) => i.key === "ABC-3")!.fields = { labels: ["billing"], customfield_10100: "ABC-1" };
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [{ calls: [{ name: "read_issue", args: { key: "ABC-3", fields: "labels,customfield_10100" } }] }, { text: "It has one label." }];
+    const { items } = await say("which labels does ABC-3 have?", id);
+    expect(jira.calls.find((c) => c.name === "jira_get_issue")!.arguments).toEqual({ issue_key: "ABC-3", fields: "labels,customfield_10100" });
+    expect(blocks(items)[0]).toMatchObject({ kind: "note", tone: "info", text: `Read ABC-3 (labels,customfield_10100) on ${SITE} for the model.` });
+    expect(told(1)[0]).toStartWith(`ABC-3 on ${SITE}, as Jira holds it:`);
+    expect(told(1)[0]).toContain("labels: billing");
+    expect(told(1)[0]).toContain("customfield_10100: ABC-1");
+    expect(jira.writes()).toEqual([]);
+  });
+
+  test("a change the tool has no place for, fields that are no JSON, and an issue Jira does not have are refused, and the model is told why", async () => {
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [
+      {
+        calls: [
+          { name: "propose_issue_change", args: { key: "ABC-3", worklog: "8h" } },
+          { name: "propose_issue_change", args: { key: "ABC-3", fields: "the epic is ABC-1" } },
+          { name: "propose_issue_change", args: { key: "ABC-99", transition: "Done" } },
+          { name: "propose_issue_change", args: { key: "ABC-3" } },
+        ],
+      },
+      { text: "None of these can be proposed." },
+    ];
+    const { items } = await say("log 8h through the update tool", id);
+    expect(blocks(items)).toEqual([]);
+    expect(told(1).map((t) => t.slice(0, 36))).toEqual([
+      "Not done: worklog is nothing the too",
+      "Not done: fields must be a JSON obje",
+      "Not done: Jira has no issue ABC-99, ",
+      "Not done: Nothing to change was give",
+    ]);
+    expect(jira.writes()).toEqual([]);
+  });
+
+  test("what is typed on a card is read before Jira is asked, what Jira refuses leaves the card open, and a dismissed or expired card writes nothing", async () => {
+    const { card } = await proposeEpic();
+    const bad = await confirm(card.id, { changes: { fields: '{"customfield_10100": ' } });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toContain("fields must be a JSON object");
+    expect((await confirm(card.id, { changes: { fields: " " } })).body.error).toBe("Nothing is left to change — dismiss the card instead.");
+    expect(jira.writes()).toEqual([]);
+    // Jira's refusal is said with what it answered; the card can be pressed again.
+    jira.override = (c) => (c.name === "jira_update_issue" ? { content: [{ type: "text", text: "Field 'customfield_10100' cannot be set. It is not on the appropriate screen." }], isError: true } : undefined);
+    const refused = await confirm(card.id);
+    expect(refused.status).toBe(502);
+    expect(refused.body.error).toContain("could not change ABC-3: Field 'customfield_10100' cannot be set");
+    expect(changeIn(await thread()).state).toBe("open");
+    jira.override = null;
+    jira.calls.length = 0;
+    const dismissed = await call<{ proposal: ChangeBlock }>("DELETE", `/api/jira/pane/proposals/${card.id}`);
+    expect(dismissed.body.proposal.state).toBe("dismissed");
+    expect((await confirm(card.id)).status).toBe(409);
+    // A card left open when the app closes has expired.
+    const { card: second } = await proposeEpic();
+    await jiraOn(false);
+    await jiraOn(true);
+    expect(changeIn((await thread()).filter((i) => i.kind === "block" && i.block.id === second.id)).state).toBe("expired");
+    expect((await confirm(second.id)).status).toBe(409);
+    expect(jira.writes()).toEqual([]);
+  });
+
+  test("a site whose server has no tool that changes an issue offers the model none, and proposes no change", async () => {
+    jira.tools = jira.tools.filter((t) => t.name !== "jira_update_issue");
+    await jiraOn(false);
+    await jiraOn(true);
+    expect((await pane()).sites[0]!.can).toMatchObject({ change: false, add: false });
+    llm = llmStub("openai");
+    const id = await saveModel(llm);
+    llm.script = [{ calls: [{ name: "propose_issue_change", args: { key: "ABC-3", transition: "Done" } }] }, { text: "This site cannot." }];
+    const { items } = await say("close ABC-3", id);
+    expect((llm.requests[0]!.body.tools as { function: { name: string } }[]).map((t) => t.function.name)).not.toContain("propose_issue_change");
+    expect(String((llm.requests[0]!.body.messages as { content: string }[])[0]!.content)).not.toContain("propose_issue_change");
+    expect(blocks(items)).toEqual([]);
+    expect(told(1)[0]).toBe(`Not done: ${SITE} has no way to change an issue through its MCP server.`);
+    expect(jira.writes()).toEqual([]);
   });
 });

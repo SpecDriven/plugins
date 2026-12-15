@@ -8,13 +8,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { tabs } from "@specdriven/app/src/plugins/client/loader";
-import type { AssistantModel, Block, Can, ChatEvent, IssueBlock, IssueRow, IssuesBlock, PaneSite, ProposalBlock } from "../src/pane/protocol";
+import type { AssistantModel, Block, Can, ChangeBlock, ChatEvent, IssueBlock, IssueRow, IssuesBlock, PaneSite, ProposalBlock } from "../src/pane/protocol";
 import { JiraMcp, putJiraMcpTool, type JiraMcpServer } from "../src/ui/JiraMcp";
 import { JiraModels, REMOTE_NOTICE, onThisDevice } from "../src/ui/JiraModels";
 import { JiraSettings } from "../src/ui/JiraSettings";
-import { BlockView, draftProblem, hours } from "../src/ui/pane/Blocks";
+import { BlockView, changeProblem, draftProblem, hours } from "../src/ui/pane/Blocks";
 import { Composer, MineView, ThreadItemView, abilities, modelLabel } from "../src/ui/pane/JiraPane";
-import { ask, loadPane, paneStore, readLines, take } from "../src/ui/pane/store";
+import { ask, confirmProposal, loadPane, paneStore, readLines, take } from "../src/ui/pane/store";
 import { mountJiraClient } from "./app";
 
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
@@ -340,12 +340,12 @@ describe("The tools for hours can be chosen", () => {
     tools: ["jira_search", "jira_get_issue", "tempo_book"],
     reads: "jira_get_issue",
     chosen: { add: "tempo_book" },
-    hours: { search: "jira_search", worklogs: null, add: "tempo_book", edit: null, remove: null, whoami: null },
+    hours: { search: "jira_search", worklogs: null, add: "tempo_book", edit: null, remove: null, whoami: null, update: null, fields: null },
   };
 
   test("Settings lists each action with the tool found by its name, the one chosen, or that none was found", () => {
     const markup = html(<JiraMcp servers={[server]} onChange={noop} />);
-    expect(markup).toContain("Tools for the Jira tab&#x27;s hours — some are missing");
+    expect(markup).toContain("Tools for the Jira tab — some are missing");
     expect(markup).toContain(`aria-label="The tool that searches issues on ${SITE}"`);
     expect(markup).toContain("jira_search (found by its name)");
     expect(markup).toContain('<option value="tempo_book" selected="">tempo_book</option>');
@@ -366,5 +366,88 @@ describe("The tools for hours can be chosen", () => {
       { site: SITE, tool: "tempo_book", action: "add" },
       { site: SITE, tool: "jira_get_issue" },
     ]);
+  });
+});
+
+describe("An issue is changed only when confirmed", () => {
+  const change = (more: Partial<ChangeBlock> = {}): ChangeBlock => ({
+    ...stamp,
+    kind: "change",
+    site: SITE,
+    key: "ABC-3",
+    summary: "Nothing logged yet",
+    changes: [
+      { name: "fields", value: '{\n  "customfield_10100": "ABC-1"\n}', json: true },
+      { name: "transition", value: "In Progress" },
+    ],
+    state: "open",
+    ...more,
+  });
+
+  test("an open card holds each thing the tool would be handed, by its name, the user's to change, and the two buttons", () => {
+    const markup = html(<BlockView block={change()} />);
+    expect(markup).toContain("Change ABC-3");
+    expect(markup).toContain("Nothing logged yet");
+    expect(markup).toContain("<dt>fields</dt>");
+    expect(markup).toMatch(/<textarea aria-label="fields of the change to ABC-3" class="jira-change-json" rows="3"[^>]*>\{\n  &quot;customfield_10100&quot;: &quot;ABC-1&quot;\n\}<\/textarea>/);
+    expect(markup).toMatch(/<textarea aria-label="transition of the change to ABC-3" rows="1"[^>]*>In Progress<\/textarea>/);
+    expect(markup).toMatch(/<button class="btn btn-primary">Change in Jira<\/button>/);
+    expect(markup).toContain("Dismiss");
+    expect(markup).toContain("Nothing is written until you press the button.");
+  });
+
+  test("a card that is done says what was written, and one done, dismissed or expired has no field and no button", () => {
+    const done = html(<BlockView block={change({ state: "done", result: "Changed ABC-3: fields (customfield_10100), transition" })} />);
+    expect(done).toContain("Changed ABC-3: fields (customfield_10100), transition.");
+    expect(done).toContain('<pre class="jira-change-json">');
+    for (const [state, says] of [
+      ["dismissed", "Dismissed — nothing was written."],
+      ["expired", "nothing was written. Ask again."],
+    ] as const) {
+      const markup = html(<BlockView block={change({ state })} />);
+      expect(markup).toContain(says);
+      expect(markup).not.toContain("<textarea");
+      expect(markup).not.toContain("<button");
+    }
+    expect(done).not.toContain("<button");
+  });
+
+  test("what is typed on the card is checked before the plugin is asked: JSON that is JSON, and something left to change", () => {
+    const { changes } = change();
+    expect(changeProblem(changes, { fields: '{"labels": ["a"]}', transition: "" })).toBeNull();
+    expect(changeProblem(changes, { fields: '{"labels": [', transition: "Done" })).toStartWith("fields is not JSON:");
+    expect(changeProblem(changes, { fields: " ", transition: "" })).toBe("Nothing is left to change — dismiss the card instead.");
+    // A transition is words, whatever they are.
+    expect(changeProblem(changes, { fields: "", transition: "{Done" })).toBeNull();
+  });
+
+  test("the card's button sends its values by their names, and the card and the issue take what the plugin answers", async () => {
+    const sent: { url: string; body: unknown }[] = [];
+    const done = change({ state: "done", result: "Changed ABC-3: transition" });
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      sent.push({ url: String(url), body: JSON.parse(String(init!.body)) });
+      return Response.json(String(url).includes("/proposals/") ? { proposal: done, issue: issue() } : { block: issues });
+    }) as unknown as typeof fetch;
+    take({ type: "item", item: { kind: "block", id: "t1", block: change() } });
+    expect(await confirmProposal("b1", { changes: { fields: "", transition: "Done" } })).toBeNull();
+    expect(sent[0]).toEqual({ url: "/api/jira/pane/proposals/b1", body: { changes: { fields: "", transition: "Done" } } });
+    expect(paneStore.get().items).toEqual([{ kind: "block", id: "t1", block: done }]);
+  });
+
+  test("a site that changes issues says so in the sidebar, and Settings offers the two tools for it", () => {
+    expect(abilities({ base: SITE, user: "", can: { ...ALL, change: true } })).toBe("hours: read, log, edit, delete · issues: change, in the chat");
+    const server: JiraMcpServer = {
+      site: SITE,
+      url: "https://mcp.acme.com/jira/mcp",
+      signedIn: true,
+      tools: ["jira_search", "jira_update_issue", "jira_search_fields"],
+      reads: null,
+      hours: { search: "jira_search", worklogs: null, add: "jira_update_issue", edit: null, remove: null, whoami: null, update: "jira_update_issue", fields: "jira_search_fields" },
+    };
+    const markup = html(<JiraMcp servers={[server]} onChange={noop} />);
+    expect(markup).toContain(`aria-label="The tool that changes an issue on ${SITE}"`);
+    expect(markup).toContain(`aria-label="The tool that finds a field by its name on ${SITE}"`);
+    expect(markup).toContain("jira_search_fields (found by its name)");
+    expect(markup).toContain("the changes to an issue its chat proposed");
   });
 });

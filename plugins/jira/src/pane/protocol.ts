@@ -1,8 +1,8 @@
 // What the Jira pane's two halves say to each other
 // (specs/jira-integration/jira-pane.feature.md): the sites and what each
-// lets the pane do, an issue with its hours, a worklog, and the thread —
-// the user's messages, the model's words, and the views the plugin put in
-// the pane. A view is a block of a known kind, filled by the host half with
+// lets the pane do, an issue with its hours, a worklog, a change to an
+// issue, and the thread — the user's messages, the model's words, and the
+// views the plugin put in the pane. A view is a block of a known kind, filled by the host half with
 // what Jira gave it; the model only ever names which view it wants ("The
 // chat shows views, never writes"). Types only: both halves import this
 // file, and neither brings the other's code along.
@@ -22,6 +22,12 @@ export interface Can {
    * kept, which is read as true.
    */
   comment?: boolean;
+  /**
+   * Whether an issue can be changed — its fields, its status, a comment:
+   * true where the server has a tool that does it. Absent in a view an
+   * earlier version kept, which is read as false.
+   */
+  change?: boolean;
 }
 
 /** A Jira site the pane reads. */
@@ -130,6 +136,34 @@ export interface ProposalBlock extends BlockBase {
   result?: string;
 }
 
+/** One thing a change hands the site's tool that changes an issue: an argument of the tool, and its value as text. */
+export interface ChangeValue {
+  /** The argument's name, as the tool has it: `fields`, `transition`. */
+  name: string;
+  /** Its value as the card shows it: words as they are, JSON indented. */
+  value: string;
+  /** The value is JSON — fields by their ids, above all. */
+  json?: true;
+}
+
+/**
+ * A change to an issue the model proposed — fields, a transition, a
+ * comment: whatever the site's tool that changes an issue takes. Nothing is
+ * written until the user says so.
+ */
+export interface ChangeBlock extends BlockBase {
+  kind: "change";
+  site: string;
+  key: string;
+  /** The issue's summary, for the card. */
+  summary: string;
+  /** What the tool would be handed beside the issue, in the tool's own order. */
+  changes: ChangeValue[];
+  state: "open" | "done" | "dismissed" | "expired";
+  /** What was written, once it was: "Changed ABC-12: fields (labels), transition". */
+  result?: string;
+}
+
 export interface NoteBlock extends BlockBase {
   kind: "note";
   tone: "info" | "error";
@@ -137,7 +171,10 @@ export interface NoteBlock extends BlockBase {
   details?: Failure;
 }
 
-export type Block = IssuesBlock | IssueBlock | ProposalBlock | NoteBlock;
+export type Block = IssuesBlock | IssueBlock | ProposalBlock | ChangeBlock | NoteBlock;
+
+/** A card: something proposed that is written only when its button is pressed. */
+export type Card = ProposalBlock | ChangeBlock;
 
 /** One thing in the pane's thread, in the order it happened. */
 export type ThreadItem =

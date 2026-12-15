@@ -2,18 +2,20 @@
 // model in its chat (specs/jira-integration/jira-pane.feature.md): the
 // user's open issues, an issue with its hours, a worklog added, changed or
 // deleted, and a worklog proposed, which is written only when the user
-// confirms it ("A proposed worklog is written only when confirmed"). What
-// is typed — a time, a day, an issue's key — is read here before the
+// confirms it ("A proposed worklog is written only when confirmed") — and
+// so is a change to an issue ("An issue is changed only when confirmed").
+// What is typed — a time, a day, an issue's key — is read here before the
 // site's server is asked.
 
 import { randomUUID } from "node:crypto";
 import { isJiraIssueKey, sameJiraBase, type PluginSettings } from "@specdriven/host";
 import { readDay, readDuration, sayDuration } from "../pane/duration";
-import { BLOCK_VERSION, type IssueBlock, type IssuesBlock, type ProposalBlock, type WorklogDraft } from "../pane/protocol";
+import { BLOCK_VERSION, type Card, type ChangeBlock, type IssueBlock, type IssuesBlock, type ProposalBlock, type WorklogDraft } from "../pane/protocol";
 import { issueBlock, issuesBlock } from "./blocks";
 import { blockOf, replaceBlock } from "./conversation";
 import { JiraError } from "./errors";
-import { addWorklog, changeWorklog, findIssues, myOpenIssues, readIssue, removeWorklog } from "./hours";
+import { addWorklog, changeIssue, changeWorklog, findFields, findIssues, myOpenIssues, readForChange, readIssue, readIssueText, removeWorklog } from "./hours";
+import { changeWords, isJson, readChanges } from "./mcpChange";
 import { worklogDay, type WorklogEntry } from "./mcpHours";
 import { listMcpServers, type McpServer } from "./mcpServers";
 
@@ -139,12 +141,68 @@ export async function propose(settings: PluginSettings, p: Proposed): Promise<Pr
   };
 }
 
+/** An issue's text for a model that is to change it, and the site it was read on. */
+export async function issueText(settings: PluginSettings, key: unknown, fields: unknown, site?: string): Promise<{ site: string; key: string; fields: string; text: string }> {
+  const server = await serverOf(settings, site);
+  const read = readKey(key);
+  const which = words(fields, 400);
+  return { site: server.site, key: read, fields: which, text: await readIssueText(server, read, which || undefined) };
+}
+
+/** The fields of a site whose name holds some words, each as `id | name | type`. */
+export async function fieldsNamed(settings: PluginSettings, keyword: unknown, site?: string): Promise<{ site: string; keyword: string; lines: string[] }> {
+  const server = await serverOf(settings, site);
+  const wanted = words(keyword, 100);
+  if (!wanted) throw new JiraError("Which field? Give a few words of its name.", 400);
+  return { site: server.site, keyword: wanted, lines: await findFields(server, wanted) };
+}
+
+/**
+ * A card for a change to an issue the model proposed: whatever the site's
+ * tool that changes an issue takes — fields, a transition, a comment. The
+ * issue is read first — one Jira does not have is refused — and each value
+ * is read against what the tool takes, so the card holds nothing the tool
+ * has no place for. Nothing is written.
+ */
+export async function proposeChange(settings: PluginSettings, p: { site?: string; key: unknown; changes: Record<string, unknown> }): Promise<ChangeBlock> {
+  const server = await serverOf(settings, p.site);
+  const key = readKey(p.key);
+  const { view, places } = await readForChange(server, key);
+  if (places.length === 0) throw new JiraError(`${server.site} has no way to change an issue through its MCP server.`, 501);
+  const read = readChanges(places, p.changes);
+  if (!read.ok) throw new JiraError(read.error, 400);
+  return {
+    v: BLOCK_VERSION,
+    id: randomUUID(),
+    asOf: new Date().toISOString(),
+    kind: "change",
+    site: server.site,
+    key,
+    summary: view.issue.summary,
+    changes: read.value.map((c) => ({ ...c, ...(isJson(places, c.name) ? { json: true as const } : {}) })),
+    state: "open",
+  };
+}
+
 /** A card of the thread that can still be answered. */
-async function openProposal(id: string): Promise<ProposalBlock> {
+async function openCard(id: string): Promise<Card> {
   const block = await blockOf(id);
-  if (block?.kind !== "proposal") throw new JiraError("That card is no longer in the conversation.", 404);
+  if (block?.kind !== "proposal" && block?.kind !== "change") throw new JiraError("That card is no longer in the conversation.", 404);
   if (block.state !== "open") throw new JiraError(`That card was already ${block.state === "done" ? "written" : block.state}.`, 409);
   return block;
+}
+
+/** The button of a change's card: what it holds — as changed on the card — handed to the site's tool, and what was written said. */
+async function confirmChange(settings: PluginSettings, card: ChangeBlock, edits: { changes?: unknown }): Promise<{ proposal: ChangeBlock; issue: IssueBlock }> {
+  const typed = edits.changes && typeof edits.changes === "object" && !Array.isArray(edits.changes) ? (edits.changes as Record<string, unknown>) : {};
+  // Only what the card proposed is written: a value may change, a name may not join.
+  const changes = card.changes.map((c) => ({ ...c, value: typeof typed[c.name] === "string" ? (typed[c.name] as string) : c.value }));
+  const server = await serverOf(settings, card.site);
+  const { view, written } = await changeIssue(server, card.key, changes);
+  const kept = changes.filter((c) => written.some((w) => w.name === c.name));
+  const proposal: ChangeBlock = { ...card, changes: kept, state: "done", result: `Changed ${card.key}: ${changeWords(kept)}` };
+  await replaceBlock(card.id, proposal);
+  return { proposal, issue: issueBlock(server.site, view) };
 }
 
 const total = (block: IssueBlock) => (block.issue.totalSeconds === null ? "" : ` — ${sayDuration(block.issue.totalSeconds)} in all`);
@@ -153,9 +211,10 @@ const total = (block: IssueBlock) => (block.issue.totalSeconds === null ? "" : `
 export async function confirmProposal(
   settings: PluginSettings,
   id: string,
-  edits: { time?: unknown; date?: unknown; comment?: unknown },
-): Promise<{ proposal: ProposalBlock; issue: IssueBlock }> {
-  const card = await openProposal(id);
+  edits: { time?: unknown; date?: unknown; comment?: unknown; changes?: unknown },
+): Promise<{ proposal: Card; issue: IssueBlock }> {
+  const card = await openCard(id);
+  if (card.kind === "change") return confirmChange(settings, card, edits);
   const draft = {
     ...card.draft,
     ...(typeof edits.time === "string" ? { time: edits.time } : {}),
@@ -179,8 +238,8 @@ export async function confirmProposal(
   return { proposal, issue };
 }
 
-export async function dismissProposal(id: string): Promise<ProposalBlock> {
-  const proposal: ProposalBlock = { ...(await openProposal(id)), state: "dismissed" };
+export async function dismissProposal(id: string): Promise<Card> {
+  const proposal: Card = { ...(await openCard(id)), state: "dismissed" };
   await replaceBlock(id, proposal);
   return proposal;
 }

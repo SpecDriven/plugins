@@ -2,6 +2,16 @@
   "plugin": "jira",
   "releases": [
     {
+      "version": "2.2.0",
+      "file": "jira-2.2.0.zip",
+      "sha256": "25fe845d9e31ac09cd6be1613bb0f202089b635572c33ed9ce8212fbdf516f4c",
+      "size": 342774,
+      "date": "2026-12-15",
+      "api": "1",
+      "minAppVersion": "0.1.324",
+      "notes": "An issue is changed from the chat, on a site whose MCP server has a tool that changes one (jira_update_issue, editJiraIssue): the model proposes a card with each thing that tool takes — fields as JSON, a transition, a comment — and nothing is written until its button is pressed. The model finds a field's id by its name (Epic Link) and reads an issue's fields first, through the server's tools for that; both tools can be chosen under Settings → Jira → Tools for the Jira tab. A worklog's arguments and attachments are never part of a change."
+    },
+    {
       "version": "2.1.0",
       "file": "jira-2.1.0.zip",
       "sha256": "702cf53c675a5bf6ebde9dac0a0447abddf3a1b9cd2004c72f0bedc76a413270",

@@ -14,11 +14,15 @@
 import { jiraIssueUrl } from "@specdriven/host";
 import { dayStarted, sayDuration, startedOn } from "../pane/duration";
 import type { Can, IssueHours, IssueRow, Worklog } from "../pane/protocol";
+import { takesChanges } from "./mcpChange";
 import { bare, issueArguments, pickIssueTool, squash, type McpTool } from "./mcpIssue";
 
 import { ACTION_LABELS, HOURS_ACTIONS, type HoursAction } from "../pane/actions";
 
 export { ACTION_LABELS, HOURS_ACTIONS, type HoursAction };
+
+/** What a tool that changes an issue is called: some log work too, where the server has no tool for that alone. */
+const ISSUE_UPDATE_TOOLS = ["updateissue", "editissue", "issueupdate", "issueedit", "modifyissue", "changeissue"];
 
 /** What a tool for each action is called, without the product's name, most likely first. */
 const NAMES: Record<HoursAction, string[]> = {
@@ -28,10 +32,9 @@ const NAMES: Record<HoursAction, string[]> = {
   edit: ["updateworklog", "editworklog", "updateissueworklog", "worklogupdate"],
   remove: ["deleteworklog", "removeworklog", "deleteissueworklog", "worklogdelete"],
   whoami: ["myself", "getmyself", "whoami", "getcurrentuser", "currentuser", "userinfo", "getuserinfo", "getme", "me"],
+  update: ISSUE_UPDATE_TOOLS,
+  fields: ["searchfields", "findfields", "getfields", "listfields", "fieldsearch", "getallfields", "fields"],
 };
-
-/** What a tool that changes an issue is called: some log work too, where the server has no tool for that alone. */
-const ISSUE_UPDATE_TOOLS = ["updateissue", "editissue", "issueupdate", "issueedit"];
 
 /**
  * The tool for an action: the one chosen in Settings when the server still
@@ -79,7 +82,9 @@ const ANY_ENTRY: WorklogEntry = { seconds: 60, day: "2000-01-01", comment: "" };
  * that lists worklogs and one that says who is signed in. A tool counts
  * for a write only when its schema has a place for what is written: the
  * issue and the time, and for a change or a deletion the worklog's id — so
- * a tool chosen in Settings that cannot do it offers no button.
+ * a tool chosen in Settings that cannot do it offers no button. An issue
+ * is changed where the tool that does it names the issue and takes
+ * something to change (./mcpChange.ts).
  */
 export function canWith(tools: HoursTools): Can {
   const own = tools.worklogs !== null && tools.whoami !== null;
@@ -91,6 +96,7 @@ export function canWith(tools: HoursTools): Can {
     edit: tools.edit !== null && own && worklogArguments(tools.edit, ANY_ISSUE, ANY_ENTRY, "1") !== null,
     remove: tools.remove !== null && own && removeArguments(tools.remove, ANY_ISSUE, "1") !== null,
     comment: add && takesComment(tools.add!),
+    change: tools.update !== null && takesChanges(tools.update),
   };
 }
 
@@ -100,7 +106,7 @@ type Properties = Record<string, { type?: unknown } | undefined>;
 const properties = (tool: McpTool): Properties => (tool.inputSchema?.properties ?? {}) as Properties;
 
 /** The argument of a tool's schema named one of these, most likely first. */
-function argument(tool: McpTool, wanted: string[]): string | undefined {
+export function argument(tool: McpTool, wanted: string[]): string | undefined {
   const names = Object.keys(properties(tool));
   for (const want of wanted) {
     const found = names.find((n) => squash(n) === want);
@@ -110,7 +116,7 @@ function argument(tool: McpTool, wanted: string[]): string | undefined {
 }
 
 /** Whether a schema's argument takes a list. */
-const takesList = (tool: McpTool, name: string) => {
+export const takesList = (tool: McpTool, name: string) => {
   const type = properties(tool)[name]?.type;
   return type === "array" || (Array.isArray(type) && type.includes("array"));
 };
@@ -254,6 +260,24 @@ export function removeArguments(tool: McpTool, issue: { base: string; key: strin
 export function whoamiArguments(tool: McpTool, base: string): Record<string, unknown> | null {
   const args = siteArgument(tool, base);
   return (tool.inputSchema?.required ?? []).every((name) => name in args) ? args : null;
+}
+
+/** The most fields a search for one answers the model with. */
+export const MOST_FIELDS = 30;
+
+/**
+ * What a tool that finds fields is called with for a few words of a field's
+ * name: the words under the argument its schema names for them, and a
+ * limit. A tool with no such argument lists every field: it is called with
+ * nothing but the site, and its answer is searched here (`fieldLines`).
+ */
+export function fieldsArguments(tool: McpTool, base: string, keyword: string): { args: Record<string, unknown>; searched: boolean } {
+  const query = argument(tool, ["keyword", "keywords", "query", "q", "search", "searchstring", "name", "term", "text"]);
+  const limit = argument(tool, ["limit", "maxresults", "pagesize"]);
+  return {
+    args: { ...(query ? { [query]: keyword } : {}), ...(query && limit ? { [limit]: MOST_FIELDS } : {}), ...siteArgument(tool, base) },
+    searched: query !== undefined,
+  };
 }
 
 // --- What a tool answered ----------------------------------------------------------
@@ -512,3 +536,32 @@ export const MY_OPEN_ISSUES = "assignee = currentUser() AND resolution = Unresol
 
 /** An issue and what has it as its parent. */
 export const issueAndSubtasks = (key: string) => `key = ${jqlString(key)} OR parent = ${jqlString(key)}`;
+
+/**
+ * The fields a tool answered, each as `id | name | type` — what a change
+ * names a field by, what it is called, and what it holds. Where the tool did not search
+ * (`keyword` given), only the fields whose name or id holds the words.
+ * Null when the answer is no list of fields.
+ */
+export function fieldLines(answer: unknown, keyword?: string): string[] | null {
+  const list = listIn(answer, "fields", "results", "items", "values", "data");
+  if (!list) return null;
+  const wanted = keyword?.trim().toLowerCase();
+  const out: string[] = [];
+  for (const raw of list) {
+    if (!isObject(raw)) continue;
+    const id = field(raw, "id", "key", "fieldid");
+    if (typeof id !== "string" || !id.trim()) continue;
+    const name = field(raw, "name", "displayname");
+    const schema = field(raw, "schema");
+    const type = (isObject(schema) ? field(schema, "type") : undefined) ?? field(raw, "type");
+    // What a custom field is, as Jira says it: "…:gh-epic-link".
+    const custom = isObject(schema) ? field(schema, "custom") : undefined;
+    const kind = [typeof type === "string" ? type : "", typeof custom === "string" ? `(${custom.split(":").pop()})` : ""].filter(Boolean).join(" ");
+    const called = typeof name === "string" ? name.trim() : "";
+    if (wanted && !`${id} ${called}`.toLowerCase().includes(wanted)) continue;
+    out.push(`${id.trim()} | ${called || "?"} | ${kind || "?"}`);
+    if (out.length === MOST_FIELDS) break;
+  }
+  return out;
+}
