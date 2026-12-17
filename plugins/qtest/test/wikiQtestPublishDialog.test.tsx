@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { publishPageThenCases, WikiQtestPublishDialog } from "../src/ui/WikiQtestPublishDialog";
-import type { ConfluencePublishResult, PublishOutcome } from "@specdriven/app/src/frontend/ConfluencePublishDialog";
+import type { ConfluencePublishOutcome as PublishOutcome, ConfluencePublishResult } from "@specdriven/client";
 import type { QtestPublishOutcome, QtestPublishResult } from "../src/ui/QtestPublishDialog";
 
 const html = (el: React.ReactElement) => renderToStaticMarkup(el);
