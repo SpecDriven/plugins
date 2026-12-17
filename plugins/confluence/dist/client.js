@@ -48,10 +48,10 @@ var useSyncExternalStore = m.useSyncExternalStore;
 var useTransition = m.useTransition;
 var version = m.version;
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
 var toKebabCase = (value) => (value.match(/\d+[xX]\d+|[A-Z]?[a-z]+|[A-Z]|\d+/g) ?? []).join("-").toLowerCase();
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
 function toLucideIconData(iconName, iconNode, aliases = []) {
   if (iconNode == null) {
     throw new Error("[lucide]: iconNode is required when icon name is used");
@@ -64,7 +64,7 @@ function toLucideIconData(iconName, iconNode, aliases = []) {
   };
 }
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.mjs
 var toCamelCase = (string) => {
   let out = "";
   let upperNext = false;
@@ -83,13 +83,13 @@ var toCamelCase = (string) => {
   return out;
 };
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.mjs
 var toPascalCase = (string) => {
   const camelCase = toCamelCase(string);
   return camelCase.charAt(0).toUpperCase() + camelCase.slice(1);
 };
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.mjs
 var mergeClasses = (...classes) => {
   const tokens = /* @__PURE__ */ new Set;
   for (const cls of classes) {
@@ -103,7 +103,7 @@ var mergeClasses = (...classes) => {
   return [...tokens].join(" ");
 };
 
-// node_modules/lucide-react/dist/esm/shared/src/build/defaultAttributes.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/shared/src/build/defaultAttributes.mjs
 var defaultAttributes = {
   xmlns: "http://www.w3.org/2000/svg",
   width: 24,
@@ -116,7 +116,7 @@ var defaultAttributes = {
   "stroke-linejoin": "round"
 };
 
-// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconNode.mjs
 function isDefined(value) {
   return value !== null && value !== undefined;
 }
@@ -174,7 +174,7 @@ function buildLucideIconNode(icon, params = {}) {
   ];
 }
 
-// node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/shared/src/build/buildLucideIconForReact.mjs
 function buildLucideIconForReact(icon, params = {}) {
   return buildLucideIconNode(icon, {
     ...params,
@@ -189,7 +189,7 @@ function buildLucideIconForReact(icon, params = {}) {
   });
 }
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.mjs
 var hasA11yProp = (props) => {
   if (props == null || typeof props !== "object") {
     return false;
@@ -202,12 +202,12 @@ var hasA11yProp = (props) => {
   return false;
 };
 
-// node_modules/lucide-react/dist/esm/context.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/context.mjs
 "use client";
 var LucideContext = createContext({});
 var useLucideContext = () => useContext(LucideContext);
 
-// node_modules/lucide-react/dist/esm/Icon.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/Icon.mjs
 "use client";
 var Icon = forwardRef(({
   color,
@@ -256,7 +256,7 @@ var Icon = forwardRef(({
   ]);
 });
 
-// node_modules/lucide-react/dist/esm/createLucideIcon.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   const iconData = typeof iconDataOrName === "string" ? toLucideIconData(iconDataOrName, iconNode, aliases) : iconDataOrName;
   const Component = forwardRef(({ className, ...props }, ref) => createElement(Icon, {
@@ -271,7 +271,7 @@ function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   return Component;
 }
 
-// node_modules/lucide-react/dist/esm/icons/book-open.mjs
+// plugins/confluence/node_modules/lucide-react/dist/esm/icons/book-open.mjs
 var __iconData = {
   name: "book-open",
   size: 24,
@@ -326,7 +326,7 @@ var useFocusTrap = m2.useFocusTrap;
 var useRepoReadOnly = m2.useRepoReadOnly;
 var whenText = m2.whenText;
 
-// src/server/pageFile.ts
+// plugins/confluence/src/server/pageFile.ts
 var PUBLISH_WARNING_HEADER = "x-specdriven-warning";
 var MACRO = new RegExp([
   `<ac:structured-macro ac:name="code" ac:schema-version="1">(?:<ac:parameter ac:name="language">(?<lang>[^<]*)</ac:parameter>)?<ac:plain-text-body><!\\[CDATA\\[(?<code>[\\s\\S]*?)\\]\\]></ac:plain-text-body></ac:structured-macro>`,
@@ -350,7 +350,7 @@ var Fragment2 = m3.Fragment;
 var jsx = m3.jsx;
 var jsxs = m3.jsxs;
 
-// src/ui/PublishDialog.tsx
+// plugins/confluence/src/ui/PublishDialog.tsx
 var TARGETS = [
   { value: "confluence", label: "Confluence", hint: "Creates or updates the page in the wiki, with this device's token" },
   { value: "file", label: "A file", hint: "An HTML file of the page to copy into Confluence by hand — no token needed" }
@@ -564,7 +564,7 @@ function ConfluencePublishDialog({
   });
 }
 
-// src/ui/FolderPublishDialog.tsx
+// plugins/confluence/src/ui/FolderPublishDialog.tsx
 function commonParentUrl(features) {
   const counts = new Map;
   for (const f of features)
@@ -896,7 +896,7 @@ function ConfluenceFolderPublishDialog({
   });
 }
 
-// src/ui/store.ts
+// plugins/confluence/src/ui/store.ts
 var open = null;
 var listeners = new Set;
 function set(next) {
@@ -940,7 +940,7 @@ var confluenceStore = {
   }
 };
 
-// src/ui/ConfluenceDialogs.tsx
+// plugins/confluence/src/ui/ConfluenceDialogs.tsx
 function finishedMessage(results) {
   const created = results.filter((r) => r.created).length;
   const said = [
@@ -1033,10 +1033,10 @@ function ConfluenceDialogs({
   }, `${open.path}:${open.features === null ? "loading" : "ready"}`);
 }
 
-// src/server/pause.ts
+// plugins/confluence/src/server/pause.ts
 var DEFAULT_PAUSE_SECONDS = 1.5;
 
-// src/ui/ConfluencePause.tsx
+// plugins/confluence/src/ui/ConfluencePause.tsx
 async function fetchConfluencePause() {
   try {
     const res = await fetch("/api/confluence/pause");
@@ -1107,7 +1107,7 @@ function ConfluencePause({
   });
 }
 
-// src/ui/ConfluenceToken.tsx
+// plugins/confluence/src/ui/ConfluenceToken.tsx
 async function postConfluenceToken(base, token) {
   try {
     const res = await fetch("/api/confluence/tokens", {
@@ -1247,7 +1247,7 @@ function ConfluenceTokens({
   });
 }
 
-// src/server/template.ts
+// plugins/confluence/src/server/template.ts
 var TEMPLATE_PLACEHOLDERS = [
   { name: "jira", where: "page", kind: "markup", holds: "the feature's Jira tickets, each a link named by its number, ABC-123; empty when it has none" },
   { name: "feature", where: "page", kind: "text", holds: "the feature's name" },
@@ -1487,7 +1487,7 @@ function templateProblem(text) {
   return null;
 }
 
-// src/ui/TemplateSetting.tsx
+// plugins/confluence/src/ui/TemplateSetting.tsx
 async function fetchConfluenceTemplate() {
   try {
     const res = await fetch("/api/confluence/template");
@@ -1675,7 +1675,7 @@ function ConfluenceTemplateSetting({ readOnly = false }) {
   });
 }
 
-// src/ui/ConfluenceSettings.tsx
+// plugins/confluence/src/ui/ConfluenceSettings.tsx
 function ConfluenceSettings({ settings }) {
   const [wikis, setWikis] = useState([]);
   const [pause, setPause] = useState(DEFAULT_PAUSE_SECONDS);
@@ -1730,7 +1730,7 @@ function ConfluenceSettings({ settings }) {
   });
 }
 
-// src/ui/styles.ts
+// plugins/confluence/src/ui/styles.ts
 var CONFLUENCE_CSS = `
 /* Settings → Confluence, the page template ("The page's layout is a
    template, edited in Settings"): the template in a field the row's full
@@ -1870,7 +1870,7 @@ var CONFLUENCE_CSS = `
 }
 `;
 
-// src/client.tsx
+// plugins/confluence/src/client.tsx
 var ID = "confluence";
 var LABEL = "Publish to Confluence…";
 var canPublish = (ctx) => !ctx.demo && !ctx.hosted;
@@ -1924,5 +1924,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=8E42A37895EEEB0464756E2164756E21
+//# debugId=395BCA220CFFDD5C64756E2164756E21
 //# sourceMappingURL=client.js.map

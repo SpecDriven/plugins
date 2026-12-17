@@ -85,7 +85,7 @@ var withSpan = m.withSpan;
 var writeTextFile = m.writeTextFile;
 var zipEntries = m.zipEntries;
 
-// src/server/confluence.ts
+// plugins/confluence/src/server/confluence.ts
 import { AsyncLocalStorage } from "node:async_hooks";
 var log = getLogger("confluence");
 
@@ -441,11 +441,11 @@ async function attachFiles(base, token, pageId, files) {
   return missing.length;
 }
 
-// src/server/pause.ts
+// plugins/confluence/src/server/pause.ts
 var DEFAULT_PAUSE_SECONDS = 1.5;
 var PAUSE_KEY = "confluencePauseSeconds";
 
-// src/server/pauseSetting.ts
+// plugins/confluence/src/server/pauseSetting.ts
 async function readPause(settings) {
   const stored = (await settings.read())[PAUSE_KEY];
   return isPauseSeconds(stored) ? stored : DEFAULT_PAUSE_SECONDS;
@@ -454,7 +454,7 @@ async function savePause(settings, seconds) {
   await settings.write({ [PAUSE_KEY]: Math.round(seconds * 1000) / 1000 });
 }
 
-// src/server/pageFile.ts
+// plugins/confluence/src/server/pageFile.ts
 function escapeHtml(text) {
   return text.replace(/[&<>"']/g, (c) => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "#39" }[c]};`);
 }
@@ -556,7 +556,7 @@ ${body}
 `;
 }
 
-// src/server/template.ts
+// plugins/confluence/src/server/template.ts
 var TEMPLATE_PLACEHOLDERS = [
   { name: "jira", where: "page", kind: "markup", holds: "the feature's Jira tickets, each a link named by its number, ABC-123; empty when it has none" },
   { name: "feature", where: "page", kind: "text", holds: "the feature's name" },
@@ -833,7 +833,7 @@ function templateProblem(text) {
   return null;
 }
 
-// src/server/storage.ts
+// plugins/confluence/src/server/storage.ts
 var {
   BLOCK_START,
   HR,
@@ -1079,7 +1079,7 @@ function renderFeatureStorage(feature, scope, { polarity = false, template = DEF
   return renderTemplate(template, featureView(feature, scope, polarity));
 }
 
-// src/server/templateFile.ts
+// plugins/confluence/src/server/templateFile.ts
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 var CONFLUENCE_TEMPLATE_FILE = ".specdriven/confluence-page-template.xhtml";
@@ -1115,7 +1115,7 @@ async function publishTemplate(dataDir) {
   };
 }
 
-// src/server/tokens.ts
+// plugins/confluence/src/server/tokens.ts
 var CONFLUENCE_TOKENS = {
   name: "confluence",
   file: "confluence-tokens.json",
@@ -1129,7 +1129,7 @@ var confluenceToken = confluence2.token;
 var saveConfluenceToken = confluence2.save;
 var clearConfluenceToken = confluence2.clear;
 
-// src/server/publish.ts
+// plugins/confluence/src/server/publish.ts
 var log2 = getLogger("confluence");
 var postPublish = (settings) => async (dir, req, params) => {
   const body = await req.json().catch(() => ({}));
@@ -1327,7 +1327,7 @@ var postPublishFolderFile = async (dir, req, params) => {
   return download(zip, name, missing.length > 0 ? [missingImages(missing)] : []);
 };
 
-// src/host.ts
+// plugins/confluence/src/host.ts
 var unlessHosted = (handler) => (req, params) => isHostedMode() ? json({ error: HOSTED_REFUSAL }, 403) : handler(req, params);
 var getTokens = async () => json({ tokens: await listConfluenceTokens() });
 var postToken = async (req) => {
@@ -1411,5 +1411,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=FD651B29E67F3E6E64756E2164756E21
+//# debugId=466EBDC674260B2164756E2164756E21
 //# sourceMappingURL=host.js.map
