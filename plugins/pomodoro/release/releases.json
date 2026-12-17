@@ -1,0 +1,15 @@
+{
+  "plugin": "pomodoro",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "file": "pomodoro-1.0.0.zip",
+      "sha256": "57e183f7dbd5020abba95490449abba4b233e97d84d62ae6b7a11a28b1c0480b",
+      "size": 17159,
+      "date": "2026-12-17",
+      "api": "1",
+      "minAppVersion": "0.1.330",
+      "notes": "The Pomodoro timer, built into SpecDriven until 0.1.329: a timer icon in the sidebar header that opens its bar, the p key, the clock in the window title, and Settings → Pomodoro"
+    }
+  ]
+}
