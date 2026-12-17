@@ -164,7 +164,8 @@ describe("Settings → Time tracking", () => {
     unmount = await mountClient();
     expect(section()?.title).toBe("Time tracking");
     expect(section()!.order).toBeGreaterThan(CORE_SETTINGS_ORDER.qtest);
-    expect(section()!.order).toBeLessThan(CORE_SETTINGS_ORDER.confluence);
+    // Confluence's section is at 800, the app's own up to 0.1.327 and its plugin's since.
+    expect(section()!.order).toBeLessThan(800);
     const shown = (ctx: { demo: boolean; hosted: boolean }) =>
       visibleSettingsSections(settingsSections.list(), ctx).some((s) => s.id === "time-tracking");
     expect(shown({ demo: false, hosted: false })).toBe(true);
