@@ -1,0 +1,15 @@
+{
+  "plugin": "confluence",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "file": "confluence-1.0.0.zip",
+      "sha256": "7639740636cac8ae11db1e28783eeaa63da8ac9e4a263548dc57fb823821b280",
+      "size": 35205,
+      "date": "2026-12-17",
+      "api": "1",
+      "minAppVersion": "0.1.328",
+      "notes": "Confluence leaves the app: publishing features to a wiki or to files, the page template, a token per wiki, the pause between calls, and reading wiki pages for Import from Jira/Wiki, as built into SpecDriven 0.1.328"
+    }
+  ]
+}
