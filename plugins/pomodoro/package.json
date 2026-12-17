@@ -22,7 +22,7 @@
     "src": {
       "client": "./src/client.tsx"
     },
-    "minAppVersion": "0.1.329",
+    "minAppVersion": "0.1.330",
     "defaultEnabled": true,
     "autoEnable": true,
     "permissions": []

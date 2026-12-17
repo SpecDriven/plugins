@@ -1,7 +1,7 @@
 # Pomodoro
 
 A Pomodoro timer for your own work in SpecDriven. It was built into the app
-until 0.1.329; later apps install it from this marketplace, from
+until 0.1.329; from 0.1.330 apps install it from this marketplace, from
 **Settings → Plugins → Browse**. A device that had the built-in timer on
 does not get the plugin by itself: install it once.
 
