@@ -1,0 +1,45 @@
+{
+  "name": "@specdriven/plugin-pomodoro",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "description": "A Pomodoro timer for your own work: a timer icon in the sidebar header, the p key, and the clock in the window title",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./client": "./dist/client.js"
+  },
+  "scripts": {
+    "build": "specdriven plugin build",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "specdriven": {
+    "id": "pomodoro",
+    "api": "1",
+    "displayName": "Pomodoro",
+    "description": "A Pomodoro timer for your own work: a timer icon in the sidebar header that opens its bar, the p key, the clock in the window title, and its lengths and sound in Settings — formerly built in",
+    "client": "./dist/client.js",
+    "src": {
+      "client": "./src/client.tsx"
+    },
+    "minAppVersion": "0.1.330",
+    "defaultEnabled": true,
+    "autoEnable": true,
+    "permissions": []
+  },
+  "dependencies": {
+    "lucide-react": "^1.39.0"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "happy-dom": "^21.0.4",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "^5"
+  }
+}
