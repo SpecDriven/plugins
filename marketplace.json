@@ -62,6 +62,14 @@
       "api": "1"
     },
     {
+      "name": "pomodoro",
+      "source": "./plugins/pomodoro",
+      "description": "A Pomodoro timer for your own work: a timer icon in the sidebar header that opens its bar, the p key, the clock in the window title, and its lengths and sound in Settings — formerly built in",
+      "version": "1.0.0",
+      "category": "productivity",
+      "api": "1"
+    },
+    {
       "name": "hello-tab",
       "source": "./plugins/hello-tab",
       "description": "A sample tab: the scaffold `specdriven plugin new` writes, built to dist/",
