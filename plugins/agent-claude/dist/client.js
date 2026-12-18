@@ -3,30 +3,41 @@ var m = globalThis.__specdriven?.modules?.["@specdriven/client"];
 if (!m)
   throw new Error("SpecDriven did not publish @specdriven/client for plugins");
 var client_default = m.default ?? m;
+var AiPicker = m.AiPicker;
 var Breadcrumbs = m.Breadcrumbs;
 var CONFLUENCE_PUBLISH_SCOPES = m.CONFLUENCE_PUBLISH_SCOPES;
 var CORE_SETTINGS_ORDER = m.CORE_SETTINGS_ORDER;
 var ConfluenceConflictNotice = m.ConfluenceConflictNotice;
 var FailureLine = m.FailureLine;
+var MAX_PAUSE_SECONDS = m.MAX_PAUSE_SECONDS;
 var Menu = m.Menu;
 var PageSkeleton = m.PageSkeleton;
 var PromptChoices = m.PromptChoices;
 var SaveIndicator = m.SaveIndicator;
 var Tooltip = m.Tooltip;
+var aiStore = m.aiStore;
 var backdropDismiss = m.backdropDismiss;
 var confluenceParentUrlProblem = m.confluenceParentUrlProblem;
 var createPromiseQueue = m.createPromiseQueue;
+var dispositionFileName = m.dispositionFileName;
 var featurePath = m.featurePath;
 var fetchConfluenceTokens = m.fetchConfluenceTokens;
 var markText = m.markText;
+var normalizeConfluenceBase = m.normalizeConfluenceBase;
+var normalizeJiraBase = m.normalizeJiraBase;
 var normalizeQtestBase = m.normalizeQtestBase;
 var parseModuleUrl = m.parseModuleUrl;
+var pauseSecondsFromDraft = m.pauseSecondsFromDraft;
 var postConfluencePublish = m.postConfluencePublish;
 var sameQtestBase = m.sameQtestBase;
+var saveBlob = m.saveBlob;
 var slugify = m.slugify;
 var toast = m.toast;
+var useAi = m.useAi;
 var useAppDialog = m.useAppDialog;
 var useFocusTrap = m.useFocusTrap;
+var useRepoReadOnly = m.useRepoReadOnly;
+var whenText = m.whenText;
 
 // specdriven-shim:react
 var m2 = globalThis.__specdriven?.modules?.["react"];
@@ -976,5 +987,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=BFD8D20D39AA558164756E2164756E21
+//# debugId=09B7A5386A6492A364756E2164756E21
 //# sourceMappingURL=client.js.map
