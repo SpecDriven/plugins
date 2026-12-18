@@ -1,8 +1,8 @@
 // Jira's browser half (specs/jira-integration/jira-plugin.feature.md "Jira
 // is on while the plugin is on", jira-pane.feature.md): the Jira tab — the
 // hours logged on your issues, and a chat field — and the section under
-// Settings → Jira with the sites, each reached through its MCP server, and
-// the models the chat asks. The import dialog and its ⋯ menu item are the
+// Settings → Jira with the sites, each reached through its MCP server. The
+// model the chat asks is the app's AI service's. The import dialog and its ⋯ menu item are the
 // core's; they follow the reader the host half registers. None of it in the
 // demo or the hosted app.
 

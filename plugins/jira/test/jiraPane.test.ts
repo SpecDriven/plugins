@@ -2,10 +2,12 @@
 // plugin's host half (src/host.ts): the routes behind the Jira tab — the
 // sites, the user's open issues with their logged hours, an issue with its
 // sub-tasks and worklogs, the writes of a worklog — and behind its chat:
-// the saved models, the check that one calls tools, and the conversation,
-// in which a model only ever gets a view shown or a card proposed. Jira is
-// a loopback MCP server (./paneStub.ts) and the model's server a loopback
-// stub answering a script (./llmStub.ts); nothing leaves this machine.
+// the model the app's AI service settles it on, the models an earlier
+// version saved handed to that service once, and the conversation, in which
+// a model only ever gets a view shown or a card proposed. Jira is a
+// loopback MCP server (./paneStub.ts) and the model's server a loopback
+// stub answering a script (./llmStub.ts), kept as a server of the AI
+// service's; nothing leaves this machine.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -13,10 +15,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { handleApi, reloader } from "@specdriven/app/src/server/api";
 import { createFeature } from "@specdriven/app/src/server/features";
-import { setSecretBackend } from "@specdriven/app/src/server/secrets";
-import { writeState } from "@specdriven/app/src/server/state";
-import type { AssistantModel, ChangeBlock, ChatEvent, IssueBlock, IssuesBlock, PaneState, ProposalBlock, ThreadItem } from "../src/pane/protocol";
+import { secretStore, setSecretBackend } from "@specdriven/app/src/server/secrets";
+import { readState, writeState } from "@specdriven/app/src/server/state";
+import { ai } from "@specdriven/host";
+import { CHAT_USE, type ChangeBlock, type ChatEvent, type IssueBlock, type IssuesBlock, type PaneState, type ProposalBlock, type ThreadItem } from "../src/pane/protocol";
 import { MOST_ROUNDS } from "../src/server/assistant";
+import { HANDED_OVER_KEY, OLD_MODELS_KEY, OLD_PICKED_KEY, handOverModels } from "../src/server/chatModel";
 import { mountJira } from "./app";
 import { llmStub, type LlmStub } from "./llmStub";
 import { UPDATE_ISSUE_TOOLS, paneStub, type PaneStub } from "./paneStub";
@@ -59,7 +63,7 @@ beforeEach(async () => {
   delete process.env.SPECDRIVEN_HOSTED;
   delete process.env.DEMO_MODE;
   // The plugin's secret stores read this test's home, not what the last test left in memory.
-  for (const name of ["jira.mcp", "jira.chat", "jira.llm"]) setSecretBackend(name, null);
+  for (const name of ["jira.mcp", "jira.chat", "jira.llm", "ai.keys"]) setSecretBackend(name, null);
   const data = join(root, "data");
   await createFeature(data, "Seed");
   await writeState({ dataRepo: data }, root);
@@ -95,10 +99,8 @@ const HOUR = 3600;
 
 describe("The Jira tab lists my open issues with their logged hours", () => {
   test("a site says who is signed in and what its server's tools let the pane do", async () => {
-    const { sites, models, model } = await pane();
+    const { sites } = await pane();
     expect(sites).toEqual([{ base: SITE, user: "David V", can: { list: true, read: true, add: true, edit: true, remove: true, comment: true, change: false } }]);
-    expect(models).toEqual([]);
-    expect(model).toBeNull();
   });
 
   test("the issues assigned to me, each with the time logged on it and its sub-tasks; none where nothing is logged", async () => {
@@ -328,8 +330,6 @@ describe("Not in the demo or the hosted app", () => {
     ["GET", "/api/jira/pane/thread"],
     ["POST", "/api/jira/pane/worklog"],
     ["POST", "/api/jira/pane/chat"],
-    ["GET", "/api/jira/models"],
-    ["POST", "/api/jira/models"],
   ];
   for (const [name, env] of [
     ["the hosted app", "SPECDRIVEN_HOSTED"],
@@ -354,16 +354,16 @@ describe("Not in the demo or the hosted app", () => {
 
 // --- The chat ----------------------------------------------------------------------------
 
-/** Save the stub as a model, and answer its id. */
+/** Keep the stub as a server of the AI service's and the chat's own pick, as the chat field's picker would; the connection it is. */
 async function saveModel(stub: LlmStub, kind: "openai" | "anthropic" = "openai", key = KEY): Promise<string> {
-  const { status, body } = await call<{ models: AssistantModel[] }>("POST", "/api/jira/models", { kind, baseUrl: stub.url, model: "local-model", key });
-  expect(status).toBe(200);
-  return body.models.at(-1)!.id;
+  const connection = await ai.endpoints.save({ kind, baseUrl: stub.url, model: "local-model", key });
+  await ai.configure({ uses: { [CHAT_USE]: { connection } } });
+  return connection;
 }
 
 /** Say something in the chat field, and read the whole answer. */
-async function say(text: string, model: string): Promise<{ events: ChatEvent[]; items: ThreadItem[]; raw: string }> {
-  const res = (await request("POST", "/api/jira/pane/chat", { text, model }))!;
+async function say(text: string): Promise<{ events: ChatEvent[]; items: ThreadItem[]; raw: string }> {
+  const res = (await request("POST", "/api/jira/pane/chat", { text }))!;
   expect(res.headers.get("content-type")).toContain("application/x-ndjson");
   const raw = await res.text();
   const events = raw
@@ -384,85 +384,174 @@ async function say(text: string, model: string): Promise<{ events: ChatEvent[]; 
 const blocks = (items: ThreadItem[]) => items.flatMap((i) => (i.kind === "block" ? [i.block] : []));
 const proposalIn = (items: ThreadItem[]) => blocks(items).find((b): b is ProposalBlock => b.kind === "proposal")!;
 
-describe("Models for the chat are kept in Settings", () => {
-  test("a model is saved with its server and its key, listed without the key, and removed", async () => {
-    llm = llmStub("openai", ["local-model", "other-model"]);
-    const offered = await call<{ models: string[]; remote: boolean }>("POST", "/api/jira/models/available", { kind: "openai", baseUrl: llm.url });
-    expect(offered.body).toEqual({ models: ["local-model", "other-model"], remote: false });
-    const saved = await call<{ models: AssistantModel[]; model: string | null }>("POST", "/api/jira/models", { kind: "openai", baseUrl: `${llm.url}/`, model: "local-model", key: KEY });
-    expect(saved.status).toBe(200);
-    const [model] = saved.body.models;
-    expect(model).toMatchObject({ kind: "openai", baseUrl: llm.url, model: "local-model", hasKey: true, remote: false });
-    expect(saved.body.model).toBe(model!.id);
-    // Never the key: not in what saving answers, the list, or the pane.
-    for (const answer of [saved, await call("GET", "/api/jira/models"), await call("GET", "/api/jira/pane")]) expect(answer.raw).not.toContain(KEY);
-    // The same model again takes the new key, and stays one.
-    expect((await call<{ models: AssistantModel[] }>("POST", "/api/jira/models", { kind: "openai", baseUrl: llm.url, model: "local-model", key: "" })).body.models).toHaveLength(1);
-    const removed = await call<{ models: AssistantModel[] }>("DELETE", "/api/jira/models", { id: model!.id });
-    expect(removed.body.models).toEqual([]);
-  });
+const chatUse = async () => (await ai.describe()).uses.find((u) => u.id === CHAT_USE);
+const jiraSettings = async () => ((await readState(root)) as { pluginSettings?: Record<string, Record<string, unknown>> }).pluginSettings?.jira ?? {};
 
-  test("what is no address, no kind or no name is refused", async () => {
-    expect((await call("POST", "/api/jira/models", { kind: "openai", baseUrl: "localhost:1234", model: "m" })).status).toBe(400);
-    expect((await call("POST", "/api/jira/models", { kind: "llama", baseUrl: "http://localhost:1234/v1", model: "m" })).status).toBe(400);
-    expect((await call("POST", "/api/jira/models", { kind: "openai", baseUrl: "http://localhost:1234/v1", model: " " })).status).toBe(400);
-  });
-
-  test("A model outside this device is said to be one", async () => {
-    const { body } = await call<{ models: AssistantModel[] }>("POST", "/api/jira/models", { kind: "openai", baseUrl: "https://llm.example.com/v1", model: "big" });
-    expect(body.models[0]).toMatchObject({ remote: true, hasKey: false });
-    const local = await call<{ models: AssistantModel[] }>("POST", "/api/jira/models", { kind: "openai", baseUrl: "http://localhost:1234/v1", model: "small" });
-    expect(local.body.models[1]).toMatchObject({ remote: false });
-  });
-});
-
-describe("A model is checked before it is trusted with tools", () => {
-  test("a model that calls the probe tool passes; the key went to its own server", async () => {
+describe("The chat asks the app's AI service", () => {
+  test("the chat is a use of the service that needs tools, listed while the plugin is on", async () => {
+    expect(await chatUse()).toMatchObject({ id: "jira.chat", label: "Jira chat", needs: ["tools"], override: null, resolved: null });
+    // With no pick of its own it is answered by the first server that takes tools.
     llm = llmStub("openai");
-    const id = await saveModel(llm);
-    llm.script = [{ calls: [{ name: "report_ready", args: {} }] }];
-    const { status, body, raw } = await call<{ ok: boolean; message: string }>("POST", "/api/jira/models/check", { id });
-    expect(status).toBe(200);
-    expect(body.ok).toBe(true);
-    expect(raw).not.toContain(KEY);
+    const connection = await ai.endpoints.save({ kind: "openai", baseUrl: llm.url, model: "local-model" });
+    expect(await chatUse()).toMatchObject({ override: null, resolved: { connection } });
+    await jiraOn(false);
+    expect(await chatUse()).toBeUndefined();
+  });
+
+  test("a message is answered by the server the service keeps, its key sent to that server alone", async () => {
+    llm = llmStub("openai");
+    await saveModel(llm);
+    llm.script = [{ text: "Hello." }];
+    const { items, raw } = await say("hello");
+    expect(items).toMatchObject([{ kind: "user", text: "hello" }, { kind: "text", text: "Hello." }]);
     expect(llm.requests).toHaveLength(1);
     expect(llm.requests[0]!.key).toBe(KEY);
-    expect((llm.requests[0]!.body.tools as { function: { name: string } }[]).map((t) => t.function.name)).toEqual(["report_ready"]);
+    expect(llm.requests[0]!.body).toMatchObject({ model: "local-model", stream: true });
+    // Never the key: not in the answer, the pane, or the plugin's settings.
+    for (const text of [raw, (await call("GET", "/api/jira/pane")).raw, JSON.stringify(await readState(root))]) expect(text).not.toContain(KEY);
   });
 
-  test("a model that answers in words fails, and is said to be unable to drive the pane", async () => {
+  test("the pick kept for the chat is the one asked, whatever else the service keeps", async () => {
     llm = llmStub("openai");
-    const id = await saveModel(llm);
-    llm.script = [{ text: "I am ready!" }];
-    const { body } = await call<{ ok: boolean; message: string }>("POST", "/api/jira/models/check", { id });
-    expect(body.ok).toBe(false);
-    expect(body.message).toContain("tool calling");
+    const other = llmStub("openai");
+    try {
+      const picked = await saveModel(llm);
+      await ai.endpoints.save({ kind: "openai", baseUrl: other.url, model: "local-model" });
+      expect((await chatUse())!.override).toEqual({ connection: picked });
+      await say("hello");
+      expect(llm.requests).toHaveLength(1);
+      expect(other.requests).toEqual([]);
+    } finally {
+      other.stop();
+    }
+  });
+
+  test("The chat is off until a model that takes tools answers it: the reason is the answer, and nothing is asked", async () => {
+    const { items, events } = await say("hello");
+    expect(items.map((i) => i.kind)).toEqual(["user", "error"]);
+    expect(items[1]!.kind === "error" && items[1]!.text).toContain("Settings → AI");
+    expect(events.at(-1)).toEqual({ type: "done" });
+    expect(jira.calls).toEqual([]);
+  });
+
+  test("the plugin keeps no model of its own: its model routes are gone", async () => {
+    for (const [method, path] of [
+      ["GET", "/api/jira/models"],
+      ["POST", "/api/jira/models"],
+      ["POST", "/api/jira/models/available"],
+      ["POST", "/api/jira/models/check"],
+    ] as const) {
+      const res = await request(method, path, method === "GET" ? undefined : {});
+      expect([path, res === null || res === undefined || res.status === 404]).toEqual([path, true]);
+    }
+    expect(await pane()).toEqual({ sites: [expect.objectContaining({ base: SITE })] });
   });
 
   test("What a model or its server refuses is said in the pane", async () => {
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.refuse = { status: 401, body: { error: { message: "Invalid API key" } } };
-    const check = await call("POST", "/api/jira/models/check", { id });
-    expect(check.status).toBe(401);
-    expect(check.raw).not.toContain(KEY);
-    const { items } = await say("hello", id);
+    const { items, raw } = await say("hello");
     expect(items.map((i) => i.kind)).toEqual(["user", "error"]);
     expect(items[1]!.kind === "error" && items[1]!.text).toBeTruthy();
-    // A server nobody answers at.
-    const gone = await call<{ models: AssistantModel[] }>("POST", "/api/jira/models", { kind: "openai", baseUrl: "http://127.0.0.1:9/v1", model: "nobody" });
-    const dead = await call("POST", "/api/jira/models/check", { id: gone.body.models.at(-1)!.id });
-    expect(dead.status).toBeGreaterThanOrEqual(400);
-    expect(dead.body.error).toBeTruthy();
+    expect(raw).not.toContain(KEY);
+  });
+});
+
+describe("Models saved before are handed to the AI service once", () => {
+  /** What a version before 3.0.0 left: two models in the plugin's settings, one picked, one with a key in the plugin's own store. */
+  const leaveOldModels = async (stub: LlmStub, more: Record<string, unknown>[] = []) => {
+    const state = (await readState(root)) as { pluginSettings?: Record<string, Record<string, unknown>> };
+    state.pluginSettings = {
+      ...state.pluginSettings,
+      jira: {
+        ...state.pluginSettings?.jira,
+        [OLD_MODELS_KEY]: [{ id: "m1", kind: "openai", baseUrl: "http://localhost:1234/v1", model: "qwen-coder" }, { id: "m2", kind: "openai", baseUrl: stub.url, model: "local-model" }, ...more],
+        [OLD_PICKED_KEY]: "m2",
+      },
+    };
+    await writeState(state as Parameters<typeof writeState>[0], root);
+    await secretStore("jira.llm").save({ m2: KEY });
+  };
+  const restart = async () => {
+    await jiraOn(false);
+    await jiraOn(true);
+  };
+
+  test("each saved model becomes a server of the service with its key, and the one picked last answers the chat", async () => {
+    llm = llmStub("openai");
+    await leaveOldModels(llm);
+    await restart();
+    const now = await ai.describe();
+    expect(now.endpoints.map((e) => [e.kind, e.baseUrl, e.model, e.hasKey])).toEqual([
+      ["openai", "http://localhost:1234/v1", "qwen-coder", false],
+      ["openai", llm.url, "local-model", true],
+    ]);
+    const picked = now.endpoints[1]!.id;
+    expect((await chatUse())!.override).toEqual({ connection: picked });
+    // The key went with it: the chat reaches the server as it did before.
+    llm.script = [{ text: "Still here." }];
+    const { items } = await say("hello");
+    expect(items.at(-1)).toMatchObject({ kind: "text", text: "Still here." });
+    expect(llm.requests[0]!.key).toBe(KEY);
+    // Never in a settings file, and what was saved stays for a version put back.
+    const file = JSON.stringify(await readState(root));
+    expect(file).not.toContain(KEY);
+    expect(await jiraSettings()).toMatchObject({ [HANDED_OVER_KEY]: true, [OLD_PICKED_KEY]: "m2" });
+    expect((await jiraSettings())[OLD_MODELS_KEY]).toHaveLength(2);
+    expect(await secretStore("jira.llm").load()).toEqual({ m2: KEY });
+  });
+
+  test("once: a later start adds nothing, and a server removed since stays removed", async () => {
+    llm = llmStub("openai");
+    await leaveOldModels(llm);
+    await restart();
+    const [first, second] = (await ai.describe()).endpoints;
+    await ai.endpoints.remove(first!.id);
+    await restart();
+    expect((await ai.describe()).endpoints.map((e) => e.id)).toEqual([second!.id]);
+    expect((await chatUse())!.override).toEqual({ connection: second!.id });
+  });
+
+  test("a pick the chat already has is kept, a model the service refuses is passed over, and with none picked the first answers", async () => {
+    llm = llmStub("openai");
+    await leaveOldModels(llm, [{ id: "m3", kind: "openai", baseUrl: "http://localhost:1234/v1", model: "not a model's name" }]);
+    const settings = { read: jiraSettings, write: async () => {}, adopt: async () => {} };
+    const section = await jiraSettings();
+    // None picked: the first saved.
+    const unpicked = { ...settings, read: async () => ({ ...section, [OLD_PICKED_KEY]: undefined }) };
+    expect(await handOverModels(unpicked, secretStore("jira.llm"), ai)).toBe(2);
+    const [first, second] = (await ai.describe()).endpoints;
+    expect((await chatUse())!.override).toEqual({ connection: first!.id });
+    // Handed over again with another picked: the chat's own pick stays.
+    expect(await handOverModels(settings, secretStore("jira.llm"), ai)).toBe(2);
+    expect((await ai.describe()).endpoints).toHaveLength(2);
+    expect((await chatUse())!.override).toEqual({ connection: first!.id });
+    expect(second!.model).toBe("local-model");
+  });
+
+  test("nothing saved, nothing handed over or noted; and nothing where the service keeps nothing", async () => {
+    await restart();
+    expect((await ai.describe()).endpoints).toEqual([]);
+    expect(await jiraSettings()).not.toHaveProperty(HANDED_OVER_KEY);
+    llm = llmStub("openai");
+    await leaveOldModels(llm);
+    process.env.DEMO_MODE = "1";
+    let wrote = false;
+    const settings = { read: jiraSettings, write: async () => void (wrote = true), adopt: async () => {} };
+    expect(await handOverModels(settings, secretStore("jira.llm"), ai)).toBe(0);
+    expect(wrote).toBe(false);
+    delete process.env.DEMO_MODE;
+    expect((await ai.describe()).endpoints).toEqual([]);
   });
 });
 
 describe("The chat shows views, never writes", () => {
   test("asked for an issue, the model names the view and the plugin fills it from Jira", async () => {
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.script = [{ calls: [{ name: "show_issue", args: { key: "ABC-1" } }] }, { text: "ABC-1 has 4h 30m logged in all." }];
-    const { events, items } = await say("how much is logged on ABC-1?", id);
+    const { events, items } = await say("how much is logged on ABC-1?");
     expect(items.map((i) => i.kind)).toEqual(["user", "block", "text"]);
     expect(events.at(-1)).toEqual({ type: "done" });
     expect(events.some((e) => e.type === "working" && e.tool === "show_issue")).toBe(true);
@@ -484,9 +573,9 @@ describe("The chat shows views, never writes", () => {
 
   test("a list of issues, and what Jira refuses is told to the model, not thrown", async () => {
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.script = [{ calls: [{ name: "show_my_issues", args: {} }, { name: "show_issue", args: { key: "ABC-99" } }] }, { text: "ABC-99 does not exist." }];
-    const { items } = await say("show my issues and ABC-99", id);
+    const { items } = await say("show my issues and ABC-99");
     expect(items.map((i) => i.kind)).toEqual(["user", "block", "text"]);
     expect(blocks(items)[0]).toMatchObject({ kind: "issues", title: "My open issues" });
     const told = (llm.requests[1]!.body.messages as { role: string; content: string }[]).filter((m) => m.role === "tool");
@@ -496,9 +585,9 @@ describe("The chat shows views, never writes", () => {
 
   test(`a model that keeps asking for views is stopped after ${MOST_ROUNDS} rounds`, async () => {
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.loop = { calls: [{ name: "show_issue", args: { key: "ABC-3" } }] };
-    const { items } = await say("loop", id);
+    const { items } = await say("loop");
     expect(llm.requests).toHaveLength(MOST_ROUNDS + 1);
     expect(blocks(items)).toHaveLength(MOST_ROUNDS);
     const last = items.at(-1)!;
@@ -507,9 +596,9 @@ describe("The chat shows views, never writes", () => {
 
   test("Anthropic's API drives the pane the same way", async () => {
     llm = llmStub("anthropic");
-    const id = await saveModel(llm, "anthropic");
+    await saveModel(llm, "anthropic");
     llm.script = [{ text: "Looking.", calls: [{ name: "show_issue", args: { key: "ABC-1" } }] }, { text: "There it is." }];
-    const { items } = await say("show ABC-1", id);
+    const { items } = await say("show ABC-1");
     expect(items.map((i) => i.kind)).toEqual(["user", "text", "block", "text"]);
     expect(items[3]).toMatchObject({ text: "There it is." });
     expect(llm.requests).toHaveLength(2);
@@ -527,10 +616,10 @@ describe("The chat shows views, never writes", () => {
 describe("A proposed worklog is written only when confirmed", () => {
   const propose = async () => {
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.script = [{ calls: [{ name: "propose_worklog", args: { key: "ABC-3", time: "2h", date: "2026-12-11", comment: "Pairing" } }] }, { text: "The card is ready." }];
-    const { items } = await say("log 2h on ABC-3 for the 11th, pairing", id);
-    return { id, card: proposalIn(items) };
+    const { items } = await say("log 2h on ABC-3 for the 11th, pairing");
+    return { card: proposalIn(items) };
   };
 
   test("the model's ask becomes a card, and nothing reaches Jira until its button is pressed", async () => {
@@ -571,12 +660,12 @@ describe("A proposed worklog is written only when confirmed", () => {
 
   test("a change or a deletion of another person's worklog is never proposed", async () => {
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.script = [
       { calls: [{ name: "propose_worklog_delete", args: { key: "ABC-1", worklog_id: "102" } }, { name: "propose_worklog_edit", args: { key: "ABC-1", worklog_id: "101", time: "3h" } }] },
       { text: "One card." },
     ];
-    const { items } = await say("delete Pat's worklog and make mine 3h", id);
+    const { items } = await say("delete Pat's worklog and make mine 3h");
     const cards = blocks(items) as ProposalBlock[];
     expect(cards).toHaveLength(1);
     expect(cards[0]).toMatchObject({ action: "edit", draft: { worklogId: "101", time: "3h", date: "2026-12-10", comment: "Pricing rules" }, was: { time: "2h" } });
@@ -589,13 +678,11 @@ describe("A proposed worklog is written only when confirmed", () => {
   });
 });
 
-describe("The chat is off until a model is set up", () => {
-  test("a message with no model, or with one that is not saved, is not sent anywhere", async () => {
-    const none = await call("POST", "/api/jira/pane/chat", { text: "hello" });
-    expect(none.status).toBe(400);
-    expect(none.body.error).toContain("Settings → Jira");
-    expect((await call("POST", "/api/jira/pane/chat", { text: "", model: "x" })).status).toBe(400);
-    const { items } = await say("hello", "no-such-model");
+describe("The chat is off until a model that takes tools answers it", () => {
+  test("a message of no words is refused, and the pane itself works with no model", async () => {
+    expect((await call("POST", "/api/jira/pane/chat", { text: "" })).status).toBe(400);
+    expect((await call("POST", "/api/jira/pane/chat", { text: "x".repeat(8001) })).status).toBe(400);
+    const { items } = await say("hello");
     expect(items.map((i) => i.kind)).toEqual(["user", "error"]);
     // The pane itself works all the while.
     expect((await openIssue("ABC-1")).issue.key).toBe("ABC-1");
@@ -605,9 +692,9 @@ describe("The chat is off until a model is set up", () => {
 describe("The conversation stays on this device", () => {
   test("the thread is there after a restart, with what the model reads next; a card left open has expired", async () => {
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.script = [{ calls: [{ name: "propose_worklog", args: { key: "ABC-3", time: "2h" } }] }, { text: "The card is ready." }];
-    const { items } = await say("log 2h on ABC-3", id);
+    const { items } = await say("log 2h on ABC-3");
     const card = proposalIn(items);
     await jiraOn(false);
     await jiraOn(true);
@@ -618,7 +705,7 @@ describe("The conversation stays on this device", () => {
     expect(jira.writes()).toEqual([]);
     // The model reads the earlier turns with the next message.
     llm.script = [{ text: "Yes." }];
-    await say("did you propose it?", id);
+    await say("did you propose it?");
     const sent = llm.requests.at(-1)!.body.messages as { role: string; content: unknown }[];
     expect(sent.filter((m) => m.role === "user").map((m) => m.content)).toEqual(["log 2h on ABC-3", "did you propose it?"]);
     expect(sent.some((m) => m.role === "tool")).toBe(true);
@@ -649,14 +736,14 @@ describe("An issue is changed only when confirmed", () => {
   /** Ask the chat to set an issue's epic: the model looks the field up, then proposes. */
   const proposeEpic = async () => {
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.script = [
       { calls: [{ name: "find_fields", args: { keyword: "epic" } }] },
       { calls: [{ name: "propose_issue_change", args: { key: "ABC-3", fields: { customfield_10100: "ABC-1" } } }] },
       { text: "The card is ready." },
     ];
-    const { items } = await say("set the epic of ABC-3 to ABC-1", id);
-    return { id, items, card: changeIn(items) };
+    const { items } = await say("set the epic of ABC-3 to ABC-1");
+    return { items, card: changeIn(items) };
   };
 
   test("the model is offered the site's own ways to change an issue, and none where a site's server has no such tool", async () => {
@@ -689,18 +776,18 @@ describe("An issue is changed only when confirmed", () => {
     expect(jira.writes()).toHaveLength(1);
     expect(changeIn(await thread()).state).toBe("done");
     llm!.script = [{ text: "Yes." }];
-    await say("did it work?", (await pane()).model!);
+    await say("did it work?");
     expect(JSON.stringify(llm!.requests.at(-1)!.body.messages)).toContain("The user pressed the card's button. Changed ABC-3: fields (customfield_10100).");
   });
 
   test("a status, a summary and a comment change in one card, and what the user changed on the card is what is written", async () => {
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.script = [
       { calls: [{ name: "propose_issue_change", args: { key: "abc-3", fields: '{"summary": "Quote a renewal"}', transition: "In Progress", comment: "Picked up" } }] },
       { text: "The card is ready." },
     ];
-    const card = changeIn((await say("start ABC-3, rename it, and say I picked it up", id)).items);
+    const card = changeIn((await say("start ABC-3, rename it, and say I picked it up")).items);
     expect(card.changes.map((c) => [c.name, c.json ?? false])).toEqual([["fields", true], ["transition", false], ["comment", false]]);
     // The user blanks the comment and rewrites the fields; a name the card did not hold does not join.
     const done = await confirm(card.id, { changes: { fields: '{"summary": "Quote a renewal", "labels": ["renewal"]}', comment: "", worklog: "8h" } });
@@ -716,9 +803,9 @@ describe("An issue is changed only when confirmed", () => {
   test("the issue is read for the model before a change that depends on what it holds", async () => {
     jira.issues.find((i) => i.key === "ABC-3")!.fields = { labels: ["billing"], customfield_10100: "ABC-1" };
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.script = [{ calls: [{ name: "read_issue", args: { key: "ABC-3", fields: "labels,customfield_10100" } }] }, { text: "It has one label." }];
-    const { items } = await say("which labels does ABC-3 have?", id);
+    const { items } = await say("which labels does ABC-3 have?");
     expect(jira.calls.find((c) => c.name === "jira_get_issue")!.arguments).toEqual({ issue_key: "ABC-3", fields: "labels,customfield_10100" });
     expect(blocks(items)[0]).toMatchObject({ kind: "note", tone: "info", text: `Read ABC-3 (labels,customfield_10100) on ${SITE} for the model.` });
     expect(told(1)[0]).toStartWith(`ABC-3 on ${SITE}, as Jira holds it:`);
@@ -729,7 +816,7 @@ describe("An issue is changed only when confirmed", () => {
 
   test("a change the tool has no place for, fields that are no JSON, and an issue Jira does not have are refused, and the model is told why", async () => {
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.script = [
       {
         calls: [
@@ -741,7 +828,7 @@ describe("An issue is changed only when confirmed", () => {
       },
       { text: "None of these can be proposed." },
     ];
-    const { items } = await say("log 8h through the update tool", id);
+    const { items } = await say("log 8h through the update tool");
     expect(blocks(items)).toEqual([]);
     expect(told(1).map((t) => t.slice(0, 36))).toEqual([
       "Not done: worklog is nothing the too",
@@ -785,9 +872,9 @@ describe("An issue is changed only when confirmed", () => {
     await jiraOn(true);
     expect((await pane()).sites[0]!.can).toMatchObject({ change: false, add: false });
     llm = llmStub("openai");
-    const id = await saveModel(llm);
+    await saveModel(llm);
     llm.script = [{ calls: [{ name: "propose_issue_change", args: { key: "ABC-3", transition: "Done" } }] }, { text: "This site cannot." }];
-    const { items } = await say("close ABC-3", id);
+    const { items } = await say("close ABC-3");
     expect((llm.requests[0]!.body.tools as { function: { name: string } }[]).map((t) => t.function.name)).not.toContain("propose_issue_change");
     expect(String((llm.requests[0]!.body.messages as { content: string }[])[0]!.content)).not.toContain("propose_issue_change");
     expect(blocks(items)).toEqual([]);

@@ -7,9 +7,8 @@
 // OS-encrypted on the desktop — never settings.yaml or the data repo, since
 // it holds what the user's issues say. "New chat" forgets it.
 
-import type { SecretStore } from "@specdriven/host";
+import type { AiMessage, SecretStore } from "@specdriven/host";
 import type { Block, ThreadItem } from "../pane/protocol";
-import type { LlmMessage } from "./llm/types";
 
 /** The most the thread shows, and the most of the conversation the model is sent. */
 export const MOST_ITEMS = 200;
@@ -19,7 +18,7 @@ export const MOST_BYTES = 400_000;
 
 interface Conversation {
   items: ThreadItem[];
-  messages: LlmMessage[];
+  messages: AiMessage[];
 }
 
 const FIELD = "conversation";
@@ -61,7 +60,7 @@ async function read(): Promise<Conversation> {
 }
 
 /** The conversation from its first message a user wrote: a tool's answer is never left without the turn that asked for it. */
-function fromUserMessage(messages: LlmMessage[]): LlmMessage[] {
+function fromUserMessage(messages: AiMessage[]): AiMessage[] {
   const first = messages.findIndex((m) => m.role === "user");
   return first === -1 ? [] : messages.slice(first);
 }
@@ -92,10 +91,10 @@ function save(): Promise<void> {
 export const threadItems = async (): Promise<ThreadItem[]> => (await read()).items;
 
 /** The conversation as the model reads it. */
-export const modelMessages = async (): Promise<LlmMessage[]> => (await read()).messages;
+export const modelMessages = async (): Promise<AiMessage[]> => (await read()).messages;
 
 /** Add to the thread, and to what the model reads. */
-export async function remember(items: ThreadItem[], messages: LlmMessage[] = []): Promise<void> {
+export async function remember(items: ThreadItem[], messages: AiMessage[] = []): Promise<void> {
   const c = await read();
   c.items.push(...items);
   c.messages.push(...messages);

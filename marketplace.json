@@ -40,8 +40,8 @@
     {
       "name": "jira",
       "source": "./plugins/jira",
-      "description": "Jira through its MCP server, signed in to at the browser: a Jira tab with the hours logged on your issues, worklogs you log, and a chat with a model of your choosing (LM Studio, any OpenAI-compatible server, or Anthropic); and issues read into a new feature from a folder's ⋯ menu",
-      "version": "2.2.0",
+      "description": "Jira through its MCP server, signed in to at the browser: a Jira tab with the hours logged on your issues, worklogs you log, and a chat answered by the model set in Settings → AI; and issues read into a new feature from a folder's ⋯ menu",
+      "version": "3.0.0",
       "category": "integrations",
       "api": "1"
     },

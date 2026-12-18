@@ -4,10 +4,10 @@
 // foot — and the sidebar, which lists the sites and starts a new chat.
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { FailureLine, type TabApp } from "@specdriven/client";
-import type { AssistantModel, PaneSite, ThreadItem } from "../../pane/protocol";
+import { AiPicker, FailureLine, aiStore, useAi, type AiDescription, type AiPick, type TabApp } from "@specdriven/client";
+import { CHAT_USE, type PaneSite, type ThreadItem } from "../../pane/protocol";
 import { BlockView, IssueTable } from "./Blocks";
-import { ask, loadMine, loadPane, newChat, openIssue, pickModel, stopAsking, usePane, type Mine, type PaneStore } from "./store";
+import { ask, loadMine, loadPane, newChat, openIssue, stopAsking, usePane, type Mine, type PaneStore } from "./store";
 
 /** The view of the tab: it has the one. */
 export type JiraView = Record<string, never>;
@@ -25,8 +25,11 @@ const WORKING: Record<string, string> = {
   propose_issue_change: "Reading the issue for a change…",
 };
 
-/** A model as the chat field's picker names it. */
-export const modelLabel = (m: AssistantModel): string => `${m.model}${m.remote ? " (not on this device)" : ""}`;
+/** What the chat field's picker says while the chat has no pick of its own. */
+export function followsSettings(ai: AiDescription): string {
+  const use = ai.uses.find((u) => u.id === CHAT_USE);
+  return use?.resolved && !use.override ? `As in Settings → AI — ${use.resolved.label}` : "As in Settings → AI";
+}
 
 /** One site's open issues. */
 export function MineView({ site, mine }: { site: PaneSite; mine: Mine | undefined }) {
@@ -84,16 +87,36 @@ export function ThreadItemView({ item }: { item: ThreadItem }) {
 }
 
 /**
- * The chat field ("The chat is off until a model is set up"): the message,
- * the model that is asked, and Send — Stop while it answers. With no model
- * saved it is disabled, and says where one is set up.
+ * The chat field ("The chat is off until a model that takes tools answers
+ * it", "The chat's model is picked in the chat field"): the message, the
+ * model that is asked — one of the AI service's connections that take
+ * tools, or what Settings → AI says — and Send; Stop while it answers. With
+ * no such model it is disabled, and says where one is added.
  */
-export function Composer({ pane, onOpenSettings }: { pane: Pick<PaneStore, "models" | "model" | "asking">; onOpenSettings: () => void }) {
+export function Composer({
+  pane,
+  ai,
+  onOpenSettings,
+  onPick = (pick) => aiStore.patch({ uses: { [CHAT_USE]: pick } }),
+}: {
+  pane: Pick<PaneStore, "asking">;
+  /** What the AI service says of itself; null until it has answered. */
+  ai: AiDescription | null;
+  onOpenSettings: () => void;
+  /** Keep the chat's own pick; the refusal's words when it was refused. */
+  onPick?: (pick: AiPick | null) => Promise<string | null>;
+}) {
   const [text, setText] = useState("");
-  const none = pane.models.length === 0;
-  const picked = pane.models.find((m) => m.id === pane.model);
+  const [refused, setRefused] = useState<string | null>(null);
+  const use = ai?.uses.find((u) => u.id === CHAT_USE);
+  // Only what takes tools can answer the chat: an agent's one-shot turns cannot.
+  const able = (ai?.connections ?? []).filter((c) => c.capabilities.tools);
+  const answers = use?.resolved ?? null;
+  const off = !answers;
+  const none = ai !== null && able.length === 0;
+  const server = answers ? ai?.endpoints.find((e) => e.id === answers.connection) : undefined;
   const send = () => {
-    if (none || pane.asking || !text.trim()) return;
+    if (off || pane.asking || !text.trim()) return;
     void ask(text);
     setText("");
   };
@@ -103,41 +126,48 @@ export function Composer({ pane, onOpenSettings }: { pane: Pick<PaneStore, "mode
       send();
     }
   };
+  const pick = (next: AiPick | null) => {
+    setRefused(null);
+    void onPick(next).then(setRefused);
+  };
   return (
     <div className="jira-composer">
-      <div className="jira-composer-box" data-disabled={none ? "" : undefined}>
+      <div className="jira-composer-box" data-disabled={off ? "" : undefined}>
         <textarea
           aria-label="Message to the model"
           rows={2}
           value={text}
-          disabled={none}
-          placeholder={none ? "Set up a model in Settings → Jira to ask in words" : "Ask about your issues, or to log time — “2h on ABC-12 for yesterday”"}
+          disabled={off}
+          placeholder={
+            none
+              ? "Add a model in Settings → AI to ask in words"
+              : off && ai
+                ? "Pick a model that takes tools to ask in words"
+                : "Ask about your issues, or to log time — “2h on ABC-12 for yesterday”"
+          }
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKey}
         />
         <div className="jira-composer-bar">
           {none ? (
-            <button className="link" onClick={onOpenSettings}>
-              Set up a model in Settings → Jira
+            <button className="link" onClick={() => onOpenSettings()}>
+              Add a model in Settings → AI
             </button>
           ) : (
-            <select aria-label="The model that is asked" value={pane.model ?? ""} onChange={(e) => pickModel(e.target.value)} disabled={pane.asking}>
-              {pane.models.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {modelLabel(m)}
-                </option>
-              ))}
-            </select>
+            ai && <AiPicker connections={able} value={use?.override ?? null} inherit={followsSettings(ai)} label="Jira chat" disabled={pane.asking} onChange={pick} />
           )}
           {/* "A model outside this device is said to be one" */}
-          {picked?.remote && <span className="hint">What you ask, and the issues it is shown, go to {new URL(picked.baseUrl).host}.</span>}
+          {server?.remote && <span className="hint">What you ask, and the issues it is shown, go to {new URL(server.baseUrl).host}.</span>}
+          {/* Why nothing answers: the model Settings → AI names takes no tools, say. */}
+          {!none && off && use?.problem && <span className="hint">{use.problem}</span>}
+          {refused && <span className="error">{refused}</span>}
           <span className="jira-composer-gap" />
           {pane.asking ? (
             <button className="btn btn-secondary" onClick={stopAsking}>
               Stop
             </button>
           ) : (
-            <button className="btn btn-primary" disabled={none || !text.trim()} onClick={send}>
+            <button className="btn btn-primary" disabled={off || !text.trim()} onClick={send}>
               Send
             </button>
           )}
@@ -149,6 +179,7 @@ export function Composer({ pane, onOpenSettings }: { pane: Pick<PaneStore, "mode
 
 export function JiraPane({ app }: { view: JiraView; app: Pick<TabApp, "openSettings"> }) {
   const pane = usePane();
+  const ai = useAi();
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     void loadPane();
@@ -170,7 +201,7 @@ export function JiraPane({ app }: { view: JiraView; app: Pick<TabApp, "openSetti
         {pane.loaded === true && pane.sites.length === 0 && !pane.problem && (
           <p className="jira-pane-empty">
             No Jira site yet.{" "}
-            <button className="link" onClick={app.openSettings}>
+            <button className="link" onClick={() => app.openSettings()}>
               Add one in Settings → Jira
             </button>
             , with its MCP server.
@@ -185,7 +216,7 @@ export function JiraPane({ app }: { view: JiraView; app: Pick<TabApp, "openSetti
         {pane.asking && <p className="hint jira-working">{pane.working ? (WORKING[pane.working] ?? "Reading Jira…") : "The model is answering…"}</p>}
         <div ref={end} />
       </div>
-      <Composer pane={pane} onOpenSettings={app.openSettings} />
+      <Composer pane={pane} ai={ai} onOpenSettings={app.openSettings} />
     </div>
   );
 }
@@ -233,8 +264,8 @@ export function JiraSidebar({ app }: { view: JiraView | null; app: Pick<TabApp, 
           ))}
         </ul>
       )}
-      <button className="link" onClick={app.openSettings}>
-        Sites and models…
+      <button className="link" onClick={() => app.openSettings()}>
+        Sites…
       </button>
     </div>
   );

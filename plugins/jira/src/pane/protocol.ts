@@ -193,23 +193,10 @@ export type ChatEvent =
   | { type: "working"; tool: string }
   | { type: "done" };
 
-/** A model saved for the chat, as the browser sees it: never its key. */
-export interface AssistantModel {
-  id: string;
-  kind: "openai" | "anthropic";
-  /** The server's address: `http://localhost:1234/v1`. */
-  baseUrl: string;
-  model: string;
-  /** Whether a key is kept for it. */
-  hasKey: boolean;
-  /** The address is not on this machine: what is asked of it leaves the device. */
-  remote: boolean;
-}
+/** The chat's use of the app's AI service: what Settings → AI lists as "Jira chat". */
+export const CHAT_USE = "jira.chat";
 
 /** What `GET /api/jira/pane` answers. */
 export interface PaneState {
   sites: PaneSite[];
-  models: AssistantModel[];
-  /** The model picked last. */
-  model: string | null;
 }

@@ -331,6 +331,12 @@ button.link.jira-danger {
   font: inherit;
 }
 
+/* The AI service's picker is laid out for a Settings row: here it sits at the bar's start, as wide as its menus. */
+.jira-composer-bar .ai-picker {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+}
+
 .jira-composer-gap {
   flex: 1;
 }
@@ -362,17 +368,6 @@ button.link.jira-danger {
 
 .jira-sidebar li {
   display: grid;
-}
-
-.jira-models li {
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-}
-
-.jira-models li > span:first-child {
-  flex: 1;
-  min-width: 0;
 }
 
 .jira-mcp-hours {

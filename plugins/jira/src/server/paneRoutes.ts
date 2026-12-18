@@ -1,22 +1,18 @@
-// The routes behind the Jira tab and Settings → Jira → Assistant models
+// The routes behind the Jira tab
 // (specs/jira-integration/jira-pane.feature.md): the sites and what each
 // lets the pane do, the user's open issues, the thread and what a button of
-// the pane adds to it, a worklog's writes, a card's two answers, the
-// chat — its answer streamed a JSON object a line — and the saved models.
-// All of them the plugin's, there while it is mounted, and none in the
+// the pane adds to it, a worklog's writes, a card's two answers, and the
+// chat — its answer streamed a JSON object a line, asked of the model the
+// app's AI service settles the chat on. All of them the plugin's, there while it is mounted, and none in the
 // hosted app or the demo ("Not in the demo or the hosted app").
 
 import { randomUUID } from "node:crypto";
-import { json, type Handler, type PluginSettings } from "@specdriven/host";
+import { json, type AiHandle, type Handler, type PluginSettings } from "@specdriven/host";
 import type { Block, ChatEvent, PaneSite, PaneState, ThreadItem } from "../pane/protocol";
 import { chat } from "./assistant";
 import { failure } from "./blocks";
 import { forgetConversation, remember, replaceBlock, threadItems } from "./conversation";
-import { JiraError } from "./errors";
 import { asksForSignIn, signedInAs, siteAbilities } from "./hours";
-import { checkModel } from "./llm/check";
-import { accessTo, clientFor, isRemote, listModels, normalizeModelUrl, pickModel, removeModel, saveModel } from "./llm/models";
-import { LlmError } from "./llm/types";
 import { canWith, pickHoursTools } from "./mcpHours";
 import { listMcpServers, type McpServer } from "./mcpServers";
 import { mcpSignInState } from "./mcpSignIn";
@@ -36,7 +32,6 @@ const answering =
     try {
       return json(await run(req, params as Record<string, string>));
     } catch (e) {
-      if (e instanceof LlmError) return json({ error: e.message, ...(e.details ? { details: e.details } : {}) }, e.status >= 400 && e.status < 600 ? e.status : 502);
       const { status, body } = failure(e);
       return json(body, status);
     }
@@ -69,8 +64,8 @@ async function describe(server: McpServer): Promise<PaneSite> {
 
 const blockItem = (block: Block): ThreadItem => ({ kind: "block", id: randomUUID(), block });
 
-/** The pane's routes, as `[method, pattern, handler]`. */
-export function paneRoutes(settings: PluginSettings): [string, string, Handler][] {
+/** The pane's routes, as `[method, pattern, handler]`. `model`: the chat's use of the AI service. */
+export function paneRoutes(settings: PluginSettings, model: Pick<AiHandle, "turn">): [string, string, Handler][] {
   /** Put a view in the thread: in the place of the block a button belonged to, or at its end. */
   const place = async (body: Body, block: Block) => {
     const at = str(body.blockId);
@@ -84,7 +79,7 @@ export function paneRoutes(settings: PluginSettings): [string, string, Handler][
       "/api/jira/pane",
       answering(async (): Promise<PaneState> => {
         const sites = await Promise.all((await listMcpServers(settings)).map(describe));
-        return { sites, ...(await listModels(settings)) };
+        return { sites };
       }),
     ],
     ["GET", "/api/jira/pane/issues", answering(async (req) => ({ block: await listMine(settings, new URL(req.url).searchParams.get("site") ?? undefined) }))],
@@ -126,10 +121,7 @@ export function paneRoutes(settings: PluginSettings): [string, string, Handler][
     ["POST", "/api/jira/pane/chat", async (req) => {
       const body = await bodyOf(req);
       const said = str(body.text);
-      const model = str(body.model);
       if (!said || said.length > 8000) return json({ error: "Write a message, of 8000 characters at most" }, 400);
-      if (!model) return json({ error: "Set up a model in Settings → Jira" }, 400);
-      await pickModel(settings, model);
       const encoder = new TextEncoder();
       // Stop reaches the model's server: the browser hung up, or the stream was cancelled.
       const stop = new AbortController();
@@ -156,40 +148,5 @@ export function paneRoutes(settings: PluginSettings): [string, string, Handler][
       });
       return new Response(stream, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" } });
     }],
-    ["GET", "/api/jira/models", answering(() => listModels(settings))],
-    // "Models for the chat are kept in Settings".
-    ["POST", "/api/jira/models", answering(async (req) => {
-      const body = await bodyOf(req);
-      const kind = body.kind === "anthropic" ? "anthropic" : body.kind === "openai" ? "openai" : null;
-      if (!kind) throw new JiraError("Choose the kind of server: OpenAI-compatible or Anthropic", 400);
-      const baseUrl = normalizeModelUrl(typeof body.baseUrl === "string" ? body.baseUrl : "", kind);
-      if (!baseUrl) throw new JiraError("Enter the server's address, like http://localhost:1234/v1", 400);
-      const model = str(body.model);
-      if (!model || model.length > 200) throw new JiraError("Enter the model's name, as the server lists it", 400);
-      const key = typeof body.key === "string" && body.key.length <= 1024 ? body.key.trim() : "";
-      await saveModel(settings, { kind, baseUrl, model }, key);
-      return listModels(settings);
-    })],
-    ["DELETE", "/api/jira/models", answering(async (req) => {
-      const id = str((await bodyOf(req)).id);
-      if (id) await removeModel(settings, id);
-      return listModels(settings);
-    })],
-    // The models a server lists, for the form — before anything is saved.
-    ["POST", "/api/jira/models/available", answering(async (req) => {
-      const body = await bodyOf(req);
-      const kind = body.kind === "anthropic" ? "anthropic" : "openai";
-      const baseUrl = normalizeModelUrl(typeof body.baseUrl === "string" ? body.baseUrl : "", kind);
-      if (!baseUrl) throw new JiraError("Enter the server's address, like http://localhost:1234/v1", 400);
-      const key = str(body.key);
-      const models = await clientFor({ kind, baseUrl, model: "", ...(key ? { key } : {}) }).models();
-      return { models, remote: isRemote(baseUrl) };
-    })],
-    // "A model is checked before it is trusted with tools".
-    ["POST", "/api/jira/models/check", answering(async (req) => {
-      const access = await accessTo(settings, str((await bodyOf(req)).id) ?? "");
-      if (!access) throw new JiraError("That model is not saved", 404);
-      return checkModel(access);
-    })],
   ];
 }

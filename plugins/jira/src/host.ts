@@ -20,10 +20,10 @@ import {
   type Plugin,
   type PluginSettings,
 } from "@specdriven/host";
+import { CHAT_USE_SPEC, handOverModels } from "./server/chatModel";
 import { setChatSecrets } from "./server/conversation";
 import { JiraError } from "./server/errors";
 import { forgetHoursState } from "./server/hours";
-import { setModelSecrets } from "./server/llm/models";
 import { issueToolNamed, readIssueThroughMcp } from "./server/mcp";
 import { forgetMcpSignIn, mcpSignedIn, setMcpSecrets } from "./server/mcpAuth";
 import { HOURS_ACTIONS, pickHoursTool, type HoursAction } from "./server/mcpHours";
@@ -228,9 +228,14 @@ const jiraReader = (settings: PluginSettings): ImportReader => ({
 
 const plugin: Plugin<Context, HostConfig> = {
   name: "jira",
-  inject: ["routes", "importReaders"],
-  apply(ctx, config) {
+  // `ai` is what the manifest's `requires` names: the chat asks the app's AI service.
+  inject: ["routes", "importReaders", "ai"],
+  async apply(ctx, config) {
     const routes = ctx.need("routes");
+    const ai = ctx.need("ai");
+    // "The chat asks the app's AI service": one use, listed in Settings → AI while the plugin is on.
+    const chatModel = ai.use(CHAT_USE_SPEC);
+    ctx.effect(() => () => chatModel.dispose());
     for (const [method, pattern, handler] of [
       ["GET", "/api/jira/mcp", getMcp(config.settings)],
       ["POST", "/api/jira/mcp", postMcp(config.settings)],
@@ -242,17 +247,15 @@ const plugin: Plugin<Context, HostConfig> = {
       ctx.effect(() => routes.add(method, pattern, unlessHosted(handler)));
     }
     // The Jira tab and its chat: "Not in the demo or the hosted app".
-    for (const [method, pattern, handler] of paneRoutes(config.settings)) {
+    for (const [method, pattern, handler] of paneRoutes(config.settings, chatModel)) {
       ctx.effect(() => routes.add(method, pattern, unlessHosted(unlessDemo(handler))));
     }
-    // The conversation, and a model's key, are kept in secret stores of the
-    // plugin's: on this device only.
+    // The conversation is kept in a secret store of the plugin's: on this
+    // device only.
     ctx.effect(() => {
       setChatSecrets(config.secrets("chat"));
-      setModelSecrets(config.secrets("llm"));
       return () => {
         setChatSecrets(null);
-        setModelSecrets(null);
         forgetHoursState();
         forgetPaneState();
       };
@@ -269,6 +272,13 @@ const plugin: Plugin<Context, HostConfig> = {
     // "Not in the demo or the hosted app": no reader there, so no Jira import.
     if (!isHostedMode() && !isDemoMode()) {
       ctx.effect(() => ctx.need("importReaders").add("jira", jiraReader(config.settings)));
+      // "Models saved before are handed to the AI service once": before the
+      // plugin counts as started, so the first look at the chat finds them.
+      // A handover that fails leaves the plugin as it is and is tried again
+      // at the next start.
+      await handOverModels(config.settings, config.secrets("llm"), ai).catch((e) => {
+        console.warn(`[jira] The models saved for the chat were not handed to the AI service: ${(e as Error).message}`);
+      });
     }
   },
 };

@@ -14,15 +14,13 @@
 // its own schema says them. That one, too, only puts a card in the pane.
 
 import { randomUUID } from "node:crypto";
-import type { PluginSettings } from "@specdriven/host";
+import { AiModelError, type AiHandle, type AiMessage, type AiTool, type AiToolCall, type PluginSettings } from "@specdriven/host";
 import { dayOf, sayDuration } from "../pane/duration";
 import type { Block, ChatEvent, IssueBlock, IssueRow, IssuesBlock, ThreadItem } from "../pane/protocol";
 import { failure, noteBlock } from "./blocks";
 import { modelMessages, remember } from "./conversation";
 import { JiraError } from "./errors";
 import { changeWays, signedInAs } from "./hours";
-import { accessTo, clientFor } from "./llm/models";
-import { LlmError, type LlmMessage, type LlmTool, type ToolCall } from "./llm/types";
 import { changeWords, placeParameter, type ChangePlace } from "./mcpChange";
 import { worklogDay } from "./mcpHours";
 import { listMcpServers } from "./mcpServers";
@@ -40,7 +38,7 @@ const WORKLOG = { type: "string", description: "The worklog's id, from show_issu
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required });
 
 /** The tools the model is offered on every site. None writes to Jira. */
-export const TOOLS: LlmTool[] = [
+export const TOOLS: AiTool[] = [
   { name: "show_my_issues", description: "Show the user their open issues, each with the hours logged on it.", parameters: object({ site: SITE }) },
   {
     name: "find_issues",
@@ -81,7 +79,7 @@ const OWN = ["key", "site"];
  * tools that change an issue — every site's, where they differ; a site is
  * handed only what its own tool takes. None where no site can.
  */
-export function changeTools(places: ChangePlace[], fields: boolean): LlmTool[] {
+export function changeTools(places: ChangePlace[], fields: boolean): AiTool[] {
   const offered = places.filter((p, at) => !OWN.includes(p.name) && places.findIndex((q) => q.name === p.name) === at);
   if (offered.length === 0) return [];
   return [
@@ -109,7 +107,7 @@ export function changeTools(places: ChangePlace[], fields: boolean): LlmTool[] {
 }
 
 /** The tools the model is offered: the pane's own, and — where a site's server can change an issue — those for a change. */
-export async function toolsFor(settings: PluginSettings): Promise<LlmTool[]> {
+export async function toolsFor(settings: PluginSettings): Promise<AiTool[]> {
   const ways = await Promise.all((await listMcpServers(settings)).map(changeWays));
   return [...TOOLS, ...changeTools(ways.flatMap((w) => w.places), ways.some((w) => w.fields))];
 }
@@ -170,7 +168,7 @@ function digest(block: IssuesBlock | IssueBlock): string {
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value.trim() : undefined);
 
 /** Answer one tool the model asked for: the views for the pane, and what the model is told. */
-export async function runTool(settings: PluginSettings, call: ToolCall): Promise<{ blocks: Block[]; said: string }> {
+export async function runTool(settings: PluginSettings, call: AiToolCall): Promise<{ blocks: Block[]; said: string }> {
   if (call.bad) return { blocks: [], said: `Not done: ${call.bad}` };
   const a = call.args;
   const site = text(a.site);
@@ -237,26 +235,27 @@ const item = {
   block: (block: Block): ThreadItem => ({ kind: "block", id: randomUUID(), block }),
   error: (e: unknown): ThreadItem => {
     const { body } = failure(e);
-    const details = e instanceof LlmError ? e.details : body.details;
+    const details = e instanceof AiModelError ? e.details : body.details;
     return { kind: "error", id: randomUUID(), text: body.error, ...(details ? { details } : {}) };
   },
 };
 
 /**
- * One message from the chat field: the model's answer, sent as it happens.
- * What the thread gained is kept when the answer ends — or is stopped, in
+ * One message from the chat field: the answer of the model the AI service
+ * settles the chat on, sent as it happens. With none that takes tools the
+ * service says why, and that is the answer. What the thread gained is kept when the answer ends — or is stopped, in
  * which case a round of tools not yet answered in full is left out of what
  * the model reads next.
  */
 export async function chat(
   settings: PluginSettings,
   said: string,
-  modelId: string,
+  model: Pick<AiHandle, "turn">,
   send: (event: ChatEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
   const items: ThreadItem[] = [];
-  const messages: LlmMessage[] = [];
+  const messages: AiMessage[] = [];
   const show = (next: ThreadItem) => {
     items.push(next);
     send({ type: "item", item: next });
@@ -264,16 +263,13 @@ export async function chat(
   show(item.user(said));
   messages.push({ role: "user", text: said });
   try {
-    const access = await accessTo(settings, modelId);
-    if (!access) throw new LlmError("That model is no longer saved — pick another in the chat field.", 404);
-    const client = clientFor(access);
     const tools = await toolsFor(settings);
     const system = await systemPrompt(settings, new Date(), tools.length > TOOLS.length);
     const history = await modelMessages();
     for (let round = 0; ; round++) {
       let words: Extract<ThreadItem, { kind: "text" }> | null = null;
-      let turn: Extract<LlmMessage, { role: "assistant" }> | null = null;
-      for await (const event of client.turn({ system, messages: [...history, ...messages], tools, signal })) {
+      let turn: Extract<AiMessage, { role: "assistant" }> | null = null;
+      for await (const event of model.turn({ system, messages: [...history, ...messages], tools, ...(signal ? { signal } : {}) })) {
         if (event.type === "done") {
           turn = event.message;
           continue;
@@ -285,7 +281,7 @@ export async function chat(
         words.text += event.delta;
         send({ type: "text", id: words.id, delta: event.delta });
       }
-      if (!turn) throw new LlmError("The model's server ended its answer without one.", 502);
+      if (!turn) throw new AiModelError("The model's server ended its answer without one.", 502);
       if (turn.calls.length === 0) {
         messages.push(turn);
         break;
@@ -293,10 +289,10 @@ export async function chat(
       if (round === MOST_ROUNDS) {
         // What it said stays; the tools it still asked for are not run.
         messages.push({ ...turn, calls: [], raw: undefined });
-        show(item.error(new LlmError(`The model kept asking for views — stopped after ${MOST_ROUNDS} rounds. Ask again, more narrowly.`, 508)));
+        show(item.error(new AiModelError(`The model kept asking for views — stopped after ${MOST_ROUNDS} rounds. Ask again, more narrowly.`, 508)));
         break;
       }
-      const answers: LlmMessage[] = [];
+      const answers: AiMessage[] = [];
       for (const call of turn.calls) {
         send({ type: "working", tool: call.name });
         const { blocks, said: told } = await runTool(settings, call);

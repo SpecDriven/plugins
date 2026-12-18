@@ -53,6 +53,7 @@ var m2 = globalThis.__specdriven?.modules?.["@specdriven/client"];
 if (!m2)
   throw new Error("SpecDriven did not publish @specdriven/client for plugins");
 var client_default = m2.default ?? m2;
+var AiPicker = m2.AiPicker;
 var Breadcrumbs = m2.Breadcrumbs;
 var CONFLUENCE_PUBLISH_SCOPES = m2.CONFLUENCE_PUBLISH_SCOPES;
 var CORE_SETTINGS_ORDER = m2.CORE_SETTINGS_ORDER;
@@ -64,22 +65,29 @@ var PageSkeleton = m2.PageSkeleton;
 var PromptChoices = m2.PromptChoices;
 var SaveIndicator = m2.SaveIndicator;
 var Tooltip = m2.Tooltip;
+var aiStore = m2.aiStore;
 var backdropDismiss = m2.backdropDismiss;
 var confluenceParentUrlProblem = m2.confluenceParentUrlProblem;
 var createPromiseQueue = m2.createPromiseQueue;
+var dispositionFileName = m2.dispositionFileName;
 var featurePath = m2.featurePath;
 var fetchConfluenceTokens = m2.fetchConfluenceTokens;
 var markText = m2.markText;
+var normalizeConfluenceBase = m2.normalizeConfluenceBase;
 var normalizeJiraBase = m2.normalizeJiraBase;
 var normalizeQtestBase = m2.normalizeQtestBase;
 var parseModuleUrl = m2.parseModuleUrl;
 var pauseSecondsFromDraft = m2.pauseSecondsFromDraft;
 var postConfluencePublish = m2.postConfluencePublish;
 var sameQtestBase = m2.sameQtestBase;
+var saveBlob = m2.saveBlob;
 var slugify = m2.slugify;
 var toast = m2.toast;
+var useAi = m2.useAi;
 var useAppDialog = m2.useAppDialog;
 var useFocusTrap = m2.useFocusTrap;
+var useRepoReadOnly = m2.useRepoReadOnly;
+var whenText = m2.whenText;
 
 // plugins/jira/src/pane/actions.ts
 var HOURS_ACTIONS = ["search", "worklogs", "add", "edit", "remove", "whoami", "update", "fields"];
@@ -381,258 +389,9 @@ function JiraMcp({
   });
 }
 
-// plugins/jira/src/ui/JiraModels.tsx
-var LM_STUDIO_URL = "http://localhost:1234/v1";
-var ANTHROPIC_URL = "https://api.anthropic.com";
-async function send2(method, path, body) {
-  try {
-    const res = await fetch(path, {
-      method,
-      ...body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok)
-      return { error: data.error ?? `The app answered ${res.status}` };
-    return data;
-  } catch {
-    return { error: "The app did not answer — is it running?" };
-  }
-}
-async function fetchJiraModels() {
-  const answer = await send2("GET", "/api/jira/models");
-  return "error" in answer ? [] : answer.models ?? [];
-}
-function onThisDevice(baseUrl) {
-  try {
-    const { hostname } = new URL(baseUrl.trim());
-    return hostname === "localhost" || hostname === "[::1]" || hostname === "::1" || /^127\./.test(hostname) || hostname.endsWith(".localhost");
-  } catch {
-    return true;
-  }
-}
-var KIND_LABEL = { openai: "OpenAI-compatible", anthropic: "Anthropic" };
-var REMOTE_NOTICE = "This address is not on this device: what you ask, and the Jira issues the model is shown, are sent to it.";
-function JiraModels({ models, onChange }) {
-  const [kind, setKind] = useState("openai");
-  const [baseUrl, setBaseUrl] = useState(LM_STUDIO_URL);
-  const [model, setModel] = useState("");
-  const [key, setKey] = useState("");
-  const [offered, setOffered] = useState(null);
-  const [busy, setBusy] = useState(null);
-  const [status, setStatus] = useState(null);
-  const [checks, setChecks] = useState({});
-  const pickKind = (next) => {
-    setKind(next);
-    setBaseUrl(next === "anthropic" ? ANTHROPIC_URL : LM_STUDIO_URL);
-    setOffered(null);
-    setModel("");
-  };
-  const list = async () => {
-    setBusy("list");
-    setStatus(null);
-    const answer = await send2("POST", "/api/jira/models/available", { kind, baseUrl, ...key ? { key } : {} });
-    setBusy(null);
-    if ("error" in answer)
-      return setStatus(answer.error);
-    setOffered(answer.models);
-    if (!model && answer.models[0])
-      setModel(answer.models[0]);
-    if (answer.models.length === 0)
-      setStatus("The server lists no model — load one, or type its name.");
-  };
-  const add = async () => {
-    if (!model.trim())
-      return;
-    setBusy("add");
-    setStatus(null);
-    const answer = await send2("POST", "/api/jira/models", { kind, baseUrl, model, key });
-    setBusy(null);
-    if ("error" in answer)
-      return setStatus(answer.error);
-    onChange(answer.models);
-    setModel("");
-    setKey("");
-  };
-  const remove = async (id) => {
-    setBusy(`remove ${id}`);
-    const answer = await send2("DELETE", "/api/jira/models", { id });
-    setBusy(null);
-    if ("error" in answer)
-      return setStatus(answer.error);
-    onChange(answer.models);
-  };
-  const check = async (id) => {
-    setBusy(`check ${id}`);
-    const answer = await send2("POST", "/api/jira/models/check", { id });
-    setBusy(null);
-    setChecks((was) => ({ ...was, [id]: "error" in answer ? { ok: false, message: answer.error } : answer }));
-  };
-  return /* @__PURE__ */ jsxs("div", {
-    className: "paste-token confluence-tokens jira-models",
-    children: [
-      models.length > 0 && /* @__PURE__ */ jsx("ul", {
-        className: "confluence-wikis",
-        children: models.map((m) => /* @__PURE__ */ jsxs("li", {
-          children: [
-            /* @__PURE__ */ jsxs("span", {
-              children: [
-                /* @__PURE__ */ jsx("strong", {
-                  children: m.model
-                }),
-                /* @__PURE__ */ jsxs("span", {
-                  className: "hint",
-                  children: [
-                    " ",
-                    "— ",
-                    KIND_LABEL[m.kind],
-                    ", ",
-                    m.baseUrl,
-                    m.hasKey && ", with a key",
-                    m.remote && ", not on this device"
-                  ]
-                }),
-                checks[m.id] && /* @__PURE__ */ jsxs(Fragment2, {
-                  children: [
-                    /* @__PURE__ */ jsx("br", {}),
-                    /* @__PURE__ */ jsx("span", {
-                      className: checks[m.id].ok ? "hint" : "error",
-                      children: checks[m.id].message
-                    })
-                  ]
-                })
-              ]
-            }),
-            /* @__PURE__ */ jsx("button", {
-              className: "link",
-              disabled: busy !== null,
-              onClick: () => void check(m.id),
-              "aria-label": `Check that ${m.model} calls tools`,
-              children: busy === `check ${m.id}` ? "Checking…" : "Check"
-            }),
-            /* @__PURE__ */ jsx("button", {
-              className: "link",
-              disabled: busy !== null,
-              onClick: () => void remove(m.id),
-              "aria-label": `Remove the model ${m.model}`,
-              children: "Remove"
-            })
-          ]
-        }, m.id))
-      }),
-      /* @__PURE__ */ jsxs("span", {
-        className: "settings-row-hint",
-        children: [
-          models.length > 0 ? "Add another model" : "Add a model",
-          " — its server and its name:"
-        ]
-      }),
-      /* @__PURE__ */ jsxs("div", {
-        className: "auth-row",
-        children: [
-          /* @__PURE__ */ jsxs("select", {
-            "aria-label": "The kind of model server",
-            value: kind,
-            onChange: (e) => pickKind(e.target.value),
-            children: [
-              /* @__PURE__ */ jsx("option", {
-                value: "openai",
-                children: "OpenAI-compatible (LM Studio, …)"
-              }),
-              /* @__PURE__ */ jsx("option", {
-                value: "anthropic",
-                children: "Anthropic"
-              })
-            ]
-          }),
-          /* @__PURE__ */ jsx("input", {
-            "aria-label": "Model server address",
-            className: "paste-token-host",
-            value: baseUrl,
-            onChange: (e) => {
-              setBaseUrl(e.target.value);
-              setOffered(null);
-            },
-            placeholder: LM_STUDIO_URL
-          }),
-          /* @__PURE__ */ jsx("input", {
-            "aria-label": "Model server key",
-            type: "password",
-            autoComplete: "off",
-            value: key,
-            onChange: (e) => setKey(e.target.value),
-            placeholder: kind === "anthropic" ? "API key" : "API key (none for LM Studio)"
-          })
-        ]
-      }),
-      /* @__PURE__ */ jsxs("div", {
-        className: "auth-row",
-        children: [
-          offered && offered.length > 0 ? /* @__PURE__ */ jsx("select", {
-            "aria-label": "Model",
-            value: model,
-            onChange: (e) => setModel(e.target.value),
-            children: offered.map((name) => /* @__PURE__ */ jsx("option", {
-              value: name,
-              children: name
-            }, name))
-          }) : /* @__PURE__ */ jsx("input", {
-            "aria-label": "Model",
-            value: model,
-            onChange: (e) => setModel(e.target.value),
-            onKeyDown: (e) => {
-              if (e.key === "Enter")
-                add();
-            },
-            placeholder: "The model's name, as the server lists it"
-          }),
-          /* @__PURE__ */ jsx("button", {
-            className: "secondary",
-            disabled: busy !== null || !baseUrl.trim(),
-            onClick: () => void list(),
-            children: busy === "list" ? "Asking…" : "List models"
-          }),
-          /* @__PURE__ */ jsx("button", {
-            className: "secondary",
-            disabled: busy !== null || !model.trim() || !baseUrl.trim(),
-            onClick: () => void add(),
-            children: busy === "add" ? "Saving…" : "Add"
-          })
-        ]
-      }),
-      !onThisDevice(baseUrl) && /* @__PURE__ */ jsx("span", {
-        className: "hint jira-model-remote",
-        children: REMOTE_NOTICE
-      }),
-      /* @__PURE__ */ jsx("span", {
-        className: "hint",
-        children: "The model must call tools: press Check once it is added. It only asks the plugin for views and proposes worklogs and changes to an issue — it never writes to Jira. A key is kept on this device only."
-      }),
-      status && /* @__PURE__ */ jsx("p", {
-        className: "error",
-        children: status
-      })
-    ]
-  });
-}
-function useJiraModels() {
-  const [models, setModels] = useState([]);
-  useEffect(() => {
-    let live = true;
-    fetchJiraModels().then((next) => {
-      if (live)
-        setModels(next);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return [models, setModels];
-}
-
 // plugins/jira/src/ui/JiraSettings.tsx
 function JiraSettings() {
   const [servers, setServers] = useState([]);
-  const [models, setModels] = useJiraModels();
   useEffect(() => {
     let live = true;
     fetchJiraMcp().then((next) => {
@@ -667,14 +426,10 @@ function JiraSettings() {
         children: /* @__PURE__ */ jsxs("span", {
           className: "settings-row-label",
           children: [
-            "Models for the chat",
+            "Model for the chat",
             /* @__PURE__ */ jsx("span", {
               className: "settings-row-hint",
-              children: "The Jira tab's chat field asks one of these. The tab's lists and forms work without any."
-            }),
-            /* @__PURE__ */ jsx(JiraModels, {
-              models,
-              onChange: setModels
+              children: "The Jira tab's chat field asks the model picked for “Jira chat” in Settings → AI — a model's own server added there, since the chat needs one that takes tools. The tab's lists and forms work without any."
             })
           ]
         })
@@ -682,6 +437,9 @@ function JiraSettings() {
     ]
   });
 }
+
+// plugins/jira/src/pane/protocol.ts
+var CHAT_USE = "jira.chat";
 
 // plugins/jira/src/pane/duration.ts
 var LONGEST_WORKLOG_SECONDS = 24 * 60 * 60;
@@ -749,8 +507,6 @@ var EMPTY = {
   loaded: false,
   problem: null,
   sites: [],
-  models: [],
-  model: null,
   mine: {},
   items: [],
   asking: false,
@@ -820,8 +576,7 @@ async function loadPane() {
       call("GET", "/api/jira/pane"),
       call("GET", "/api/jira/pane/thread")
     ]);
-    const model = pane.models.some((m) => m.id === pane.model) ? pane.model : pane.models[0]?.id ?? null;
-    set({ loaded: true, problem: null, sites: pane.sites, models: pane.models, model, ...state.asking ? {} : { items: thread.items } });
+    set({ loaded: true, problem: null, sites: pane.sites, ...state.asking ? {} : { items: thread.items } });
     await Promise.all(pane.sites.filter((s) => s.can.list).map((s) => loadMine(s.base)));
   } catch (e) {
     if (e instanceof PaneError && e.status === 403)
@@ -829,9 +584,6 @@ async function loadPane() {
     else
       set({ loaded: true, problem: e.message });
   }
-}
-function pickModel(id) {
-  set({ model: id });
 }
 var sameIssue = (a, b) => a.kind === "issue" && a.site === b.site && a.issue.key === b.issue.key;
 function place(block, at) {
@@ -918,8 +670,7 @@ async function readLines(body, each) {
 }
 var said = (text) => ({ kind: "error", id: `local-${Date.now()}-${Math.random().toString(36).slice(2)}`, text });
 async function ask(text) {
-  const model = state.model;
-  if (!model || state.asking || !text.trim())
+  if (state.asking || !text.trim())
     return;
   const stop = new AbortController;
   hangUp = stop;
@@ -928,7 +679,7 @@ async function ask(text) {
     const res = await fetch("/api/jira/pane/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: text.trim(), model }),
+      body: JSON.stringify({ text: text.trim() }),
       signal: stop.signal
     });
     if (!res.ok || !res.body) {
@@ -1569,7 +1320,10 @@ var WORKING = {
   find_fields: "Looking up Jira's fields…",
   propose_issue_change: "Reading the issue for a change…"
 };
-var modelLabel = (m) => `${m.model}${m.remote ? " (not on this device)" : ""}`;
+function followsSettings(ai) {
+  const use = ai.uses.find((u) => u.id === CHAT_USE);
+  return use?.resolved && !use.override ? `As in Settings → AI — ${use.resolved.label}` : "As in Settings → AI";
+}
 function MineView({ site, mine }) {
   const [problem, setProblem] = useState(null);
   return /* @__PURE__ */ jsxs("section", {
@@ -1651,12 +1405,22 @@ function ThreadItemView({ item }) {
       return null;
   }
 }
-function Composer({ pane, onOpenSettings }) {
+function Composer({
+  pane,
+  ai,
+  onOpenSettings,
+  onPick = (pick) => aiStore.patch({ uses: { [CHAT_USE]: pick } })
+}) {
   const [text, setText] = useState("");
-  const none = pane.models.length === 0;
-  const picked = pane.models.find((m) => m.id === pane.model);
+  const [refused, setRefused] = useState(null);
+  const use = ai?.uses.find((u) => u.id === CHAT_USE);
+  const able = (ai?.connections ?? []).filter((c) => c.capabilities.tools);
+  const answers = use?.resolved ?? null;
+  const off = !answers;
+  const none = ai !== null && able.length === 0;
+  const server = answers ? ai?.endpoints.find((e) => e.id === answers.connection) : undefined;
   const send = () => {
-    if (none || pane.asking || !text.trim())
+    if (off || pane.asking || !text.trim())
       return;
     ask(text);
     setText("");
@@ -1667,18 +1431,22 @@ function Composer({ pane, onOpenSettings }) {
       send();
     }
   };
+  const pick = (next) => {
+    setRefused(null);
+    onPick(next).then(setRefused);
+  };
   return /* @__PURE__ */ jsx("div", {
     className: "jira-composer",
     children: /* @__PURE__ */ jsxs("div", {
       className: "jira-composer-box",
-      "data-disabled": none ? "" : undefined,
+      "data-disabled": off ? "" : undefined,
       children: [
         /* @__PURE__ */ jsx("textarea", {
           "aria-label": "Message to the model",
           rows: 2,
           value: text,
-          disabled: none,
-          placeholder: none ? "Set up a model in Settings → Jira to ask in words" : "Ask about your issues, or to log time — “2h on ABC-12 for yesterday”",
+          disabled: off,
+          placeholder: none ? "Add a model in Settings → AI to ask in words" : off && ai ? "Pick a model that takes tools to ask in words" : "Ask about your issues, or to log time — “2h on ABC-12 for yesterday”",
           onChange: (e) => setText(e.target.value),
           onKeyDown: onKey
         }),
@@ -1687,25 +1455,31 @@ function Composer({ pane, onOpenSettings }) {
           children: [
             none ? /* @__PURE__ */ jsx("button", {
               className: "link",
-              onClick: onOpenSettings,
-              children: "Set up a model in Settings → Jira"
-            }) : /* @__PURE__ */ jsx("select", {
-              "aria-label": "The model that is asked",
-              value: pane.model ?? "",
-              onChange: (e) => pickModel(e.target.value),
+              onClick: () => onOpenSettings(),
+              children: "Add a model in Settings → AI"
+            }) : ai && /* @__PURE__ */ jsx(AiPicker, {
+              connections: able,
+              value: use?.override ?? null,
+              inherit: followsSettings(ai),
+              label: "Jira chat",
               disabled: pane.asking,
-              children: pane.models.map((m) => /* @__PURE__ */ jsx("option", {
-                value: m.id,
-                children: modelLabel(m)
-              }, m.id))
+              onChange: pick
             }),
-            picked?.remote && /* @__PURE__ */ jsxs("span", {
+            server?.remote && /* @__PURE__ */ jsxs("span", {
               className: "hint",
               children: [
                 "What you ask, and the issues it is shown, go to ",
-                new URL(picked.baseUrl).host,
+                new URL(server.baseUrl).host,
                 "."
               ]
+            }),
+            !none && off && use?.problem && /* @__PURE__ */ jsx("span", {
+              className: "hint",
+              children: use.problem
+            }),
+            refused && /* @__PURE__ */ jsx("span", {
+              className: "error",
+              children: refused
             }),
             /* @__PURE__ */ jsx("span", {
               className: "jira-composer-gap"
@@ -1716,7 +1490,7 @@ function Composer({ pane, onOpenSettings }) {
               children: "Stop"
             }) : /* @__PURE__ */ jsx("button", {
               className: "btn btn-primary",
-              disabled: none || !text.trim(),
+              disabled: off || !text.trim(),
               onClick: send,
               children: "Send"
             })
@@ -1728,6 +1502,7 @@ function Composer({ pane, onOpenSettings }) {
 }
 function JiraPane({ app }) {
   const pane = usePane();
+  const ai = useAi();
   const end = useRef(null);
   useEffect(() => {
     loadPane();
@@ -1765,7 +1540,7 @@ function JiraPane({ app }) {
               " ",
               /* @__PURE__ */ jsx("button", {
                 className: "link",
-                onClick: app.openSettings,
+                onClick: () => app.openSettings(),
                 children: "Add one in Settings → Jira"
               }),
               ", with its MCP server."
@@ -1789,6 +1564,7 @@ function JiraPane({ app }) {
       }),
       /* @__PURE__ */ jsx(Composer, {
         pane,
+        ai,
         onOpenSettings: app.openSettings
       })
     ]
@@ -1848,8 +1624,8 @@ function JiraSidebar({ app }) {
       }),
       /* @__PURE__ */ jsx("button", {
         className: "link",
-        onClick: app.openSettings,
-        children: "Sites and models…"
+        onClick: () => app.openSettings(),
+        children: "Sites…"
       })
     ]
   });
@@ -2185,6 +1961,12 @@ button.link.jira-danger {
   font: inherit;
 }
 
+/* The AI service's picker is laid out for a Settings row: here it sits at the bar's start, as wide as its menus. */
+.jira-composer-bar .ai-picker {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+}
+
 .jira-composer-gap {
   flex: 1;
 }
@@ -2216,17 +1998,6 @@ button.link.jira-danger {
 
 .jira-sidebar li {
   display: grid;
-}
-
-.jira-models li {
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-}
-
-.jira-models li > span:first-child {
-  flex: 1;
-  min-width: 0;
 }
 
 .jira-mcp-hours {
@@ -2343,5 +2114,5 @@ export {
   jiraTab
 };
 
-//# debugId=34C57B678704DA4864756E2164756E21
+//# debugId=1CB62104D752CB9E64756E2164756E21
 //# sourceMappingURL=client.js.map
