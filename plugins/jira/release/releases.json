@@ -2,6 +2,16 @@
   "plugin": "jira",
   "releases": [
     {
+      "version": "3.0.0",
+      "file": "jira-3.0.0.zip",
+      "sha256": "3bd3ce19522ea107db709be0dad45b8dfbc4622947535634ac6da7d0caa078b1",
+      "size": 165339,
+      "date": "2026-12-18",
+      "api": "1",
+      "minAppVersion": "0.1.332",
+      "notes": "The chat asks the app's AI service: its model is set once in Settings → AI and picked in the chat field, and the models and keys saved before are handed over once"
+    },
+    {
       "version": "2.2.0",
       "file": "jira-2.2.0.zip",
       "sha256": "25fe845d9e31ac09cd6be1613bb0f202089b635572c33ed9ce8212fbdf516f4c",

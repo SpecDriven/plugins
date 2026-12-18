@@ -3,17 +3,18 @@
 // plugin is on and not in the demo or the hosted app; the views as static
 // markup — the issues with their hours, an issue with its worklogs and its
 // form, a proposed worklog's card, the chat field with and without a model
-// — and the store taking the chat's answer a line at a time.
+// that takes tools, its picker the AI service's — and the store taking the
+// chat's answer a line at a time.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { tabs } from "@specdriven/app/src/plugins/client/loader";
-import type { AssistantModel, Block, Can, ChangeBlock, ChatEvent, IssueBlock, IssueRow, IssuesBlock, PaneSite, ProposalBlock } from "../src/pane/protocol";
+import type { AiDescription, AiPick } from "@specdriven/client";
+import type { Block, Can, ChangeBlock, ChatEvent, IssueBlock, IssueRow, IssuesBlock, PaneSite, ProposalBlock } from "../src/pane/protocol";
 import { JiraMcp, putJiraMcpTool, type JiraMcpServer } from "../src/ui/JiraMcp";
-import { JiraModels, REMOTE_NOTICE, onThisDevice } from "../src/ui/JiraModels";
 import { JiraSettings } from "../src/ui/JiraSettings";
 import { BlockView, changeProblem, draftProblem, hours } from "../src/ui/pane/Blocks";
-import { Composer, MineView, ThreadItemView, abilities, modelLabel } from "../src/ui/pane/JiraPane";
+import { Composer, MineView, ThreadItemView, abilities, followsSettings } from "../src/ui/pane/JiraPane";
 import { ask, confirmProposal, loadPane, paneStore, readLines, take } from "../src/ui/pane/store";
 import { mountJiraClient } from "./app";
 
@@ -44,7 +45,42 @@ const proposal = (more: Partial<ProposalBlock> = {}): ProposalBlock => ({
   state: "open",
   ...more,
 });
-const model = (more: Partial<AssistantModel> = {}): AssistantModel => ({ id: "m1", kind: "openai", baseUrl: "http://localhost:1234/v1", model: "qwen-coder", hasKey: false, remote: false, ...more });
+
+/** What the AI service says of itself: an agent, which takes no tools, two servers that do, and the chat's use. */
+const LOCAL = "endpoint:aaaa1111";
+const REMOTE = "endpoint:bbbb2222";
+const aiWith = (chat: { override?: AiPick | null; resolved?: string | null; problem?: string } = {}, servers = true): AiDescription => {
+  const labels: Record<string, string> = { [LOCAL]: "qwen-coder (localhost:1234)", [REMOTE]: "claude-opus-5-5 (api.anthropic.com)" };
+  const resolved = chat.resolved === undefined ? (servers ? LOCAL : null) : chat.resolved;
+  return {
+    connections: [
+      { id: "agent:claude", label: "Claude", kind: "agent", available: true, capabilities: { schema: true, tools: false }, agent: "claude" },
+      ...(servers
+        ? [
+            { id: LOCAL, label: labels[LOCAL]!, kind: "endpoint" as const, available: true, capabilities: { schema: true, tools: true }, remote: false },
+            { id: REMOTE, label: labels[REMOTE]!, kind: "endpoint" as const, available: true, capabilities: { schema: true, tools: true }, remote: true },
+          ]
+        : []),
+    ],
+    endpoints: servers
+      ? [
+          { id: LOCAL, kind: "openai", baseUrl: "http://localhost:1234/v1", model: "qwen-coder", label: labels[LOCAL]!, hasKey: false, remote: false },
+          { id: REMOTE, kind: "anthropic", baseUrl: "https://api.anthropic.com", model: "claude-opus-5-5", label: labels[REMOTE]!, hasKey: true, remote: true },
+        ]
+      : [],
+    default: null,
+    uses: [
+      {
+        id: "jira.chat",
+        label: "Jira chat",
+        needs: ["tools"],
+        override: chat.override ?? null,
+        resolved: resolved ? { connection: resolved, label: labels[resolved]! } : null,
+        ...(chat.problem ? { problem: chat.problem } : {}),
+      },
+    ],
+  };
+};
 
 const realFetch = globalThis.fetch;
 let unmount: (() => Promise<void>) | null = null;
@@ -216,26 +252,55 @@ describe("A proposed worklog is written only when confirmed", () => {
   });
 });
 
-describe("The chat is off until a model is set up", () => {
-  test("with no model the field is disabled and says where one is set up", () => {
-    const markup = html(<Composer pane={{ models: [], model: null, asking: false }} onOpenSettings={noop} />);
+describe("The chat is off until a model that takes tools answers it", () => {
+  test("with no model that takes tools the field is disabled and says where one is added", () => {
+    // An agent answers one-shot turns only: it is not offered to the chat.
+    const markup = html(<Composer pane={{ asking: false }} ai={aiWith({}, false)} onOpenSettings={noop} />);
     expect(markup).toMatch(/<textarea[^>]*disabled=""/);
-    expect(markup).toContain("Set up a model in Settings → Jira");
+    expect(markup).toContain("Add a model in Settings → AI");
     expect(markup).not.toContain("<select");
+    expect(markup).not.toContain("Claude");
     expect(markup).toMatch(/<button class="btn btn-primary" disabled="">Send<\/button>/);
   });
 
-  test("with models it offers them, the picked one chosen, and Stop while it answers", () => {
-    const models = [model(), model({ id: "m2", model: "claude-opus-5-5", kind: "anthropic", baseUrl: "https://api.anthropic.com", remote: true, hasKey: true })];
-    const markup = html(<Composer pane={{ models, model: "m1", asking: false }} onOpenSettings={noop} />);
+  test("until the service has answered the field waits, with no picker", () => {
+    const markup = html(<Composer pane={{ asking: false }} ai={null} onOpenSettings={noop} />);
+    expect(markup).toMatch(/<textarea[^>]*disabled=""/);
+    expect(markup).not.toContain("<select");
+    expect(markup).not.toContain("Add a model");
+  });
+
+  test("a model picked in Settings → AI that takes no tools is said, and the picker is there to choose one that does", () => {
+    const problem = "Claude takes no tools — pick another model for Jira chat in Settings → AI";
+    const markup = html(<Composer pane={{ asking: false }} ai={aiWith({ resolved: null, problem })} onOpenSettings={noop} />);
+    expect(markup).toMatch(/<textarea[^>]*disabled=""/);
+    expect(markup).toContain(problem);
+    expect(markup).toContain('<select aria-label="Jira chat — answered by">');
+    expect(markup).toContain("Pick a model that takes tools");
+  });
+});
+
+describe("The chat's model is picked in the chat field", () => {
+  test("the picker offers the connections that take tools, on what Settings → AI says until the chat has a pick of its own", () => {
+    const markup = html(<Composer pane={{ asking: false }} ai={aiWith()} onOpenSettings={noop} />);
     expect(markup).not.toMatch(/<textarea[^>]*disabled/);
-    expect(markup).toContain('<option value="m1" selected="">qwen-coder</option>');
-    expect(markup).toContain("claude-opus-5-5 (not on this device)");
+    expect(markup).toContain('<option value="" selected="">As in Settings → AI — qwen-coder (localhost:1234)</option>');
+    expect(markup).toContain(`<option value="${LOCAL}">qwen-coder (localhost:1234)</option>`);
+    expect(markup).toContain(`<option value="${REMOTE}">claude-opus-5-5 (api.anthropic.com)</option>`);
+    expect(markup).not.toContain("agent:claude");
     expect(markup).not.toContain("go to");
-    expect(html(<Composer pane={{ models, model: "m1", asking: true }} onOpenSettings={noop} />)).toMatch(/<button class="btn btn-secondary">Stop<\/button>/);
+    expect(followsSettings(aiWith({ override: { connection: REMOTE }, resolved: REMOTE }))).toBe("As in Settings → AI");
+  });
+
+  test("the chat's own pick is the one chosen, and Stop while it answers", () => {
+    const picked = aiWith({ override: { connection: REMOTE }, resolved: REMOTE });
+    const markup = html(<Composer pane={{ asking: false }} ai={picked} onOpenSettings={noop} />);
+    expect(markup).toContain(`<option value="${REMOTE}" selected="">claude-opus-5-5 (api.anthropic.com)</option>`);
     // "A model outside this device is said to be one"
-    expect(html(<Composer pane={{ models, model: "m2", asking: false }} onOpenSettings={noop} />)).toContain("go to api.anthropic.com");
-    expect(modelLabel(models[0]!)).toBe("qwen-coder");
+    expect(markup).toContain("go to api.anthropic.com");
+    const answering = html(<Composer pane={{ asking: true }} ai={picked} onOpenSettings={noop} />);
+    expect(answering).toMatch(/<button class="btn btn-secondary">Stop<\/button>/);
+    expect(answering).toMatch(/<select aria-label="Jira chat — answered by" disabled="">/);
   });
 });
 
@@ -278,22 +343,22 @@ describe("the thread", () => {
     expect(paneStore.get().items.map((i) => (i.kind === "text" ? i.text : i.kind))).toEqual(["user", "block", "There it is."]);
   });
 
-  test("a message goes to the picked model, and what the app refuses joins the thread as an error", async () => {
+  test("a message goes to the app with no model named, and what the app refuses joins the thread as an error", async () => {
     const sent: { url: string; body: unknown }[] = [];
     globalThis.fetch = (async (url: string, init?: RequestInit) => {
       sent.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      if (url === "/api/jira/pane") return Response.json({ sites: [], models: [model()], model: "m1" });
+      if (url === "/api/jira/pane") return Response.json({ sites: [] });
       if (url === "/api/jira/pane/thread") return Response.json({ items: [] });
-      return Response.json({ error: "Set up a model in Settings → Jira" }, { status: 400 });
+      return Response.json({ error: "Write a message, of 8000 characters at most" }, { status: 400 });
     }) as unknown as typeof fetch;
-    // Nothing is sent while no model is picked.
-    await ask("too early");
+    // Nothing is sent for no words.
+    await ask("   ");
     expect(sent).toEqual([]);
     await loadPane();
-    expect(paneStore.get()).toMatchObject({ loaded: true, model: "m1" });
+    expect(paneStore.get()).toMatchObject({ loaded: true, sites: [] });
     await ask("  log 2h on ABC-3 ");
-    expect(sent.at(-1)).toEqual({ url: "/api/jira/pane/chat", body: { text: "log 2h on ABC-3", model: "m1" } });
-    expect(paneStore.get().items).toMatchObject([{ kind: "error", text: "Set up a model in Settings → Jira" }]);
+    expect(sent.at(-1)).toEqual({ url: "/api/jira/pane/chat", body: { text: "log 2h on ABC-3" } });
+    expect(paneStore.get().items).toMatchObject([{ kind: "error", text: "Write a message, of 8000 characters at most" }]);
     expect(paneStore.get().asking).toBe(false);
   });
 
@@ -304,31 +369,13 @@ describe("the thread", () => {
   });
 });
 
-describe("Models for the chat are kept in Settings", () => {
-  test("the section offers LM Studio's address on this device, a model's name and a key, and says what a model may do", () => {
-    const markup = html(<JiraModels models={[]} onChange={noop} />);
-    expect(markup).toContain('value="http://localhost:1234/v1"');
-    expect(markup).toContain("OpenAI-compatible (LM Studio, …)");
-    expect(markup).toContain("Anthropic");
-    expect(markup).toContain('aria-label="Model server key" type="password"');
-    expect(markup).toContain("List models");
-    expect(markup).toContain("it never writes to Jira");
-    expect(markup).not.toContain(REMOTE_NOTICE);
-    expect(html(<JiraSettings />)).toContain("Models for the chat");
-  });
-
-  test("a saved model is listed with its server, whether it has a key — never the key — and Check and Remove", () => {
-    const markup = html(<JiraModels models={[model(), model({ id: "m2", model: "claude-opus-5-5", kind: "anthropic", baseUrl: "https://api.anthropic.com", hasKey: true, remote: true })]} onChange={noop} />);
-    expect(markup).toContain("<strong>qwen-coder</strong>");
-    expect(markup).toContain("OpenAI-compatible, http://localhost:1234/v1");
-    expect(markup).toContain("Anthropic, https://api.anthropic.com, with a key, not on this device");
-    expect(markup).toContain('aria-label="Check that qwen-coder calls tools"');
-    expect(markup).toContain('aria-label="Remove the model claude-opus-5-5"');
-  });
-
-  test("A model outside this device is said to be one: only this machine's own addresses are on it", () => {
-    for (const url of ["http://localhost:1234/v1", "http://127.0.0.1:8080", "http://[::1]:1234/v1", "http://lmstudio.localhost/v1"]) expect([url, onThisDevice(url)]).toEqual([url, true]);
-    for (const url of ["https://api.anthropic.com", "http://192.168.1.20:1234/v1", "http://localhost.example.com/v1"]) expect([url, onThisDevice(url)]).toEqual([url, false]);
+describe("The chat asks the app's AI service", () => {
+  test("Settings → Jira keeps no model: it says the chat's is picked in Settings → AI", () => {
+    const markup = html(<JiraSettings />);
+    expect(markup).toContain("Model for the chat");
+    expect(markup).toContain("Settings → AI");
+    expect(markup).not.toContain("Model server key");
+    expect(markup).not.toContain("List models");
   });
 });
 

@@ -1,12 +1,12 @@
 // The Jira pane's state, kept outside React so it survives leaving the tab
 // (specs/jira-integration/jira-pane.feature.md): the sites, the user's open
-// issues on each, the saved models, and the thread. Everything is read from
+// issues on each, and the thread. The model the chat asks is the app's AI
+// service's to keep (`aiStore` of `@specdriven/client`), not the pane's. Everything is read from
 // the plugin's routes and every write is one of theirs; what the chat
 // answers arrives a JSON object a line and joins the thread as it comes.
 
 import { useSyncExternalStore } from "react";
 import type {
-  AssistantModel,
   Block,
   Card,
   ChatEvent,
@@ -27,9 +27,6 @@ export interface PaneStore {
   loaded: boolean | "off";
   problem: string | null;
   sites: PaneSite[];
-  models: AssistantModel[];
-  /** The model the chat field asks. */
-  model: string | null;
   mine: Record<string, Mine>;
   items: ThreadItem[];
   /** The model is answering. */
@@ -42,8 +39,6 @@ const EMPTY: PaneStore = {
   loaded: false,
   problem: null,
   sites: [],
-  models: [],
-  model: null,
   mine: {},
   items: [],
   asking: false,
@@ -115,25 +110,20 @@ export async function loadMine(site: string): Promise<void> {
   }
 }
 
-/** Read the sites, the models and the thread; then each readable site's open issues. */
+/** Read the sites and the thread; then each readable site's open issues. */
 export async function loadPane(): Promise<void> {
   try {
     const [pane, thread] = await Promise.all([
       call<PaneState>("GET", "/api/jira/pane"),
       call<{ items: ThreadItem[] }>("GET", "/api/jira/pane/thread"),
     ]);
-    const model = pane.models.some((m) => m.id === pane.model) ? pane.model : (pane.models[0]?.id ?? null);
     // A thread that is being answered is ahead of what the plugin has kept.
-    set({ loaded: true, problem: null, sites: pane.sites, models: pane.models, model, ...(state.asking ? {} : { items: thread.items }) });
+    set({ loaded: true, problem: null, sites: pane.sites, ...(state.asking ? {} : { items: thread.items }) });
     await Promise.all(pane.sites.filter((s) => s.can.list).map((s) => loadMine(s.base)));
   } catch (e) {
     if (e instanceof PaneError && e.status === 403) set({ loaded: "off", problem: e.message });
     else set({ loaded: true, problem: (e as Error).message });
   }
-}
-
-export function pickModel(id: string): void {
-  set({ model: id });
 }
 
 const sameIssue = (a: Block, b: IssueBlock) => a.kind === "issue" && a.site === b.site && a.issue.key === b.issue.key;
@@ -247,10 +237,9 @@ export async function readLines(body: ReadableStream<Uint8Array>, each: (event: 
 
 const said = (text: string): ThreadItem => ({ kind: "error", id: `local-${Date.now()}-${Math.random().toString(36).slice(2)}`, text });
 
-/** Ask the picked model. Its words and the views it asks for join the thread as they come. */
+/** Ask the model the AI service settles the chat on. Its words and the views it asks for join the thread as they come. */
 export async function ask(text: string): Promise<void> {
-  const model = state.model;
-  if (!model || state.asking || !text.trim()) return;
+  if (state.asking || !text.trim()) return;
   const stop = new AbortController();
   hangUp = stop;
   set({ asking: true, working: null });
@@ -258,7 +247,7 @@ export async function ask(text: string): Promise<void> {
     const res = await fetch("/api/jira/pane/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: text.trim(), model }),
+      body: JSON.stringify({ text: text.trim() }),
       signal: stop.signal,
     });
     if (!res.ok || !res.body) {

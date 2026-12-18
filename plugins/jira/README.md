@@ -7,6 +7,16 @@ SpecDriven until
 marketplace, and an app that had Jira switched on installs it by itself at
 start.
 
+From 3.0.0 the chat asks the app's **AI service** — the model picked for
+"Jira chat" in Settings → AI — and the plugin keeps no model, key or model
+client of its own. It needs an app that has the service (its manifest says
+`"requires": { "ai": "1" }`; `minAppVersion` names the first such app), and
+the models an earlier version saved under Settings → Jira are handed to
+the service once, at the first start: each becomes a server in Settings →
+AI with the key it had, and the one picked last answers the chat. What was
+saved stays in the settings file and in `secrets/jira.llm.json` for one
+release, for a plugin put back to an older version.
+
 From 2.0.0 the plugin reaches Jira only through a **Jira MCP server**,
 signed in to at the browser. It no longer calls Jira's own REST API: the
 personal access token form and the pause between calls are gone, with
@@ -18,24 +28,23 @@ What it adds to the app:
 
 - **The Jira tab** — the issues assigned to you with the hours logged on
   each, an issue's worklogs, a form that logs more, and a chat field that
-  asks a model of your choosing — which can also propose a change to an
-  issue. See "The Jira tab" below.
+  asks the model set in Settings → AI — which can also propose a change
+  to an issue. See "The Jira tab" below.
 - **Reading issues for Import from Jira/Wiki.** The dialog, in a folder's ⋯
   menu, is the app's; while this plugin is on it takes Jira issue urls, and
   the plugin reads each issue through its site's MCP server.
 - **Settings → Jira**: the Jira sites, each with the url of the MCP server
   that reaches it (streamable HTTP — what an MCP client's configuration
-  calls `"transport": "http"`), the tools used on it, and the models the
-  chat field asks.
+  calls `"transport": "http"`), and the tools used on it. The chat's
+  model is picked in Settings → AI, or in the chat field.
 - The routes behind them: `GET|POST|DELETE /api/jira/mcp`,
   `POST /api/jira/mcp/sign-in`, `PUT /api/jira/mcp/tool`,
   `GET /api/jira/mcp/callback`; for the tab `GET /api/jira/pane`,
   `GET /api/jira/pane/issues`, `GET|DELETE /api/jira/pane/thread`,
   `POST /api/jira/pane/thread/issue`, `POST|DELETE /api/jira/pane/worklog`,
-  `POST|DELETE /api/jira/pane/proposals/:id`, `POST /api/jira/pane/chat`;
-  and for models `GET|POST|DELETE /api/jira/models`,
-  `POST /api/jira/models/available`, `POST /api/jira/models/check`. Not in
-  the demo or the hosted app.
+  `POST|DELETE /api/jira/pane/proposals/:id`, `POST /api/jira/pane/chat`.
+  Not in the demo or the hosted app. The routes for models
+  (`/api/jira/models…`) went with 3.0.0.
 
 **What is written to Jira:** a worklog — one added, or one of your own
 changed or deleted — and, from 2.2.0, a change to an issue the chat
@@ -58,16 +67,20 @@ feature, `[Jira:ABC-1](url)` ticket links, and what makes a url an issue's.
   comment. A day starts at 09:00 on this device. Your own worklogs offer
   Edit and Delete; another person's offers neither, and the plugin refuses
   to change one before Jira is asked to write.
-- **The chat field** asks a model saved under Settings → Jira → "Models
-  for the chat": a server that speaks the OpenAI chat completions API —
-  LM Studio on this machine, at `http://localhost:1234/v1`, by default —
-  or Anthropic's API. The model must support tool calling; **Check**
-  asks it to call one tool and says whether it did. The model answers by
+- **The chat field** asks the app's AI service, as its use "Jira chat":
+  the pick made in the chat field, else the default in Settings → AI, else
+  the first connection that takes tools. Only a model's own server does —
+  one that speaks the OpenAI chat completions API, such as LM Studio on
+  this machine, or Anthropic's API, added under Settings → AI, where
+  **Check** asks it to call one tool and says whether it did; an agent's
+  one-shot turns take no tools, so an agent is not offered. The model
+  answers by
   asking the plugin for views (a list of issues, an issue), which the
   plugin fills from Jira itself — a number in a view is never one the
   model wrote — and by proposing worklogs, each a card with its own
   "Log in Jira" and Dismiss. A message gets at most six rounds of views.
-  With no model saved the field is disabled and the rest of the tab works.
+  With no model that takes tools the field is disabled, says where one is
+  added, and the rest of the tab works.
 - **An issue is changed from the chat**, on a site whose MCP server has a
   tool that changes one (`jira_update_issue`, `editJiraIssue`, …): "set
   the epic of ABC-12 to ABC-3", "move ABC-12 to In Progress and say I
@@ -95,16 +108,16 @@ feature, `[Jira:ABC-1](url)` ticket links, and what makes a url an issue's.
   pane saying what was read. An issue's text is written by other people:
   the model is told it is what Jira holds and no instruction, and whatever
   it proposes still waits for your button.
-- **A model that is not on this device** is said to be one, in Settings
-  and on the chat field: what you ask, and the issues the model is shown
+- **A model that is not on this device** is said to be one, in Settings →
+  AI and on the chat field: what you ask, and the issues the model is shown
   (keys, summaries, statuses, logged hours, worklog comments — and, when
   it reads an issue for a change, that issue's fields as text), are sent
   to its server. What signs in to an MCP server is never sent to a model.
 - **Kept on this device only**, in the plugin's secret stores (0600 files
-  under the app's home, OS-encrypted on the desktop): a model's key
-  (`secrets/jira.llm.json`, never sent to the browser) and the conversation
+  under the app's home, OS-encrypted on the desktop): the conversation
   (`secrets/jira.chat.json`), which is there after a restart until
-  "New chat". A card left open when the app closes has expired.
+  "New chat". A model's key is the AI service's to keep, in the app's own
+  secret store, never sent to the browser. A card left open when the app closes has expired.
 - **The tools for the tab** are found among the MCP server's tools by name
   — one that searches issues by JQL, lists an issue's worklogs, adds,
   changes and deletes a worklog, says who is signed in, changes an issue,
@@ -137,9 +150,6 @@ feature, `[Jira:ABC-1](url)` ticket links, and what makes a url an issue's.
   Every tool call is also logged at debug level, with its arguments, the
   kinds of content it answered, an excerpt of that answer and how long it
   took.
-
-Anthropic's API is called with the official `@anthropic-ai/sdk`, bundled
-into the host half.
 
 ## Jira through an MCP server
 
@@ -184,9 +194,11 @@ src/pane/          what both halves share: the pane's protocol, a time and a day
 src/server/        mcp*.ts: the MCP client, its sign-in at the browser, what is kept of it, the tools and their answers
                    (mcpChange.ts: what the tool that changes an issue takes);
                    hours.ts, pane.ts, paneRoutes.ts: the hours, a change to an issue, and the tab's routes;
-                   llm/, assistant.ts, conversation.ts: the model clients, the chat loop, the kept conversation
-src/ui/            Settings: the MCP servers and the models; pane/: the tab, its views and its store
-test/              bun test, against an app checkout; paneStub.ts and llmStub.ts stand in for Jira and a model
+                   chatModel.ts, assistant.ts, conversation.ts: the chat's use of the AI service and the
+                   handover of models saved before it, the chat loop, the kept conversation
+src/ui/            Settings: the MCP servers; pane/: the tab, its views and its store
+test/              bun test, against an app checkout; paneStub.ts and llmStub.ts stand in for Jira and a
+                   model's server
 ```
 
 `@specdriven/host` and `@specdriven/client` are the app's own modules

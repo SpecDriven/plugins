@@ -1,6 +1,6 @@
 {
   "name": "@specdriven/plugin-jira",
-  "version": "2.2.0",
+  "version": "3.0.0",
   "license": "Apache-2.0",
   "description": "Jira through its MCP server: a tab with the hours logged on your issues and a chat that shows views, and issues read into a new feature",
   "type": "module",
@@ -18,7 +18,7 @@
     "id": "jira",
     "api": "1",
     "displayName": "Jira",
-    "description": "Jira through its MCP server, signed in to at the browser: a Jira tab with the hours logged on your issues, worklogs you log, and a chat with a model of your choosing (LM Studio, any OpenAI-compatible server, or Anthropic); and issues read into a new feature from a folder's ⋯ menu",
+    "description": "Jira through its MCP server, signed in to at the browser: a Jira tab with the hours logged on your issues, worklogs you log, and a chat answered by the model set in Settings → AI; and issues read into a new feature from a folder's ⋯ menu",
     "host": "./dist/host.js",
     "client": "./dist/client.js",
     "src": {
@@ -28,7 +28,10 @@
     "paths": [
       "/jira"
     ],
-    "minAppVersion": "0.1.324",
+    "minAppVersion": "0.1.332",
+    "requires": {
+      "ai": "1"
+    },
     "defaultEnabled": true,
     "permissions": [
       "settings:write",
@@ -47,7 +50,6 @@
     "typescript": "^5"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.20.0",
     "@modelcontextprotocol/sdk": "1.32.2"
   }
 }
