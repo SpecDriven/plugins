@@ -2,6 +2,16 @@
   "plugin": "agent-claude",
   "releases": [
     {
+      "version": "1.23.4",
+      "file": "agent-claude-1.23.4.zip",
+      "sha256": "9dd04dd39019915b054fe1fbf5ff59cccc2fbb289931595a8a58ca29ad4e07d1",
+      "size": 388161,
+      "date": "2026-12-18",
+      "api": "1",
+      "minAppVersion": "0.1.196",
+      "notes": "Built with SpecDriven 0.1.332, whose plugin SDK names one more export; the plugin's own code is unchanged"
+    },
+    {
       "version": "1.23.3",
       "file": "agent-claude-1.23.3.zip",
       "sha256": "14f1136f2d10b6b2d351f66364ab6f3d10b6598d8ebabc686a6d9c88381a3a85",
@@ -90,16 +100,6 @@
       "api": "1",
       "minAppVersion": "0.1.196",
       "notes": "A default model the sign-in does not offer (one chosen under the API before switching to the account) is not used and leaves no stray row in the pane's menu"
-    },
-    {
-      "version": "1.19.2",
-      "file": "agent-claude-1.19.2.zip",
-      "sha256": "5573e4788efb63a0150e406d806cd901c83e398c5f9b634a7cedf70f4c03876b",
-      "size": 512464,
-      "date": "2026-11-14",
-      "api": "1",
-      "minAppVersion": "0.1.196",
-      "notes": "The context meter moves while a turn goes on: each request that fills the window is counted"
     }
   ]
 }
