@@ -2,16 +2,26 @@
 
 Claude Code in SpecDriven's coding agent pane: the chat the app drives over
 the Claude Agent SDK, with its permission cards, slash commands, modes and
-the account chip — and, in Settings, how the Claude the app starts signs in:
-your Claude account (the claude.ai login driven from Settings), or an API
-proxy with a token kept in the plugin's secret store on this device. It was
-built into SpecDriven through 0.1.184; this plugin takes it over, installed
-by the app itself where it finds `claude` on PATH.
+the account chip. Where its API calls go is not the plugin's to keep: it is
+the Anthropic API server picked for "Claude Code" in Settings → AI (the
+app's AI service, `requires: { "ai": "1" }`), whose address and key the
+service hands over each time a Claude starts. With none picked, Claude Code
+signs in on its own — as `claude` in a terminal set it up, with whatever its
+own settings files say. Settings → Claude shows the same pick, and the model
+and effort a new Claude starts on. It was built into SpecDriven through
+0.1.184; this plugin takes it over, installed by the app itself where it
+finds `claude` on PATH.
 
-It needs no `claude` command. Without one, the first email sign-in in
-Settings → Claude downloads the Claude Code binary the Agent SDK publishes
-for this platform from the npm registry, keeps it only if it matches the
-integrity pinned in `src/binaries.json`, and stores it under
+Before 2.0.0 the plugin kept an API proxy of its own (a url in its settings,
+a token in its secret store) and drove the claude.ai email sign-in from
+Settings. On its first start the kept proxy is handed to Settings → AI once —
+a server with the token as its key, picked for Claude Code; the old values
+stay where they were for a release.
+
+It needs no `claude` command. Without one, the first Claude started
+downloads the Claude Code binary the Agent SDK publishes for this platform
+from the npm registry, keeps it only if it matches the integrity pinned in
+`src/binaries.json`, and stores it under
 `~/.specdriven/claude-code/<sdk version>/<platform>/`. A `claude` on PATH
 still comes first. After bumping `@anthropic-ai/claude-agent-sdk`, run
 `bun scripts/pin-binaries.ts` to pin the new version's binaries and the
@@ -30,15 +40,15 @@ update it with `claude update`. The binary the plugin fetches is the SDK's
 own, so it always matches.
 
 What it keeps: its settings under `pluginSettings["agent-claude"]` in the
-app's settings.json (the sign-in mode, the proxy url, the pane's
-first-response wait, the default model), adopting the top-level keys they had while built in;
-the proxy token in the app's secret store (`~/.specdriven/secrets/`, or the
-OS keychain in the desktop app); the downloaded Claude Code, when there was
-no `claude`.
+app's settings.json (the default model and effort; a first-response wait
+kept before 2.0.0 still counts), adopting the top-level keys they had while
+built in; the downloaded Claude Code, when there was no `claude`. No address
+and no key: those are Settings → AI's.
 
 What it adds to the app: the `claude` provider on the agent registry; the
-`/api/claude/*` routes behind Settings → Claude; the Claude section of the
-Settings page.
+use "Claude Code" (`agent-claude.api`) on the AI service, answered only by an
+Anthropic API server picked for it; the `/api/claude/*` routes behind
+Settings → Claude; the Claude section of the Settings page.
 
 An earlier session opened from the pane's Earlier sessions list is carried
 on by its next message: the provider says it resumes conversations
@@ -49,13 +59,14 @@ the model it ran in. An app from before that list never asks.
 ## Layout
 
 ```
-src/host.ts            the host half: the provider, the settings adoption, the routes
+src/host.ts            the host half: the provider, the use on the AI service, the settings adoption, the routes
+src/aiServer.ts        the server Settings → AI picks for Claude Code, and the old proxy handed over
 src/client.tsx         the browser half: the Settings section
 src/provider.ts        the AgentProvider over the Claude Agent SDK
-src/auth.ts            how Claude signs in: proxy detection, the login, the --settings override
+src/auth.ts            how Claude signs in: the --settings override for a server, Claude Code's own settings, auth status
 src/settings.ts        the plugin's settings values and the PUT body's validation
 src/cli.ts             the Claude Code to run, and a test seam for its availability
-src/binary.ts          Claude Code fetched from npm when there is no claude command
+src/binary.ts          Claude Code fetched from npm when there is no claude command (src/cli.ts ensureClaude)
 src/binaries.json      the pinned integrity of each platform's package and the SDK's Claude Code release (scripts/pin-binaries.ts)
 src/claudeVersion.ts   the local Claude Code's version against the SDK's
 src/ui/                the Settings section's React

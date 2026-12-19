@@ -1,12 +1,13 @@
-// The plugin's own settings (specs/agents/claude.feature.md "Choose how
-// Claude signs in", specs/agents/agent-pane.feature.md "A Claude turn fails
-// fast when the API proxy does not answer", in the specs repo): how the
-// Claude the app starts signs in, the proxy it goes through, and how long a
-// turn behind that proxy waits for the API, and the model a new Claude
-// starts on ("Choose the model Claude starts on"). Kept in the plugin's section of
-// settings.json (HostConfig.settings); the top-level keys they lived under
-// while Claude was built into the app are adopted once (src/host.ts). Pure,
-// so the host and browser halves share it.
+// The plugin's own settings (specs/agents/claude.feature.md "Choose the
+// model Claude starts on", in the specs repo): the model and effort a new
+// Claude starts on, and how long a turn waits for the API before the pane
+// tries again. Where Claude Code's API calls go is not the plugin's: it is
+// the server picked for "Claude Code" in Settings → AI (src/aiServer.ts).
+// The sign-in mode and proxy url kept here before 2.0.0 are read once, to
+// hand them to Settings → AI, and stay for a release. Kept in the plugin's
+// section of settings.json (HostConfig.settings); the top-level keys they
+// lived under while Claude was built into the app are adopted once
+// (src/host.ts). Pure, so the host and browser halves share it.
 
 /** The top-level settings keys the values lived under before this plugin. */
 export const CLAUDE_LEGACY_KEYS = ["claudeAuth", "claudeProxyUrl", "agentFirstResponseSeconds"] as const;
@@ -14,20 +15,17 @@ export const CLAUDE_LEGACY_KEYS = ["claudeAuth", "claudeProxyUrl", "agentFirstRe
 /** Set in the section once the plugin took the old keys over. */
 export const ADOPTED_KEY = "adopted";
 
-/** How the app's Claude signs in: the claude.ai login, or an API proxy. */
+/** How the app's Claude signed in before 2.0.0: the claude.ai login, or an API proxy. */
 export type ClaudeAuthMode = "login" | "proxy";
 
 export const CLAUDE_AUTH_MODES: readonly ClaudeAuthMode[] = ["login", "proxy"];
 
-/** The pane's first-response watchdog: a proxy that is down gets this many
-    seconds rather than Claude Code's minutes of retries. */
+/** The pane's first-response watchdog: an API that is down gets this many
+    seconds rather than Claude Code's minutes of retries. A value kept
+    before 2.0.0 still counts; nothing sets one now. */
 export const DEFAULT_AGENT_FIRST_RESPONSE_SECONDS = 15;
 
 export interface ClaudeSettingsValues {
-  /** The stored choice, or null when the host infers one. */
-  claudeAuth: ClaudeAuthMode | null;
-  /** The proxy url the plugin stores, or null for the one Claude Code's own settings name. */
-  claudeProxyUrl: string | null;
   /** The pane's first-response wait, whole seconds; 0 is no limit. */
   firstResponseSeconds: number;
   /** The model a new Claude starts on, or null for Claude Code's own default. */
@@ -48,8 +46,6 @@ export function normalizeDefaultEffort(value: unknown): ClaudeEffort | null {
 }
 
 export const DEFAULT_SETTINGS: ClaudeSettingsValues = {
-  claudeAuth: null,
-  claudeProxyUrl: null,
   firstResponseSeconds: DEFAULT_AGENT_FIRST_RESPONSE_SECONDS,
   defaultModel: null,
   defaultEffort: null,
@@ -63,12 +59,12 @@ export const CLAUDE_MODEL_ALIASES = ["opus", "sonnet", "haiku", "opusplan"] as c
     arn — with no spaces. */
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]{0,199}$/;
 
-/** Stored sign-in choice, or null when absent or unusable. */
+/** Stored sign-in choice (before 2.0.0), or null when absent or unusable. */
 export function normalizeClaudeAuth(value: unknown): ClaudeAuthMode | null {
   return (CLAUDE_AUTH_MODES as readonly unknown[]).includes(value) ? (value as ClaudeAuthMode) : null;
 }
 
-/** Stored proxy base url — an http(s) url, kept as typed (a trailing slash
+/** Stored proxy base url (before 2.0.0) — an http(s) url, kept as typed (a trailing slash
     is Claude Code's to interpret) — or null when absent or not a url. */
 export function normalizeClaudeProxyUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -106,50 +102,27 @@ export function normalizeDefaultModel(value: unknown): string | null {
 /** The plugin's values off its settings section. */
 export function claudeSettingsOf(section: Record<string, unknown>): ClaudeSettingsValues {
   return {
-    claudeAuth: normalizeClaudeAuth(section.claudeAuth),
-    claudeProxyUrl: normalizeClaudeProxyUrl(section.claudeProxyUrl),
     firstResponseSeconds: normalizeAgentFirstResponseSeconds(section.agentFirstResponseSeconds),
     defaultModel: normalizeDefaultModel(section.defaultModel),
     defaultEffort: normalizeDefaultEffort(section.defaultEffort),
   };
 }
 
+/** The proxy the plugin went through before 2.0.0, for handing it to Settings → AI once; null when it signed in otherwise. */
+export function oldProxyOf(section: Record<string, unknown>): string | null {
+  return normalizeClaudeAuth(section.claudeAuth) === "proxy" ? normalizeClaudeProxyUrl(section.claudeProxyUrl) : null;
+}
+
 /**
  * A `PUT /api/claude/settings` body as a patch to the section, or the
- * refusal: `claudeAuth` login, proxy or null (forget the choice);
- * `claudeProxyUrl` an http(s) url, "" or null (forget it);
- * `firstResponseSeconds` a number >= 0, the default stored as no key;
- * `defaultModel` a model id or alias, "" or null (Claude Code's own default);
- * `defaultEffort` a level, or null (Claude Code's own).
+ * refusal: `defaultModel` a model id or alias, "" or null (Claude Code's
+ * own default); `defaultEffort` a level, or null (Claude Code's own).
+ * Where the API calls go is Settings → AI's, not this route's.
  */
 export function claudeSettingsPatch(body: unknown): { patch: Record<string, unknown> } | { error: string } {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "a settings object is required" };
   const b = body as Record<string, unknown>;
   const patch: Record<string, unknown> = {};
-  if (b.claudeAuth !== undefined) {
-    if (b.claudeAuth === null) patch.claudeAuth = null;
-    else {
-      const mode = normalizeClaudeAuth(b.claudeAuth);
-      if (!mode) return { error: "claudeAuth must be login, proxy or null" };
-      patch.claudeAuth = mode;
-    }
-  }
-  if (b.claudeProxyUrl !== undefined) {
-    if (b.claudeProxyUrl !== null && typeof b.claudeProxyUrl !== "string") {
-      return { error: "claudeProxyUrl must be a string or null" };
-    }
-    const url = (b.claudeProxyUrl ?? "").trim();
-    if (url && !normalizeClaudeProxyUrl(url)) return { error: "claudeProxyUrl must be an http:// or https:// url" };
-    patch.claudeProxyUrl = url || null;
-  }
-  if (b.firstResponseSeconds !== undefined) {
-    const n = b.firstResponseSeconds;
-    if (typeof n !== "number" || !Number.isFinite(n) || n < 0) {
-      return { error: "firstResponseSeconds must be a number >= 0" };
-    }
-    const seconds = wholeSeconds(n);
-    patch.agentFirstResponseSeconds = seconds === DEFAULT_AGENT_FIRST_RESPONSE_SECONDS ? null : seconds;
-  }
   if (b.defaultModel !== undefined) {
     if (b.defaultModel !== null && typeof b.defaultModel !== "string") {
       return { error: "defaultModel must be a string or null" };
@@ -164,8 +137,6 @@ export function claudeSettingsPatch(body: unknown): { patch: Record<string, unkn
     }
     patch.defaultEffort = b.defaultEffort;
   }
-  if (Object.keys(patch).length === 0) {
-    return { error: "claudeAuth, claudeProxyUrl, firstResponseSeconds, defaultModel or defaultEffort is required" };
-  }
+  if (Object.keys(patch).length === 0) return { error: "defaultModel or defaultEffort is required" };
   return { patch };
 }

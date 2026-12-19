@@ -1,50 +1,37 @@
 // The Claude agent plugin's host half (specs/agents/claude.feature.md,
 // specs/agents/agent-plugins.feature.md in the specs repo): the provider on
-// the app's agent registry (src/provider.ts), and the routes for how Claude
-// signs in — the mode, what Claude Code's own settings say of a proxy, the
-// login driven from Settings, a check of the proxy, and the plugin's own
-// settings — among them the model a new Claude starts on, from the models
-// the signed-in account offers (src/accountModels.ts). The proxy token lives in the plugin's secret store and never
-// leaves the host; the page learns only whether there is one. A local
-// Claude only, so every route refuses in the hosted app and the demo.
+// the app's agent registry (src/provider.ts), the use "Claude Code" on the
+// app's AI service — the Anthropic API server Settings → AI picks for it is
+// where every Claude sends its calls, with its key (src/aiServer.ts) — and
+// the routes behind Settings → Claude: what Claude Code signs in with now,
+// and the model and effort a new Claude starts on, from the models the
+// sign-in offers (src/accountModels.ts, src/proxyModels.ts). The plugin
+// keeps no address and no key; a key never reaches the page. A local Claude
+// only, so every route refuses in the hosted app and the demo.
 
 import { homedir } from "node:os";
 import { AgentError, HOSTED_REFUSAL, getLogger, isDemoMode, isHostedMode, json } from "@specdriven/host";
-import type { Context, Handler, HostConfig, Plugin, SecretStore } from "@specdriven/host";
-import {
-  ClaudeAuthError,
-  SENDABLE_TOKEN,
-  cancelLogin,
-  checkProxy,
-  detectClaudeProxy,
-  effectiveClaudeAuth,
-  loginState,
-  loginStatus,
-  logout as claudeLogout,
-  onSignInChange,
-  startLogin,
-} from "./auth";
-import type { EffectiveClaudeAuth, LoginStatus } from "./auth";
+import type { Context, Handler, HostConfig, Plugin } from "@specdriven/host";
+import { CLAUDE_API_USE, claudeServer, handOverProxy } from "./aiServer";
+import { detectClaudeProxy, loginStatus, type ClaudeServer } from "./auth";
 import { NO_ACCOUNT, accountModels, fetchAccountModels, forgetAccountModels } from "./accountModels";
 import type { AccountModel, AccountProbe } from "./accountModels";
 import { fetchProxyModels } from "./proxyModels";
 import { canFetchBinary } from "./binary";
-import { claudeAvailable } from "./cli";
+import { claudeExecutable, onClaudeFetched } from "./cli";
 import { claudeCodeVersion, forgetClaudeVersion } from "./claudeVersion";
-import type { ClaudeCodeVersion } from "./claudeVersion";
 import { listedClaudeModels, withReportedModels } from "./models";
 import { createMcpAdmin, withMcpAdmin } from "./mcpAdmin";
 import { createClaudeProvider, describeSignIn } from "./provider";
 import { withReconnect } from "./reconnect";
 import { ADOPTED_KEY, CLAUDE_LEGACY_KEYS, claudeSettingsOf, claudeSettingsPatch } from "./settings";
-import type { ClaudeSettingsValues } from "./settings";
 
-export const DEMO_REFUSAL = "Claude sign-in is disabled in demo mode";
+export const DEMO_REFUSAL = "Claude is not set up in demo mode";
 
 /** How long `claude auth status` stands for the pane header's chip. */
 const SIGN_IN_TTL_MS = 30_000;
 
-/** The secret store the proxy token lives in (HostConfig.secrets). */
+/** The secret store the proxy token lived in before 2.0.0 (HostConfig.secrets); read once, to hand it to Settings → AI. */
 export const TOKEN_STORE = "token";
 
 /** Refused where there is no local Claude; otherwise the handler. */
@@ -62,73 +49,37 @@ function tilde(path: string | null): string | null {
   return path && path.startsWith(home) ? `~${path.slice(home.length)}` : path;
 }
 
-function claudeAuthView(auth: EffectiveClaudeAuth, login: LoginStatus, own: ClaudeSettingsValues, claudeCode: ClaudeCodeVersion) {
-  return {
-    mode: auth.mode,
-    inferred: auth.inferred,
-    cliAvailable: claudeAvailable(),
-    /** No Claude Code yet, but the email sign-in can fetch this platform's. */
-    canFetchClaude: canFetchBinary(),
-    /** The local Claude Code's version against the one the SDK is built for. */
-    claudeCode,
-    login,
-    proxy: {
-      /** The url in effect: the stored one, else the detected one. */
-      url: auth.storedUrl ?? auth.detected.url,
-      storedUrl: auth.storedUrl,
-      storedToken: auth.storedToken,
-      hasToken: auth.storedToken || auth.detected.token !== null,
-      detected: {
-        url: auth.detected.url,
-        urlSource: tilde(auth.detected.urlSource),
-        hasToken: auth.detected.token !== null,
-        tokenSource: tilde(auth.detected.tokenSource),
-      },
-    },
-    /** The pane's first-response wait behind the proxy; 0 is no limit. */
-    firstResponseSeconds: own.firstResponseSeconds,
-    /** The model a new Claude starts on; null is Claude Code's own default. */
-    defaultModel: own.defaultModel,
-    /** The effort a new Claude starts at; null is Claude Code's own. */
-    defaultEffort: own.defaultEffort,
-    signIn: loginState(),
-  };
-}
-
 const log = getLogger("agent-claude");
-
-/** The refusal a sign-in route answers with, logged with what was asked. */
-const claudeFailure = (what: string, e: unknown) => {
-  const status = e instanceof ClaudeAuthError ? e.status : 502;
-  log.warn(`${what} refused`, { status, error: (e as Error).message });
-  return json({ error: (e as Error).message }, status);
-};
-
-/** The token the store holds, or null. */
-async function storedToken(secrets: SecretStore): Promise<string | null> {
-  return (await secrets.load())?.token ?? null;
-}
 
 const plugin: Plugin<Context, HostConfig> = {
   name: "agent-claude",
-  inject: ["routes", "agents", "data"],
+  // `ai` is what the manifest's `requires` names: where Claude Code's API calls go.
+  inject: ["routes", "agents", "data", "ai"],
   async apply(ctx, config) {
     const agents = ctx.need("agents");
     const routes = ctx.need("routes");
     const data = ctx.need("data");
-    const secrets = config.secrets(TOKEN_STORE);
+    const ai = ctx.need("ai");
     const settings = async () => claudeSettingsOf(await config.settings.read());
+
+    // "Claude Code" in Settings → AI, while the plugin is on.
+    const api = ai.use(CLAUDE_API_USE);
+    ctx.effect(() => () => api.dispose());
+    /** The server Settings → AI picked for Claude Code, or null for its own
+        sign-in; none where the service is off (the demo, the hosted app). */
+    const server = async (): Promise<ClaudeServer | null> =>
+      isHostedMode() || isDemoMode() ? null : claudeServer(api);
 
     // The pane's "MCP servers…" dialog, before a session (src/mcpAdmin.ts):
     // the Claude Code kept for it goes with the plugin.
-    const mcpAdmin = createMcpAdmin({ settings, token: () => storedToken(secrets) });
+    const mcpAdmin = createMcpAdmin({ server });
     ctx.effect(() => () => mcpAdmin.forget());
 
     ctx.effect(() =>
       agents.register(
         withMcpAdmin(withReconnect(withReportedModels(createClaudeProvider({
           settings,
-          token: () => storedToken(secrets),
+          server,
           listedModels: async () => listedClaudeModels(await data.dir().catch(() => null)),
           accountModels: () => offeredModels(),
           // The pane header's API / ACNT chip before a session says.
@@ -142,21 +93,21 @@ const plugin: Plugin<Context, HostConfig> = {
         }),
         // The app checks the data repo's list for Claude against these.
         () => offeredModels()),
-        // A folder switch, or the pane's Retry: check the proxy again. Its
+        // A folder switch, or the pane's Retry: check the server again. Its
         // models may have changed meanwhile; the next menu asks it again.
-        { settings, token: () => storedToken(secrets), answered: () => forgetAccountModels() }),
+        { server, answered: () => forgetAccountModels() }),
         mcpAdmin),
       ),
     );
 
-    // A new sign-in — the email one done, Claude Code fetched for it, a
-    // sign-out, another mode, proxy or token — makes what the app holds of
-    // the old one stale: the pane's "not set up", a live session's account
-    // and credentials. The app re-reads the one and refreshes the other
-    // (AgentSession.refresh); an app from before `changed` restarts instead.
-    // The account's models go with the old sign-in too.
-    let signInLogin: LoginStatus | null = null;
+    // A new sign-in — Claude Code fetched, another server picked in
+    // Settings → AI — makes what the app holds of the old one stale: the
+    // pane's "not set up", a live session's account. The app re-reads the
+    // one and refreshes the other (AgentSession.refresh); an app from before
+    // `changed` restarts instead. The models offered go with the old one.
+    let signInLogin: Awaited<ReturnType<typeof loginStatus>> | null = null;
     let signInAt = -Infinity;
+    let lastServer: string | null | undefined;
     const signInChanged = () => {
       forgetAccountModels();
       forgetClaudeVersion();
@@ -165,7 +116,15 @@ const plugin: Plugin<Context, HostConfig> = {
       signInAt = -Infinity;
       (agents as { changed?(id: string): void }).changed?.("claude");
     };
-    ctx.effect(() => onSignInChange(signInChanged));
+    ctx.effect(() => onClaudeFetched(signInChanged));
+    /** The server now, noticing a change made in Settings → AI since the last look. */
+    const serverNow = async (): Promise<ClaudeServer | null> => {
+      const now = await server();
+      const key = now ? `${now.url}\n${now.token ?? ""}` : null;
+      if (lastServer !== undefined && key !== lastServer) signInChanged();
+      lastServer = key;
+      return now;
+    };
 
     // Activated: is the local Claude Code as new as the one the bundled SDK
     // drives (src/claudeVersion.ts)? Settings → Claude says so too; this is
@@ -187,6 +146,16 @@ const plugin: Plugin<Context, HostConfig> = {
       console.error(`[agent-claude] adopting settings: ${(e as Error).message}`);
     }
 
+    // "A proxy kept before is handed to Settings → AI once": before the
+    // plugin counts as started, so the first Claude goes through it. A
+    // handover that fails is tried again at the next start.
+    if (!isHostedMode() && !isDemoMode()) {
+      await handOverProxy(config.settings, config.secrets(TOKEN_STORE), ai).then(
+        (connection) => connection && log.info("the proxy kept before was handed to Settings → AI", { connection }),
+        (e) => log.warn("the proxy kept before was not handed to Settings → AI", { error: (e as Error).message }),
+      );
+    }
+
     /** Where Claude Code's project settings would be read from: the open
         data folder, else the process's folder. */
     const claudeCwd = async (): Promise<string> => {
@@ -197,153 +166,81 @@ const plugin: Plugin<Context, HostConfig> = {
       }
     };
 
-    /** The signed-in Claude account as a Claude Code started under it
-        reports it, with the models it offers, for Settings → Claude's
-        Default model and the pane's model menu; neither behind a proxy or
-        with no one signed in. */
+    /** The Claude account Claude Code is signed in to on its own, as a
+        Claude Code started under it reports it, with the models it offers;
+        none with a server picked, or no one signed in. */
     const signedInAccount = async (): Promise<AccountProbe> => {
-      const own = await settings();
+      if (await serverNow()) return NO_ACCOUNT;
       const cwd = await claudeCwd();
-      const token = await storedToken(secrets);
-      if ((await effectiveClaudeAuth(own, cwd, token)).mode !== "login") return NO_ACCOUNT;
-      return accountModels(async () => ((await loginStatus()).loggedIn ? fetchAccountModels(own, cwd, token) : NO_ACCOUNT), Date.now(), "login");
+      return accountModels(async () => ((await loginStatus()).loggedIn ? fetchAccountModels(null, cwd) : NO_ACCOUNT), Date.now(), "login");
     };
-    const signedInAccountModels = async () => (await signedInAccount()).models;
 
-    /** The models the sign-in offers, for every model menu: the account's
-        while Claude signs in with one, the proxy's GET /v1/models answer
-        behind a proxy — both kept a while, forgotten with the sign-in. */
+    /** The models the sign-in offers, for every model menu: the server's
+        GET /v1/models answer — the one Settings → AI picked, or the one
+        Claude Code's own settings name — else the account's; kept a while,
+        forgotten with the sign-in. */
     const offeredModels = async (): Promise<AccountModel[]> => {
-      const own = await settings();
-      const auth = await effectiveClaudeAuth(own, await claudeCwd(), await storedToken(secrets));
-      if (auth.mode === "login") return signedInAccountModels();
-      if (!auth.proxy) return [];
-      const { url, token } = auth.proxy;
-      // Kept for this proxy and token only: an answer asked for under another
-      // sign-in — one Claude Code's own settings changed underneath, or one
-      // switched away from while it was being asked for — is never offered.
+      const picked = await serverNow();
+      const own = picked ? null : await detectClaudeProxy(await claudeCwd());
+      const url = picked?.url ?? own?.url ?? null;
+      if (!url) return (await signedInAccount()).models;
+      const token = picked ? picked.token : (own?.token ?? null);
+      // Kept for this server and token only: an answer asked for under
+      // another — one switched away from while it was being asked for — is
+      // never offered.
       const key = `proxy\n${url}\n${token ?? ""}`;
       return (await accountModels(async () => ({ account: null, models: await fetchProxyModels(url, token) }), Date.now(), key)).models;
     };
 
-    /** describeSignIn for what Settings chose: the proxy's address, or the
-        account `claude auth status` reports. The CLI's answer is kept a
-        while — every model menu that mounts asks — and dropped with the
-        sign-in. */
+    /** describeSignIn for how a new Claude would sign in: the server
+        Settings → AI picked, Claude Code's own settings' address, or the
+        account `claude auth status` reports — kept a while, since every
+        model menu that mounts asks, and dropped with the sign-in. */
     const currentSignIn = async () => {
-      const own = await settings();
-      const auth = await effectiveClaudeAuth(own, await claudeCwd(), await storedToken(secrets));
-      if (auth.mode !== "login") return describeSignIn({ mode: "proxy", proxyUrl: auth.proxy?.url ?? null, login: null });
+      const picked = await serverNow();
+      if (picked) return describeSignIn({ server: picked, ownBaseUrl: null, login: null });
+      const own = await detectClaudeProxy(await claudeCwd());
+      if (own.url) return describeSignIn({ server: null, ownBaseUrl: own.url, login: null });
       if (!signInLogin || Date.now() - signInAt > SIGN_IN_TTL_MS) {
         signInLogin = await loginStatus();
         signInAt = Date.now();
       }
-      return describeSignIn({ mode: "login", proxyUrl: null, login: signInLogin });
+      return describeSignIn({ server: null, ownBaseUrl: null, login: signInLogin });
     };
 
-    const answer = async (): Promise<Response> => {
+    // What Settings → Claude shows: who Claude Code signs in as — the
+    // server Settings → AI picked (its name and address, never its key), or
+    // its own sign-in — whether there is a Claude Code, and the defaults.
+    const getAuth: Handler = async () => {
       const own = await settings();
-      const auth = await effectiveClaudeAuth(own, await claudeCwd(), await storedToken(secrets));
-      const [login, claudeCode] = await Promise.all([loginStatus(), claudeCodeVersion()]);
-      return json(claudeAuthView(auth, login, own, claudeCode));
-    };
-
-    const getAuth: Handler = () => answer();
-
-    const postToken: Handler = async (req) => {
-      const body = (await req.json().catch(() => ({}))) as { token?: unknown };
-      if (typeof body.token !== "string" || !body.token.trim() || body.token.length > 1024) {
-        return json({ error: "Paste the proxy's token" }, 400);
-      }
-      if (!SENDABLE_TOKEN.test(body.token.trim())) {
-        return json({ error: "A token is letters, digits and punctuation, with no spaces or line breaks" }, 400);
-      }
-      await secrets.save({ token: body.token.trim() });
-      signInChanged();
-      return answer();
-    };
-
-    const deleteToken: Handler = async () => {
-      await secrets.clear();
-      signInChanged();
-      return answer();
-    };
-
-    // "Use detected": the url and token Claude Code's settings or the
-    // environment carry become the plugin's own, copied host-side so the
-    // token never passes through the page.
-    const postProxyDetect: Handler = async () => {
-      const detected = await detectClaudeProxy(await claudeCwd());
-      if (!detected.url) return json({ error: "No proxy found in Claude Code's settings or the environment" }, 404);
-      await config.settings.write({ claudeProxyUrl: detected.url });
-      if (detected.token) await secrets.save({ token: detected.token });
-      signInChanged();
-      return answer();
-    };
-
-    const postProxyCheck: Handler = async (req) => {
-      const body = (await req.json().catch(() => ({}))) as { url?: unknown };
-      const auth = await effectiveClaudeAuth(await settings(), await claudeCwd(), await storedToken(secrets));
-      const typed = typeof body.url === "string" ? claudeSettingsPatch({ claudeProxyUrl: body.url }) : null;
-      const url =
-        (typed && "patch" in typed ? (typed.patch.claudeProxyUrl as string | null) : null) ||
-        auth.storedUrl ||
-        auth.detected.url;
-      if (!url) return json({ error: "Enter the proxy's url first" }, 400);
-      const token = (await storedToken(secrets)) ?? auth.detected.token;
-      // The proxy may list other models now: the next menu asks it again.
-      forgetAccountModels();
-      return json({ url, ...(await checkProxy(url, token)) });
-    };
-
-    const postLogin: Handler = async (req) => {
-      const body = (await req.json().catch(() => ({}))) as { email?: unknown };
+      let picked: ClaudeServer | null = null;
+      let problem: string | null = null;
       try {
-        return json({ signIn: await startLogin(typeof body.email === "string" ? body.email : "") });
+        picked = await serverNow();
       } catch (e) {
-        return claudeFailure("sign-in", e);
+        problem = (e as Error).message;
       }
-    };
-
-    const getLogin: Handler = async () => json({ signIn: loginState(), login: await loginStatus() });
-
-    const deleteLogin: Handler = () => json({ signIn: cancelLogin() });
-
-    const postLogout: Handler = async () => {
-      try {
-        await claudeLogout();
-      } catch (e) {
-        return claudeFailure("sign-out", e);
-      }
-      return answer();
-    };
-
-    // Settings → Claude's "Check sign-in": the CLI asked afresh who is
-    // signed in and, with an account, a Claude Code started under it for
-    // the models it offers — proof the sign-in works, never the cached
-    // answer, and the list "Default model" shows from then on. A Claude
-    // Code that cannot answer is reported, not an error: the sign-in may
-    // still be fine.
-    // What that Claude Code found is the proof: `account` is the account
-    // it runs as (null when it was not started or did not say), "none"
-    // when it found no account, token or key whatever the CLI said.
-    const postLoginCheck: Handler = async () => {
-      // Whatever it finds, the menus show what it found from then on — a
-      // sign-out in a terminal, say, leaves none of the old models.
-      forgetAccountModels();
-      const login = await loginStatus();
-      if (!login.loggedIn || login.method === "api_key") return json({ login, models: [], error: null, account: null });
-      try {
-        const { account, models } = await signedInAccount();
-        return json({ login, models, error: null, account });
-      } catch (e) {
-        return json({ login, models: [], error: (e as Error).message, account: null });
-      }
+      const ownProxy = picked ? null : await detectClaudeProxy(await claudeCwd());
+      const [login, claudeCode] = await Promise.all([picked ? Promise.resolve(null) : loginStatus(), claudeCodeVersion()]);
+      return json({
+        server: picked ? { label: picked.label, url: picked.url } : null,
+        problem,
+        own: ownProxy ? { url: ownProxy.url, urlSource: tilde(ownProxy.urlSource), login } : null,
+        cliAvailable: claudeExecutable() !== null,
+        /** No Claude Code yet, but the first Claude started fetches this platform's. */
+        canFetchClaude: canFetchBinary(),
+        /** The local Claude Code's version against the one the SDK is built for. */
+        claudeCode,
+        /** The model a new Claude starts on; null is Claude Code's own default. */
+        defaultModel: own.defaultModel,
+        /** The effort a new Claude starts at; null is Claude Code's own. */
+        defaultEffort: own.defaultEffort,
+      });
     };
 
     // The models the sign-in offers, for Settings → Claude's "Default
-    // model": the Claude account's, or the proxy's; none with no one signed
-    // in, or a proxy that lists none.
+    // model": the server's, or the Claude account's; none with no one
+    // signed in, or a server that lists none.
     const getModels: Handler = async () => {
       try {
         return json({ models: await offeredModels() });
@@ -358,22 +255,12 @@ const plugin: Plugin<Context, HostConfig> = {
       const parsed = claudeSettingsPatch(await req.json().catch(() => null));
       if ("error" in parsed) return json({ error: parsed.error }, 400);
       await config.settings.write(parsed.patch);
-      if ("claudeAuth" in parsed.patch || "claudeProxyUrl" in parsed.patch) signInChanged();
       return json(await settings());
     };
 
     const add = (method: string, pattern: string, handler: Handler) =>
       ctx.effect(() => routes.add(method, pattern, guarded(handler)));
     add("GET", "/api/claude/auth", getAuth);
-    add("POST", "/api/claude/token", postToken);
-    add("DELETE", "/api/claude/token", deleteToken);
-    add("POST", "/api/claude/proxy/detect", postProxyDetect);
-    add("POST", "/api/claude/proxy/check", postProxyCheck);
-    add("POST", "/api/claude/login", postLogin);
-    add("GET", "/api/claude/login", getLogin);
-    add("DELETE", "/api/claude/login", deleteLogin);
-    add("POST", "/api/claude/logout", postLogout);
-    add("POST", "/api/claude/login/check", postLoginCheck);
     add("GET", "/api/claude/models", getModels);
     add("GET", "/api/claude/settings", getSettings);
     add("PUT", "/api/claude/settings", putSettings);

@@ -215,8 +215,7 @@ function fakeAdmin(extra: { idleMs?: number; answerTimeoutMs?: number; executabl
   const ran: { cmd: string; args: string[]; options: McpRunOptions }[] = [];
   const runner = { answer: { exitCode: 0, stdout: "", stderr: "" } as McpRunResult };
   const admin = createMcpAdmin({
-    settings: async () => DEFAULT_SETTINGS,
-    token: async () => null,
+    server: async () => null,
     query: async ({ prompt, options }) => {
       const query = new StandbyQuery(prompt, options);
       started.push(query);

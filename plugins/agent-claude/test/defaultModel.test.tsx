@@ -249,23 +249,35 @@ test("Default effort is a select of Claude Code's levels, Claude Code's own defa
 });
 
 test("asking for the account's models gives up when Claude Code does not answer in time", async () => {
+  // Claude Code's own settings are this test's, with no proxy in them, never the developer's.
+  const realConfig = process.env.CLAUDE_CONFIG_DIR;
+  const realBaseUrl = process.env.ANTHROPIC_BASE_URL;
+  process.env.CLAUDE_CONFIG_DIR = await mkdtemp(join(tmpdir(), "agent-claude-models-config-"));
+  delete process.env.ANTHROPIC_BASE_URL;
+  try {
   let aborted: AbortController | undefined;
-  const hung = await fetchAccountModels(DEFAULT_SETTINGS, process.cwd(), null, ({ options }) => {
+  const hung = await fetchAccountModels(null, process.cwd(), ({ options }) => {
     aborted = options.abortController;
     return { supportedModels: () => new Promise(() => {}) } as unknown as QueryLike;
   }, 20).catch((e: Error) => e.message);
   expect(hung).toBe("Claude Code did not list its models in time");
   expect(aborted!.signal.aborted).toBe(true);
   // A Claude Code too old to list them lists none.
-  expect(await fetchAccountModels(DEFAULT_SETTINGS, process.cwd(), null, () => ({}) as QueryLike)).toEqual({ account: null, models: [] });
+  expect(await fetchAccountModels(null, process.cwd(), () => ({}) as QueryLike)).toEqual({ account: null, models: [] });
   // One that found no account, token or key lists none either, and is not
-  // asked for them (specs/agents/claude.feature.md "Sign in to Claude with an email").
+  // asked for them.
   let listed = 0;
-  const nobody = await fetchAccountModels({ ...DEFAULT_SETTINGS, claudeAuth: "login" }, process.cwd(), null, () =>
+  const nobody = await fetchAccountModels(null, process.cwd(), () =>
     ({ accountInfo: async () => ({ tokenSource: "none", apiProvider: "firstParty" }), supportedModels: async () => (listed++, [{ value: "opus", displayName: "Opus", description: "" }]) }) as unknown as QueryLike,
   );
   expect(nobody).toMatchObject({ account: { billing: "none" }, models: [] });
   expect(listed).toBe(0);
+  } finally {
+    await rm(process.env.CLAUDE_CONFIG_DIR!, { recursive: true, force: true });
+    if (realConfig === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = realConfig;
+    if (realBaseUrl !== undefined) process.env.ANTHROPIC_BASE_URL = realBaseUrl;
+  }
 });
 
 test("the account's models are asked for once, shared, and again after the TTL or a sign-in change", async () => {

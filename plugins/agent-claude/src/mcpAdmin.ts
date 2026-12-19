@@ -22,7 +22,7 @@
 
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { AgentError, run } from "@specdriven/host";
-import { claudeLaunch } from "./auth";
+import { claudeLaunch, type ClaudeServer } from "./auth";
 import { claudeExecutable } from "./cli";
 import {
   authenticateMcp,
@@ -43,7 +43,6 @@ import type {
   McpSignIn,
 } from "./paneContract";
 import { InputQueue, currentQueryFactory, mcpServerConfigs, type QueryFactory, type QueryLike } from "./provider";
-import type { ClaudeSettingsValues } from "./settings";
 
 /** Where Claude Code keeps an MCP server, and the kinds `claude mcp add-json` takes from the form. */
 export const CLAUDE_MCP_MANAGE: McpManageCapability = {
@@ -84,9 +83,8 @@ export interface McpRunResult {
 export type McpRunner = (cmd: string, args: string[], options?: McpRunOptions) => Promise<McpRunResult>;
 
 export interface McpAdminDeps {
-  settings: () => Promise<ClaudeSettingsValues>;
-  /** The proxy token the plugin's secret store holds. */
-  token: () => Promise<string | null>;
+  /** The server Settings → AI picked for Claude Code, or null for its own sign-in (src/aiServer.ts). */
+  server: () => Promise<ClaudeServer | null>;
   /** Default: the injected factory, else the SDK. */
   query?: QueryFactory;
   /** Default: the app's process runner. */
@@ -164,7 +162,7 @@ export function createMcpAdmin(deps: McpAdminDeps): ClaudeMcpAdmin {
 
   const start = async (ctx: AgentMcpContext): Promise<Standby> => {
     const exe = executable();
-    const launch = await claudeLaunch(await deps.settings(), ctx.cwd, await deps.token());
+    const launch = await claudeLaunch(await deps.server(), ctx.cwd);
     const abortController = new AbortController();
     // No prompt ever comes: the run only starts, answers and is stopped.
     const prompt = new InputQueue<SDKUserMessage>();
@@ -252,7 +250,7 @@ export function createMcpAdmin(deps: McpAdminDeps): ClaudeMcpAdmin {
   const claudeMcp = async (ctx: AgentMcpContext, args: string[], what: string, input?: string): Promise<void> => {
     const exe = executable();
     if (!exe) throw new AgentError(502, "Claude Code is not installed");
-    const launch = await claudeLaunch(await deps.settings(), ctx.cwd, await deps.token());
+    const launch = await claudeLaunch(await deps.server(), ctx.cwd);
     const result = await runner(exe, ["mcp", ...args], {
       cwd: ctx.cwd,
       env: launch.env,

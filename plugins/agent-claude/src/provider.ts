@@ -32,8 +32,8 @@ import type {
   PermissionMode,
   SlashCommandInfo,
 } from "@specdriven/host";
-import { claudeLaunch, detectClaudeProxy } from "./auth";
-import { CLAUDE_BIN, claudeAvailable, claudeExecutable } from "./cli";
+import { claudeLaunch, detectClaudeProxy, type ClaudeServer } from "./auth";
+import { CLAUDE_BIN, claudeAvailable, ensureClaude } from "./cli";
 import type { AccountModel } from "./accountModels";
 import { inList, narrowModels } from "./modelMenu";
 import type {
@@ -94,8 +94,8 @@ const OAUTH_TOKEN_SOURCES = new Set([
  * Where Claude Code sends its API calls when its own configuration moved
  * them: ANTHROPIC_BASE_URL from the environment it inherits, overridden by
  * the `env` block of each settings file it loads (settingSources: user, then
- * project, then local — the later one wins). The sign-in Settings chose
- * (src/server/claudeAuth.ts) decides what a session actually uses.
+ * project, then local — the later one wins). A server picked in Settings →
+ * AI (src/aiServer.ts) wins over it for every session.
  */
 export async function claudeBaseUrl(
   cwd: string,
@@ -146,49 +146,64 @@ export function describeAccount(info: AccountInfoLike, baseUrl?: string): ChatAc
     const source = apiKey ?? token ?? "claude.ai login without a plan";
     return { billing: "api", label: "API billing", detail: detailOf("Billed per token", source) };
   }
-  return { billing: "none", label: "Not logged in", detail: "Sign in with your Claude account's email in Settings → Claude." };
+  return { billing: "none", label: "Not logged in", detail: NOT_SIGNED_IN };
 }
 
-/** What Settings → Claude has chosen, as describeSignIn reads it. */
+/** What a Claude with no server picked is told to do: sign Claude Code in, or pick a server. */
+export const NOT_SIGNED_IN =
+  "Claude Code is not signed in: run claude in a terminal to sign in, or pick an Anthropic API server for Claude Code in Settings → AI.";
+
+/** How a new session would sign in, as describeSignIn reads it. */
 export interface SignInChoice {
-  mode: "login" | "proxy";
-  /** The address a proxy-mode launch goes through; null when none is set. */
-  proxyUrl: string | null;
-  /** `claude auth status` under the account sign-in; null in proxy mode. */
+  /** The server Settings → AI picked for Claude Code; null for its own sign-in. */
+  server: Pick<ClaudeServer, "label" | "url"> | null;
+  /** Where Claude Code's own settings send its calls, when they move them. */
+  ownBaseUrl: string | null;
+  /** `claude auth status` with no server picked; null otherwise. */
   login: { loggedIn: boolean; method: string; email: string | null } | null;
+}
+
+/** The chip for a session whose calls go to `url`: PROXY for one on this machine, else its host. */
+function apiChip(url: string, detail: (host: string) => string): ChatAccount | null {
+  try {
+    const endpoint = new URL(url);
+    const label = LOCAL_HOSTS.test(endpoint.hostname) ? "PROXY" : endpoint.hostname;
+    return { billing: "api", label: `API:${label}`, detail: detail(endpoint.host) };
+  } catch {
+    return null;
+  }
 }
 
 /**
  * The sign-in a new session would start under, before any session has
  * reported one (specs/agents/agent-pane.feature.md "The pane header says
- * whether the agent spends an account or the API"): the API at the
- * address Settings names, or the Claude account Claude Code is signed in to.
- * A session's own account answer (describeAccount) replaces it once it
- * comes.
+ * whether the agent spends an account or the API"): the server Settings →
+ * AI picked, the address Claude Code's own settings send it to, or the
+ * account Claude Code is signed in to. A session's own account answer
+ * (describeAccount) replaces it once it comes.
  */
 export function describeSignIn(choice: SignInChoice): ChatAccount {
-  if (choice.mode === "proxy") {
-    let endpoint: URL | undefined;
-    try {
-      endpoint = choice.proxyUrl ? new URL(choice.proxyUrl) : undefined;
-    } catch {
-      // Settings normalizes the url; a bad one reads as none set.
-    }
-    if (!endpoint) {
-      return { billing: "api", label: "API", detail: "API · no address set yet — enter one in Settings → Claude" };
-    }
-    const label = LOCAL_HOSTS.test(endpoint.hostname) ? "PROXY" : endpoint.hostname;
-    return { billing: "api", label: `API:${label}`, detail: `API calls go to ${endpoint.host}` };
+  if (choice.server) {
+    return (
+      apiChip(choice.server.url, (host) => `API calls go to ${host} (${choice.server!.label}, Settings → AI)`) ?? {
+        billing: "api",
+        label: "API",
+        detail: `API calls go to ${choice.server.label} (Settings → AI)`,
+      }
+    );
   }
+  const own = choice.ownBaseUrl ? apiChip(choice.ownBaseUrl, (host) => `API calls go to ${host} (Claude Code's own settings)`) : null;
+  if (own) return own;
   const login = choice.login;
   if (login?.loggedIn) {
     const who = login.email ? ` · ${login.email}` : "";
     if (login.method === "oauth_token") {
       return { billing: "plan", label: "Claude plan", detail: `Claude subscription token${who}` };
     }
+    if (login.method === "api_key") return { billing: "api", label: "API billing", detail: `Billed per token · Claude Code's own API key${who}` };
     return { billing: "plan", label: "Claude account", detail: `Claude account${who}` };
   }
-  return { billing: "none", label: "Not logged in", detail: "Sign in with your Claude account's email in Settings → Claude." };
+  return { billing: "none", label: "Not logged in", detail: NOT_SIGNED_IN };
 }
 
 // --- The SDK seam -----------------------------------------------------------
@@ -527,7 +542,7 @@ function flattenResult(content: unknown): string {
 // --- The session ------------------------------------------------------------
 
 /** The refusal when there is no Claude Code: no `claude` on PATH, nothing fetched. */
-export const CLAUDE_MISSING = "Claude Code is not set up — sign in with your Claude account's email in Settings → Claude";
+export const CLAUDE_MISSING = "Claude Code is not installed, and this platform has none to fetch — install the claude command";
 
 /** What one Claude Code run of a session is handed. */
 interface LaunchArgs {
@@ -1072,7 +1087,7 @@ class ClaudeSession implements AgentSession {
         "error",
         "api",
         `${silent}, after ${tries} ${tries === 1 ? "try" : "tries"} — is the proxy running? ` +
-          "The turn was stopped; send it again once the proxy is up. (Settings → Claude sets this wait.)",
+          "The turn was stopped; send it again once the proxy is up.",
       );
     }
     // Claude Code answers the interrupt with the turn's result, which puts
@@ -1103,8 +1118,9 @@ export interface ClaudeProviderOptions {
   query?: QueryFactory;
   /** The plugin's settings as they stand; default: the defaults. */
   settings?: () => Promise<ClaudeSettingsValues>;
-  /** The proxy token the plugin's secret store holds; default: none. */
-  token?: () => Promise<string | null>;
+  /** The server Settings → AI picked for Claude Code (src/aiServer.ts), or
+      null for Claude Code's own sign-in; default: its own sign-in. */
+  server?: () => Promise<ClaudeServer | null>;
   /** The names the data repo lists for Claude (src/models.ts), which narrow
       the menus to those models; default: none, so nothing is narrowed. */
   listedModels?: () => Promise<string[]>;
@@ -1131,7 +1147,7 @@ const ALIAS_MENU: AgentModelOption[] = CLAUDE_MODEL_ALIASES.filter((a) => a !== 
 export function createClaudeProvider(options: ClaudeProviderOptions = {}): PaneProvider {
   const factory = () => options.query ?? currentQueryFactory();
   const settings = options.settings ?? (async () => DEFAULT_SETTINGS);
-  const token = options.token ?? (async () => null);
+  const server = options.server ?? (async () => null);
   const listedModels = options.listedModels ?? (async () => []);
   /** No model asked for: the default Settings names while the sign-in offers
       it and the data repo's list for Claude holds it, else the first that
@@ -1172,19 +1188,19 @@ export function createClaudeProvider(options: ClaudeProviderOptions = {}): PaneP
       resume: true,
     },
     defaultPermissionMode: "auto",
-    loginHint: {
-      text: "Claude is not signed in on this machine: sign in with your email in Settings → Claude.",
-    },
+    loginHint: { text: NOT_SIGNED_IN },
     async start(opts: PaneStartOptions): Promise<AgentSession> {
       const session = new ClaudeSession(opts.host);
       session.appMcpServers = new Set((opts.mcpServers ?? []).map((s) => s.name));
       opts.signal.addEventListener("abort", () => session.close(), { once: true });
       session.launch = async ({ input, abort, permissionMode, resume, model, effort }) => {
-        // The sign-in Settings chose (src/auth.ts), read afresh for every
-        // run: the environment to inherit, and the `--settings` override
-        // that makes Claude Code honor the choice over its own settings files.
+        // The server Settings → AI picks for Claude Code (src/auth.ts), read
+        // afresh for every run: the environment to inherit, and the
+        // `--settings` override that makes Claude Code honor it over its own
+        // settings files. With none, Claude Code's own sign-in.
         const own = await settings();
-        const launch = await claudeLaunch(own, opts.cwd, await token());
+        const launch = await claudeLaunch(await server(), opts.cwd);
+        const executable = await ensureClaude();
         const firstResponseMs = Math.max(0, Math.floor((await firstResponseSeconds()) * 1000));
         // A carried-on conversation keeps the model it ran on, whatever the
         // default says now; a new one starts on the default Settings names,
@@ -1195,7 +1211,7 @@ export function createClaudeProvider(options: ClaudeProviderOptions = {}): PaneP
         const runEffort = effort ?? opts.effort ?? own.defaultEffort;
         const sdkOptions: Options = {
           cwd: opts.cwd,
-          pathToClaudeCodeExecutable: claudeExecutable() ?? undefined,
+          pathToClaudeCodeExecutable: executable,
           includePartialMessages: true,
           permissionMode,
           // Lets the pane's mode select switch to bypass later; nothing
@@ -1290,7 +1306,8 @@ export function createClaudeProvider(options: ClaudeProviderOptions = {}): PaneP
       prompt.push(userMessage(req.prompt));
       prompt.close();
       const own = await settings();
-      const launch = await claudeLaunch(own, req.cwd, await token());
+      const launch = await claudeLaunch(await server(), req.cwd);
+      const executable = await ensureClaude();
       // A model the caller asks for, else the default Settings names, else
       // the first listed model, else Claude Code's own.
       const model = req.model ?? (await defaultModel(own));
@@ -1300,7 +1317,7 @@ export function createClaudeProvider(options: ClaudeProviderOptions = {}): PaneP
           prompt,
           options: {
             cwd: req.cwd,
-            pathToClaudeCodeExecutable: claudeExecutable() ?? undefined,
+            pathToClaudeCodeExecutable: executable,
             maxTurns: 1,
             // No built-in tools at all: nothing to read, nothing to run,
             // nothing to ask permission for.

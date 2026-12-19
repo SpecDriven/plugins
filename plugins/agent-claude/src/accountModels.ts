@@ -8,10 +8,10 @@
 
 import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { ChatAccount } from "@specdriven/host";
-import { claudeLaunch } from "./auth";
+import { claudeLaunch, type ClaudeServer } from "./auth";
 import { claudeExecutable } from "./cli";
 import { InputQueue, currentQueryFactory, describeAccount, type QueryFactory } from "./provider";
-import { CLAUDE_EFFORTS, normalizeDefaultModel, type ClaudeEffort, type ClaudeSettingsValues } from "./settings";
+import { CLAUDE_EFFORTS, normalizeDefaultModel, type ClaudeEffort } from "./settings";
 
 /** One row of the account's model menu. */
 export interface AccountModel {
@@ -91,18 +91,17 @@ export interface AccountProbe {
 
 export const NO_ACCOUNT: AccountProbe = { account: null, models: [] };
 
-/** Ask a Claude Code signed in as the settings say who it runs as and for
+/** Ask a Claude Code signed in on its own who it runs as and for
     its model menu. The model menu is Claude Code's own list and needs no
     credential, so the account it reports (its accountInfo, the pane's
     chip) is what proves the sign-in: with none, there are no models. */
 export async function fetchAccountModels(
-  own: ClaudeSettingsValues,
+  server: ClaudeServer | null,
   cwd: string,
-  token: string | null,
   factory: QueryFactory = currentQueryFactory(),
   timeoutMs = ACCOUNT_MODELS_TIMEOUT_MS,
 ): Promise<AccountProbe> {
-  const launch = await claudeLaunch(own, cwd, token);
+  const launch = await claudeLaunch(server, cwd);
   const abortController = new AbortController();
   // No prompt ever comes: the run only starts, answers and is stopped.
   const prompt = new InputQueue<SDKUserMessage>();
