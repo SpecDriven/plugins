@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { handleApi, reloader } from "@specdriven/app/src/server/api";
 import { createFeature, readFeature, readFeatureView, saveConfluencePage, saveFeature } from "@specdriven/app/src/server/features";
 import { readState, writeState } from "@specdriven/app/src/server/state";
-import { mountConfluence } from "./app";
+import { mountConfluence, mountImportSpecs } from "./app";
 import { queryLogs } from "@specdriven/app/src/server/logs";
 import { unzip } from "@specdriven/app/src/plugins/host/zip";
 import {
@@ -30,7 +30,6 @@ import { BODY_EXCERPT_CHARS, bodyExcerpt } from "@specdriven/app/src/server/http
 import { isPauseSeconds, MAX_PAUSE_SECONDS, pauseBefore } from "@specdriven/app/src/server/callPause";
 import { DEFAULT_PAUSE_SECONDS, PAUSE_KEY } from "../src/server/pause";
 import { importReaders } from "@specdriven/app/src/plugins/host/loader";
-import { CONFLUENCE_OFF } from "@specdriven/app/src/server/jiraWikiImport";
 import { DEFAULT_CONFLUENCE_TEMPLATE } from "../src/server/template";
 import { setProjectionOptions, projectionOptions } from "@specdriven/app/src/server/automerge/project";
 import {
@@ -235,6 +234,8 @@ const realDemo = process.env.DEMO_MODE;
 
 /** The plugin mounted, the way the app's loader mounts it while its switch is on. */
 let unmount: (() => Promise<void>) | null = null;
+/** The import's routes, which ask the plugin's reader. */
+let unmountImport: (() => Promise<void>) | null = null;
 async function confluenceOn(on: boolean) {
   await unmount?.();
   unmount = on ? await mountConfluence() : null;
@@ -262,6 +263,7 @@ beforeEach(async () => {
   // own test. No pause between the wiki's calls, or every publish here would
   // wait out the 1.5 second default; the pause has its own tests.
   await writeState(settingsOn(0), root);
+  unmountImport = await mountImportSpecs();
   await confluenceOn(true);
   forgetResolvedParent();
   forgetCallPauses();
@@ -280,6 +282,8 @@ afterEach(async () => {
   reloader.stop();
   server.stop(true);
   await confluenceOn(false);
+  await unmountImport?.();
+  unmountImport = null;
   setProjectionOptions(defaults);
   setConfluenceTokenBackend(createConfluenceFileBackend());
   await rm(root, { recursive: true, force: true });
@@ -793,8 +797,8 @@ describe("Confluence is on while the plugin is on", () => {
     expect((await publish(parentUrl())).status).toBe(404);
     expect(seen.some((r) => r.method === "POST" && r.path === "/rest/api/content")).toBe(false);
     const refused = await call("POST", "/api/import/propose", { sources: [parentUrl()] });
-    expect(refused).toEqual({ status: 403, body: { error: CONFLUENCE_OFF } });
-    expect(CONFLUENCE_OFF).toBe("Confluence is off; turn on the Confluence plugin in Settings → Plugins.");
+    // The app's words, wherever its import lives (src/server/jiraWikiImport, then the Import specs plugin).
+    expect(refused).toEqual({ status: 403, body: { error: "Confluence is off; turn on the Confluence plugin in Settings → Plugins." } });
   });
 
   test("the tokens a wiki has are kept while it is off", async () => {
