@@ -46,6 +46,15 @@ const proposal = (more: Partial<ProposalBlock> = {}): ProposalBlock => ({
   ...more,
 });
 
+/**
+ * A connection's capabilities, naming every need. SpecDriven 0.1.333 added
+ * `anthropic` (an Anthropic API server); the floor, 0.1.332, has only `schema`
+ * and `tools`, so the fixture names all three and each app takes the ones it
+ * knows.
+ */
+type Caps = AiDescription["connections"][number]["capabilities"];
+const caps = (c: { schema: boolean; tools: boolean; anthropic: boolean }): Caps => c as Caps;
+
 /** What the AI service says of itself: an agent, which takes no tools, two servers that do, and the chat's use. */
 const LOCAL = "endpoint:aaaa1111";
 const REMOTE = "endpoint:bbbb2222";
@@ -54,11 +63,11 @@ const aiWith = (chat: { override?: AiPick | null; resolved?: string | null; prob
   const resolved = chat.resolved === undefined ? (servers ? LOCAL : null) : chat.resolved;
   return {
     connections: [
-      { id: "agent:claude", label: "Claude", kind: "agent", available: true, capabilities: { schema: true, tools: false }, agent: "claude" },
+      { id: "agent:claude", label: "Claude", kind: "agent", available: true, capabilities: caps({ schema: true, tools: false, anthropic: false }), agent: "claude" },
       ...(servers
         ? [
-            { id: LOCAL, label: labels[LOCAL]!, kind: "endpoint" as const, available: true, capabilities: { schema: true, tools: true }, remote: false },
-            { id: REMOTE, label: labels[REMOTE]!, kind: "endpoint" as const, available: true, capabilities: { schema: true, tools: true }, remote: true },
+            { id: LOCAL, label: labels[LOCAL]!, kind: "endpoint" as const, available: true, capabilities: caps({ schema: true, tools: true, anthropic: false }), remote: false },
+            { id: REMOTE, label: labels[REMOTE]!, kind: "endpoint" as const, available: true, capabilities: caps({ schema: true, tools: true, anthropic: true }), remote: true },
           ]
         : []),
     ],
