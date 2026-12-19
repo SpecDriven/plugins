@@ -109,7 +109,6 @@ function inList(model, all, listed) {
 }
 
 // plugins/agent-claude/src/settings.ts
-var DEFAULT_AGENT_FIRST_RESPONSE_SECONDS = 15;
 var CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 var CLAUDE_MODEL_ALIASES = ["opus", "sonnet", "haiku", "opusplan"];
 
@@ -123,6 +122,7 @@ var jsx = m3.jsx;
 var jsxs = m3.jsxs;
 
 // plugins/agent-claude/src/ui/ClaudeSettings.tsx
+var CLAUDE_API_USE_ID = "agent-claude.api";
 function claudeCodeVersionAdvice(v) {
   if (!v || v.status !== "older" || !v.version)
     return null;
@@ -161,10 +161,6 @@ async function call(method, path, body) {
     return { ok: false, error: "Could not reach the app" };
   }
 }
-var MODE_HINT = {
-  login: "Sessions use the Claude account Claude Code is signed in to. A proxy or API key in Claude Code's own settings is set aside for them.",
-  proxy: "Sessions send their API calls to the address below (an API proxy or gateway), with its token. That overrides whatever Claude Code's own settings say."
-};
 function claudeModelsOf(settings) {
   const all = settings.agentModels;
   if (!all || typeof all !== "object" || Array.isArray(all))
@@ -172,14 +168,58 @@ function claudeModelsOf(settings) {
   const list = all.claude;
   return Array.isArray(list) ? list.filter((m) => typeof m === "string") : [];
 }
+function signInText(info) {
+  if (info.problem)
+    return info.problem;
+  if (info.server)
+    return `Claude Code sends its API calls to ${info.server.label} (${info.server.url}), with the key kept in Settings → AI.`;
+  const where = info.own?.url ? `Claude Code's own settings send its API calls to ${info.own.url}${info.own.urlSource ? ` (${info.own.urlSource})` : ""}.` : info.own?.login?.loggedIn ? `Claude Code is signed in${info.own.login.email ? ` as ${info.own.login.email}` : ""}.` : !info.cliAvailable && info.canFetchClaude ? "Claude Code is fetched the first time a Claude starts; sign it in then by running claude in a terminal." : "Claude Code is not signed in: run claude in a terminal to sign in.";
+  return `${where} Or pick an Anthropic API server added in Settings → AI.`;
+}
+function serversFor(use, connections) {
+  return connections.filter((c) => c.id === use?.override?.connection || (use?.needs ?? ["anthropic"]).every((n) => c.capabilities[n]));
+}
+function ClaudeApi({ info, onPicked }) {
+  const now = useAi();
+  const [refused, setRefused] = useState(null);
+  const use = now?.uses.find((u) => u.id === CLAUDE_API_USE_ID);
+  const pick = async (value) => {
+    setRefused(await aiStore.patch({ uses: { [CLAUDE_API_USE_ID]: value } }));
+    onPicked();
+  };
+  return /* @__PURE__ */ jsxs("div", {
+    className: "settings-row",
+    children: [
+      /* @__PURE__ */ jsxs("span", {
+        className: "settings-row-label",
+        children: [
+          "API",
+          /* @__PURE__ */ jsx("span", {
+            className: `settings-row-hint${info.problem ? " ai-use-problem" : ""}`,
+            children: signInText(info)
+          }),
+          refused && /* @__PURE__ */ jsx("span", {
+            className: "settings-row-hint ai-use-problem",
+            children: refused
+          })
+        ]
+      }),
+      now && !now.off && /* @__PURE__ */ jsx(AiPicker, {
+        connections: serversFor(use, now.connections),
+        value: use?.override ?? null,
+        inherit: use?.unpicked ?? "Claude Code's own sign-in",
+        label: "Claude Code",
+        onChange: (value) => void pick(value)
+      })
+    ]
+  });
+}
 function ClaudeSettings({ models = null } = {}) {
   const [info, setInfo] = useState(null);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState(null);
   const [account, setAccount] = useState(null);
-  const accountKey = info?.mode === "login" ? info.login.loggedIn ? info.login.email ?? "" : null : info?.mode === "proxy" && info.proxy.url ? `proxy ${info.proxy.url} ${info.proxy.hasToken}` : null;
-  const [modelsAsk, setModelsAsk] = useState(0);
-  const reloadModels = () => setModelsAsk((n) => n + 1);
+  const accountKey = info?.server ? `server ${info.server.url}` : info?.own?.url ? `own ${info.own.url}` : info?.own?.login?.loggedIn ? `login ${info.own.login.email ?? ""}` : null;
   useEffect(() => {
     setAccount(null);
     if (accountKey === null)
@@ -192,7 +232,7 @@ function ClaudeSettings({ models = null } = {}) {
     return () => {
       live = false;
     };
-  }, [accountKey, modelsAsk]);
+  }, [accountKey]);
   const refresh = async () => {
     const next = await fetchClaudeAuth();
     setFailed(next === null);
@@ -212,73 +252,23 @@ function ClaudeSettings({ models = null } = {}) {
       className: "hint",
       children: "Checking how Claude signs in…"
     });
-  const pickMode = async (mode) => {
-    setInfo({ ...info, mode, inferred: false });
-    setError(await patchClaudeSettings({ claudeAuth: mode }));
-    await refresh();
-  };
   return /* @__PURE__ */ jsxs("div", {
     className: "claude-settings",
     children: [
-      /* @__PURE__ */ jsxs("label", {
-        className: "settings-row",
-        children: [
-          /* @__PURE__ */ jsxs("span", {
-            className: "settings-row-label",
-            children: [
-              "Sign in with",
-              /* @__PURE__ */ jsxs("span", {
-                className: "settings-row-hint",
-                children: [
-                  info.inferred ? "Chosen for you from Claude Code's settings — pick one to keep it. " : "",
-                  MODE_HINT[info.mode]
-                ]
-              })
-            ]
-          }),
-          /* @__PURE__ */ jsxs("select", {
-            value: info.mode,
-            onChange: (e) => void pickMode(e.target.value),
-            children: [
-              /* @__PURE__ */ jsx("option", {
-                value: "login",
-                children: "Claude account (email login)"
-              }),
-              /* @__PURE__ */ jsx("option", {
-                value: "proxy",
-                children: "API"
-              })
-            ]
-          })
-        ]
+      /* @__PURE__ */ jsx(ClaudeApi, {
+        info,
+        onPicked: () => void refresh()
       }),
       claudeCodeVersionAdvice(info.claudeCode) && /* @__PURE__ */ jsx("p", {
         className: "error",
         role: "status",
         children: claudeCodeVersionAdvice(info.claudeCode)
       }),
-      info.mode === "login" ? /* @__PURE__ */ jsx(ClaudeAccount, {
-        info,
-        onChange: setInfo,
-        refresh,
-        reloadModels,
-        onModels: setAccount
-      }) : /* @__PURE__ */ jsx(ClaudeProxy, {
-        info,
-        refresh,
-        onError: setError,
-        reloadModels
-      }),
-      info.mode === "proxy" && /* @__PURE__ */ jsx(ProxyTimeout, {
-        info,
-        refresh,
-        onError: setError
-      }),
       /* @__PURE__ */ jsx(DefaultModel, {
         info,
         models,
         account: accountKey === null ? null : account,
-        offeredBy: info.mode === "proxy" ? "the proxy" : "your Claude account",
+        offeredBy: info.server ? info.server.label : info.own?.url ? "the server Claude Code's settings name" : "your Claude account",
         refresh,
         onError: setError
       }),
@@ -290,54 +280,6 @@ function ClaudeSettings({ models = null } = {}) {
       error && /* @__PURE__ */ jsx("p", {
         className: "error",
         children: error
-      })
-    ]
-  });
-}
-function ProxyTimeout({
-  info,
-  refresh,
-  onError
-}) {
-  const [draft, setDraft] = useState(String(info.firstResponseSeconds));
-  useEffect(() => setDraft(String(info.firstResponseSeconds)), [info.firstResponseSeconds]);
-  const commit = async () => {
-    const n = Number(draft);
-    const seconds = Number.isFinite(n) && n >= 0 ? Math.floor(n) : info.firstResponseSeconds;
-    setDraft(String(seconds));
-    if (seconds === info.firstResponseSeconds)
-      return;
-    onError(await patchClaudeSettings({ firstResponseSeconds: seconds }));
-    await refresh();
-  };
-  return /* @__PURE__ */ jsxs("label", {
-    className: "settings-row",
-    children: [
-      /* @__PURE__ */ jsxs("span", {
-        className: "settings-row-label",
-        children: [
-          "Proxy timeout (seconds)",
-          /* @__PURE__ */ jsxs("span", {
-            className: "settings-row-hint",
-            children: [
-              "A turn in the coding agent pane that gets no response from the API in this time is sent again after a short pause, and stopped with an error once three tries got none — instead of retrying for minutes while the API is down. 0 waits as long as Claude Code retries; the default is ",
-              DEFAULT_AGENT_FIRST_RESPONSE_SECONDS,
-              ". Applies to sessions started after the change."
-            ]
-          })
-        ]
-      }),
-      /* @__PURE__ */ jsx("input", {
-        type: "number",
-        min: 0,
-        "aria-label": "Proxy timeout in seconds",
-        value: draft,
-        onChange: (e) => setDraft(e.target.value),
-        onBlur: () => void commit(),
-        onKeyDown: (e) => {
-          if (e.key === "Enter")
-            e.currentTarget.blur();
-        }
       })
     ]
   });
@@ -539,425 +481,6 @@ function accountModelLabel(model, account) {
   const name = row.description.split(" · ")[0]?.trim() || row.displayName;
   return name && name !== model.value ? `${name} — ${model.value}` : model.value;
 }
-function signInCheckText(login, models, error, account = null) {
-  if (account?.billing === "none") {
-    return "Not signed in — the Claude Code started under the account found no account, token or key. Sign in below.";
-  }
-  if (!login.loggedIn)
-    return "Not signed in — the Claude CLI has no account. Sign in below.";
-  if (login.method === "api_key")
-    return "Signed in with an API key, not a Claude account — sign in below.";
-  const who = login.email ? `Signed in as ${login.email}` : "Signed in to a Claude account";
-  if (error)
-    return `${who}, but Claude Code could not list the account's models: ${error}`;
-  if (models.length === 0)
-    return `${who}, but Claude Code listed no models for the account.`;
-  return `${who} — Claude Code started under the account and lists ${models.length} model${models.length === 1 ? "" : "s"}.`;
-}
-function ClaudeAccount({
-  info,
-  onChange,
-  refresh,
-  reloadModels,
-  onModels
-}) {
-  const [email, setEmail] = useState(info.login.email ?? "");
-  const [status, setStatus] = useState(null);
-  const [check, setCheck] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const signIn = info.signIn;
-  const inProgress = signIn?.inProgress ?? false;
-  const signedIn = info.login.loggedIn && info.login.method !== "api_key";
-  useEffect(() => {
-    if (!inProgress)
-      return;
-    let live = true;
-    const tick = async () => {
-      const result = await call("GET", "/api/claude/login");
-      if (!live || !result.ok)
-        return;
-      const next = result.data.signIn;
-      if (next?.inProgress) {
-        onChange({ ...info, signIn: next, login: result.data.login });
-      } else {
-        await refresh();
-        if (next?.done)
-          reloadModels();
-      }
-    };
-    const timer = setInterval(() => void tick(), signIn?.download ? 500 : 2000);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, [inProgress, Boolean(signIn?.download)]);
-  const start = async () => {
-    setBusy(true);
-    setStatus(null);
-    setCheck(null);
-    const result = await call("POST", "/api/claude/login", { email: email.trim() });
-    setBusy(false);
-    if (!result.ok)
-      return setStatus(result.error);
-    onChange({ ...info, signIn: result.data.signIn });
-  };
-  const cancel = async () => {
-    await call("DELETE", "/api/claude/login");
-    await refresh();
-  };
-  const signOut = async () => {
-    setBusy(true);
-    setStatus(null);
-    setCheck(null);
-    const result = await call("POST", "/api/claude/logout");
-    setBusy(false);
-    if (!result.ok)
-      return setStatus(result.error);
-    await refresh();
-    setCheck("Signed out.");
-  };
-  const checkSignIn = async () => {
-    setBusy(true);
-    setStatus(null);
-    setCheck("Checking — asking the Claude CLI, then starting a Claude Code under the account…");
-    const result = await call("POST", "/api/claude/login/check");
-    setBusy(false);
-    if (!result.ok) {
-      setCheck(null);
-      return setStatus(result.error);
-    }
-    const { login, models, error, account = null } = result.data;
-    onChange({ ...info, login: account?.billing === "none" ? { loggedIn: false, method: "none", email: null } : login });
-    onModels(models.length > 0 ? models : null);
-    setCheck(signInCheckText(login, models, error, account));
-  };
-  const who = !info.login.loggedIn ? /* @__PURE__ */ jsxs(Fragment2, {
-    children: [
-      /* @__PURE__ */ jsx("strong", {
-        children: "Not signed in."
-      }),
-      " Enter the email of your Claude account to sign in through the browser."
-    ]
-  }) : info.login.method === "api_key" ? /* @__PURE__ */ jsxs(Fragment2, {
-    children: [
-      /* @__PURE__ */ jsx("strong", {
-        children: "Signed in with an API key, not a Claude account"
-      }),
-      " — sessions in this mode set it aside, so sign in below."
-    ]
-  }) : info.login.email ? /* @__PURE__ */ jsxs(Fragment2, {
-    children: [
-      "Signed in as ",
-      /* @__PURE__ */ jsx("strong", {
-        children: info.login.email
-      }),
-      "."
-    ]
-  }) : /* @__PURE__ */ jsx(Fragment2, {
-    children: "Signed in with a token Claude Code found in its environment."
-  });
-  return /* @__PURE__ */ jsxs("div", {
-    className: "settings-row auth-section",
-    children: [
-      /* @__PURE__ */ jsx("span", {
-        className: "auth-title",
-        children: "Claude account"
-      }),
-      !info.cliAvailable && !info.canFetchClaude ? /* @__PURE__ */ jsx("p", {
-        className: "hint",
-        children: "Claude Code is not published for this platform — install the claude command, then come back here."
-      }) : !info.cliAvailable ? /* @__PURE__ */ jsx("p", {
-        className: "hint",
-        children: "Enter the email of your Claude account to sign in through the browser. Claude Code is not installed, so the app downloads it first (about 90 MB, once)."
-      }) : /* @__PURE__ */ jsx("p", {
-        className: "hint",
-        role: "status",
-        children: who
-      }),
-      inProgress && signIn?.download ? /* @__PURE__ */ jsxs(Fragment2, {
-        children: [
-          /* @__PURE__ */ jsxs("p", {
-            className: "hint",
-            role: "status",
-            children: [
-              "Downloading Claude Code — ",
-              downloadText(signIn.download),
-              "…"
-            ]
-          }),
-          /* @__PURE__ */ jsx("div", {
-            className: "auth-row",
-            children: /* @__PURE__ */ jsx("button", {
-              className: "secondary",
-              onClick: () => void cancel(),
-              children: "Cancel"
-            })
-          })
-        ]
-      }) : inProgress ? /* @__PURE__ */ jsxs(Fragment2, {
-        children: [
-          /* @__PURE__ */ jsx("p", {
-            className: "hint",
-            role: "status",
-            children: "Finish signing in in the browser window Claude Code opened — approve the sign-in there. This page updates by itself once Claude Code has the account; nothing is pasted here."
-          }),
-          /* @__PURE__ */ jsx("div", {
-            className: "auth-row",
-            children: /* @__PURE__ */ jsx("button", {
-              className: "secondary",
-              onClick: () => void cancel(),
-              children: "Cancel"
-            })
-          })
-        ]
-      }) : signedIn ? /* @__PURE__ */ jsxs("div", {
-        className: "auth-row",
-        children: [
-          /* @__PURE__ */ jsx("button", {
-            className: "secondary",
-            disabled: busy,
-            onClick: () => void checkSignIn(),
-            children: "Check sign-in"
-          }),
-          /* @__PURE__ */ jsx("button", {
-            className: "secondary",
-            disabled: busy,
-            onClick: () => void signOut(),
-            children: "Sign out"
-          })
-        ]
-      }) : (info.cliAvailable || info.canFetchClaude) && /* @__PURE__ */ jsxs("div", {
-        className: "auth-row",
-        children: [
-          /* @__PURE__ */ jsx("input", {
-            "aria-label": "Claude account email",
-            type: "email",
-            autoComplete: "email",
-            value: email,
-            onChange: (e) => setEmail(e.target.value),
-            onKeyDown: (e) => {
-              if (e.key === "Enter")
-                start();
-            },
-            placeholder: "you@example.com"
-          }),
-          /* @__PURE__ */ jsx("button", {
-            className: "secondary",
-            disabled: busy || !email.trim(),
-            onClick: () => void start(),
-            children: "Sign in"
-          }),
-          info.cliAvailable && /* @__PURE__ */ jsx("button", {
-            className: "secondary",
-            disabled: busy,
-            onClick: () => void checkSignIn(),
-            children: "Check sign-in"
-          })
-        ]
-      }),
-      check && !inProgress && /* @__PURE__ */ jsx("p", {
-        className: "hint",
-        role: "status",
-        children: check
-      }),
-      signIn?.error && !inProgress && /* @__PURE__ */ jsx("p", {
-        className: "error",
-        children: signIn.error
-      }),
-      status && /* @__PURE__ */ jsx("p", {
-        className: "error",
-        children: status
-      })
-    ]
-  });
-}
-var MB = 1024 * 1024;
-function downloadText(d) {
-  const mb = (n) => Math.round(n / MB);
-  return d.totalBytes ? `${mb(d.receivedBytes)} of ${mb(d.totalBytes)} MB` : `${mb(d.receivedBytes)} MB`;
-}
-function ClaudeProxy({
-  info,
-  refresh,
-  onError,
-  reloadModels
-}) {
-  const { proxy } = info;
-  const [urlDraft, setUrlDraft] = useState(proxy.storedUrl ?? "");
-  const [token, setToken] = useState("");
-  const [status, setStatus] = useState(null);
-  const [check, setCheck] = useState(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => setUrlDraft(proxy.storedUrl ?? ""), [proxy.storedUrl]);
-  const commitUrl = async () => {
-    const url = urlDraft.trim();
-    if (url === (proxy.storedUrl ?? ""))
-      return;
-    setStatus(null);
-    onError(await patchClaudeSettings({ claudeProxyUrl: url || null }));
-    await refresh();
-  };
-  const saveToken = async () => {
-    if (!token.trim())
-      return;
-    setBusy(true);
-    setStatus(null);
-    const result = await call("POST", "/api/claude/token", { token: token.trim() });
-    setBusy(false);
-    if (!result.ok)
-      return setStatus(result.error);
-    setToken("");
-    await refresh();
-  };
-  const removeToken = async () => {
-    setStatus(null);
-    const result = await call("DELETE", "/api/claude/token");
-    if (!result.ok)
-      return setStatus(result.error);
-    await refresh();
-  };
-  const useDetected = async () => {
-    setBusy(true);
-    setStatus(null);
-    const result = await call("POST", "/api/claude/proxy/detect");
-    setBusy(false);
-    if (!result.ok)
-      return setStatus(result.error);
-    await refresh();
-  };
-  const runCheck = async () => {
-    setBusy(true);
-    setCheck("Checking…");
-    const result = await call("POST", "/api/claude/proxy/check", {
-      url: urlDraft.trim() || undefined
-    });
-    setBusy(false);
-    setCheck(result.ok ? `${result.data.result === "ok" ? "OK" : result.data.result === "unauthorized" ? "Wrong token" : result.data.result === "unreachable" ? "Unreachable" : "Odd answer"} — ${result.data.detail}` : result.error);
-    if (result.ok && result.data.result === "ok")
-      reloadModels?.();
-  };
-  const detected = proxy.detected;
-  const canUseDetected = detected.url !== null && (detected.url !== proxy.storedUrl || detected.hasToken && !proxy.storedToken);
-  const effectiveUrl = urlDraft.trim() || proxy.url;
-  return /* @__PURE__ */ jsxs("div", {
-    className: "settings-row auth-section",
-    children: [
-      /* @__PURE__ */ jsx("span", {
-        className: "auth-title",
-        children: "API"
-      }),
-      /* @__PURE__ */ jsxs("div", {
-        className: "paste-token",
-        children: [
-          /* @__PURE__ */ jsxs("div", {
-            className: "auth-row",
-            children: [
-              /* @__PURE__ */ jsx("input", {
-                "aria-label": "Claude API url",
-                className: "paste-token-host",
-                value: urlDraft,
-                onChange: (e) => setUrlDraft(e.target.value),
-                onBlur: () => void commitUrl(),
-                onKeyDown: (e) => {
-                  if (e.key === "Enter")
-                    e.currentTarget.blur();
-                },
-                placeholder: detected.url ?? "http://localhost:6655/anthropic/"
-              }),
-              /* @__PURE__ */ jsx("button", {
-                className: "secondary",
-                disabled: busy || !effectiveUrl,
-                onClick: () => void runCheck(),
-                children: "Check connection"
-              })
-            ]
-          }),
-          detected.url && /* @__PURE__ */ jsxs("span", {
-            className: "settings-row-hint",
-            children: [
-              "Detected in ",
-              detected.urlSource,
-              ": ",
-              /* @__PURE__ */ jsx("code", {
-                children: detected.url
-              }),
-              detected.hasToken ? " with a token" : ", no token",
-              ".",
-              canUseDetected && /* @__PURE__ */ jsxs(Fragment2, {
-                children: [
-                  " ",
-                  /* @__PURE__ */ jsx("button", {
-                    className: "link",
-                    disabled: busy,
-                    onClick: () => void useDetected(),
-                    children: "Use detected"
-                  })
-                ]
-              })
-            ]
-          }),
-          !proxy.storedUrl && !detected.url && /* @__PURE__ */ jsx("span", {
-            className: "settings-row-hint",
-            children: "No proxy is set up anywhere yet — enter the address Claude Code should send its API calls to."
-          }),
-          /* @__PURE__ */ jsxs("div", {
-            className: "auth-row",
-            children: [
-              /* @__PURE__ */ jsx("input", {
-                "aria-label": "Claude API token",
-                type: "password",
-                autoComplete: "off",
-                value: token,
-                onChange: (e) => setToken(e.target.value),
-                onKeyDown: (e) => {
-                  if (e.key === "Enter")
-                    saveToken();
-                },
-                placeholder: proxy.storedToken ? "Replace the token" : "Proxy token"
-              }),
-              /* @__PURE__ */ jsx("button", {
-                className: "secondary",
-                disabled: busy || !token.trim(),
-                onClick: () => void saveToken(),
-                children: "Save token"
-              })
-            ]
-          }),
-          /* @__PURE__ */ jsx("span", {
-            className: "hint",
-            children: proxy.storedToken ? /* @__PURE__ */ jsxs(Fragment2, {
-              children: [
-                "A token is kept on this device, never shown.",
-                " ",
-                /* @__PURE__ */ jsx("button", {
-                  className: "link",
-                  onClick: () => void removeToken(),
-                  children: "Remove"
-                })
-              ]
-            }) : detected.hasToken ? /* @__PURE__ */ jsxs(Fragment2, {
-              children: [
-                "Using the token from ",
-                detected.tokenSource,
-                " — not copied here until you save one or use the detected settings."
-              ]
-            }) : /* @__PURE__ */ jsx(Fragment2, {
-              children: "No token: the proxy is called without one."
-            })
-          }),
-          check && /* @__PURE__ */ jsx("p", {
-            className: "hint",
-            children: check
-          }),
-          status && /* @__PURE__ */ jsx("p", {
-            className: "error",
-            children: status
-          })
-        ]
-      })
-    ]
-  });
-}
 
 // plugins/agent-claude/src/client.tsx
 var CLAUDE_SETTINGS_ORDER = CORE_SETTINGS_ORDER.workflow + 50;
@@ -974,7 +497,7 @@ var plugin = {
     ctx.effect(() => settings.add({
       id: "claude",
       title: "Claude",
-      hint: "How the Claude the app starts signs in — your Claude account, or the API with a token kept on this device — and the model it starts on.",
+      hint: "Where the Claude the app starts sends its API calls — an Anthropic API server from Settings → AI, or Claude Code's own sign-in — and the model it starts on.",
       order: CLAUDE_SETTINGS_ORDER,
       when: ({ demo, hosted }) => !demo && !hosted,
       Component: ClaudeSection
@@ -987,5 +510,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=09B7A5386A6492A364756E2164756E21
+//# debugId=DEAC54ACFE458BC064756E2164756E21
 //# sourceMappingURL=client.js.map

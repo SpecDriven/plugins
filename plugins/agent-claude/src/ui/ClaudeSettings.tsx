@@ -1,33 +1,20 @@
 import { useEffect, useState } from "react";
-import type { AccountModel, AccountProbe } from "../accountModels";
+import { AiPicker, aiStore, useAi, type AiConnectionInfo, type AiPick, type AiUseInfo } from "@specdriven/client";
+import type { AccountModel } from "../accountModels";
 import { inList, narrowModels } from "../modelMenu";
-import {
-  CLAUDE_EFFORTS,
-  CLAUDE_MODEL_ALIASES,
-  DEFAULT_AGENT_FIRST_RESPONSE_SECONDS,
-  type ClaudeAuthMode,
-  type ClaudeEffort,
-} from "../settings";
+import { CLAUDE_EFFORTS, CLAUDE_MODEL_ALIASES, type ClaudeEffort } from "../settings";
 
-// Settings → Claude (specs/agents/claude.feature.md "Choose how Claude signs
-// in", "API proxy settings are filled in from Claude Code's settings", "Sign
-// in to Claude with an email", "Sign in to Claude without Claude Code
-// installed", "Choose the model Claude starts on"): how every Claude the app
-// starts signs in — the Claude account Claude Code is signed in to, or an API
-// proxy with a token kept on this device — and the model it starts on. The host half (src/auth.ts, src/host.ts) never sends
-// a token back; the page learns only whether there is one. What
-// the section changes goes through the plugin's own route
-// (PUT /api/claude/settings), into its section of the settings file.
+// Settings → Claude (specs/agents/claude.feature.md "Claude Code's API is set
+// in Settings → AI", "Choose the model Claude starts on"): what every Claude
+// the app starts signs in with — the Anthropic API server picked for
+// "Claude Code" in Settings → AI, or Claude Code's own sign-in — and the
+// model and effort it starts on. The server is picked with the same field
+// Settings → AI shows, kept by the app's AI service, never by this plugin;
+// no key ever reaches the page. The defaults go through the plugin's own
+// route (PUT /api/claude/settings), into its section of the settings file.
 
-export interface ClaudeSignIn {
-  inProgress: boolean;
-  email: string;
-  url: string | null;
-  /** Claude Code being fetched before the sign-in starts. */
-  download: { receivedBytes: number; totalBytes: number | null } | null;
-  done: boolean;
-  error: string | null;
-}
+/** Claude Code's use in Settings → AI (src/aiServer.ts CLAUDE_API_USE). */
+export const CLAUDE_API_USE_ID = "agent-claude.api";
 
 export interface ClaudeCodeVersionInfo {
   version: string | null;
@@ -42,42 +29,31 @@ export function claudeCodeVersionAdvice(v: ClaudeCodeVersionInfo | undefined): s
   return `Claude Code ${v.version} is older than ${v.sdkVersion}, the release this plugin is built for, so some features may not work. Update it: run claude update in a terminal, then reopen this page.`;
 }
 
+/** `GET /api/claude/auth`. */
 export interface ClaudeAuthInfo {
-  mode: ClaudeAuthMode;
-  /** No stored choice: the server inferred this one. */
-  inferred: boolean;
-  cliAvailable: boolean;
-  /** No Claude Code yet, but the email sign-in fetches one. */
-  canFetchClaude: boolean;
-  /** The local Claude Code's version against the release the bundled Agent
-      SDK is built for. Absent from a plugin host before it. */
-  claudeCode?: ClaudeCodeVersionInfo;
-  login: { loggedIn: boolean; method: string; email: string | null };
-  proxy: {
+  /** The server Settings → AI picked for Claude Code; null for its own sign-in. */
+  server: { label: string; url: string } | null;
+  /** Why the pick cannot be used, when it cannot. */
+  problem: string | null;
+  /** Claude Code's own sign-in, with no server picked: where its own settings send it, and who it is signed in as. */
+  own: {
     url: string | null;
-    storedUrl: string | null;
-    storedToken: boolean;
-    hasToken: boolean;
-    detected: { url: string | null; urlSource: string | null; hasToken: boolean; tokenSource: string | null };
-  };
-  /** The pane's first-response wait behind the proxy; 0 is no limit. */
-  firstResponseSeconds: number;
+    urlSource: string | null;
+    login: { loggedIn: boolean; method: string; email: string | null } | null;
+  } | null;
+  cliAvailable: boolean;
+  /** No Claude Code yet, but the first Claude started fetches this platform's. */
+  canFetchClaude: boolean;
+  /** The local Claude Code's version against the release the bundled Agent SDK is built for. */
+  claudeCode?: ClaudeCodeVersionInfo;
   /** The model a new Claude starts on; null is Claude Code's own default. */
   defaultModel: string | null;
-  /** The effort a new Claude starts at; null is Claude Code's own. Absent
-      from a plugin host before it. */
+  /** The effort a new Claude starts at; null is Claude Code's own. */
   defaultEffort?: ClaudeEffort | null;
-  signIn: ClaudeSignIn | null;
 }
 
 /** The plugin's own settings, patched through its route. */
-async function patchClaudeSettings(patch: {
-  claudeAuth?: ClaudeAuthMode | null;
-  claudeProxyUrl?: string | null;
-  firstResponseSeconds?: number;
-  defaultModel?: string | null;
-  defaultEffort?: ClaudeEffort | null;
-}): Promise<string | null> {
+async function patchClaudeSettings(patch: { defaultModel?: string | null; defaultEffort?: ClaudeEffort | null }): Promise<string | null> {
   const result = await call("PUT", "/api/claude/settings", patch);
   return result.ok ? null : result.error;
 }
@@ -92,7 +68,7 @@ export async function fetchClaudeAuth(): Promise<ClaudeAuthInfo | null> {
   }
 }
 
-/** The models the signed-in Claude account offers; null when it could not say. */
+/** The models the sign-in offers; null when it could not say. */
 export async function fetchAccountModels(): Promise<AccountModel[] | null> {
   const result = await call<{ models: AccountModel[] }>("GET", "/api/claude/models");
   return result.ok && result.data.models.length > 0 ? result.data.models : null;
@@ -113,13 +89,6 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<{ 
   }
 }
 
-const MODE_HINT: Record<ClaudeAuthMode, string> = {
-  login:
-    "Sessions use the Claude account Claude Code is signed in to. A proxy or API key in Claude Code's own settings is set aside for them.",
-  proxy:
-    "Sessions send their API calls to the address below (an API proxy or gateway), with its token. That overrides whatever Claude Code's own settings say.",
-};
-
 /**
  * The models the data repo lists for Claude (the "Claude models" list the app adds to this section, the app's
  * `.specdriven/agent-models.json`), from the state payload; null from an app
@@ -132,27 +101,74 @@ export function claudeModelsOf(settings: Record<string, unknown>): string[] | nu
   return Array.isArray(list) ? list.filter((m): m is string => typeof m === "string") : [];
 }
 
-/** The section's body: the mode, then the account or the proxy with its timeout. */
+/** What the API row says under its name: where Claude Code's calls go now. */
+export function signInText(info: Pick<ClaudeAuthInfo, "server" | "problem" | "own" | "cliAvailable" | "canFetchClaude">): string {
+  if (info.problem) return info.problem;
+  if (info.server) return `Claude Code sends its API calls to ${info.server.label} (${info.server.url}), with the key kept in Settings → AI.`;
+  const where = info.own?.url
+    ? `Claude Code's own settings send its API calls to ${info.own.url}${info.own.urlSource ? ` (${info.own.urlSource})` : ""}.`
+    : info.own?.login?.loggedIn
+      ? `Claude Code is signed in${info.own.login.email ? ` as ${info.own.login.email}` : ""}.`
+      : !info.cliAvailable && info.canFetchClaude
+        ? "Claude Code is fetched the first time a Claude starts; sign it in then by running claude in a terminal."
+        : "Claude Code is not signed in: run claude in a terminal to sign in.";
+  return `${where} Or pick an Anthropic API server added in Settings → AI.`;
+}
+
+/** The connections Claude Code's field offers: the Anthropic API servers, and the one kept for it whatever it is. */
+export function serversFor(use: Pick<AiUseInfo, "needs" | "override"> | undefined, connections: readonly AiConnectionInfo[]): AiConnectionInfo[] {
+  return connections.filter((c) => c.id === use?.override?.connection || (use?.needs ?? ["anthropic"]).every((n) => c.capabilities[n]));
+}
+
+/**
+ * Where Claude Code's API calls go: the field Settings → AI shows for
+ * "Claude Code", here too, and what the sign-in is now. A change made here
+ * is made in Settings → AI, and one made there shows here.
+ */
+export function ClaudeApi({ info, onPicked }: { info: ClaudeAuthInfo; onPicked: () => void }) {
+  const now = useAi();
+  const [refused, setRefused] = useState<string | null>(null);
+  const use = now?.uses.find((u) => u.id === CLAUDE_API_USE_ID);
+  const pick = async (value: AiPick | null) => {
+    setRefused(await aiStore.patch({ uses: { [CLAUDE_API_USE_ID]: value } }));
+    onPicked();
+  };
+  return (
+    <div className="settings-row">
+      <span className="settings-row-label">
+        API
+        <span className={`settings-row-hint${info.problem ? " ai-use-problem" : ""}`}>{signInText(info)}</span>
+        {refused && <span className="settings-row-hint ai-use-problem">{refused}</span>}
+      </span>
+      {now && !now.off && (
+        <AiPicker
+          connections={serversFor(use, now.connections)}
+          value={use?.override ?? null}
+          inherit={use?.unpicked ?? "Claude Code's own sign-in"}
+          label="Claude Code"
+          onChange={(value) => void pick(value)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The section's body: where the API calls go, then the model and effort a new Claude starts on. */
 export function ClaudeSettings({ models = null }: { models?: string[] | null } = {}) {
   const [info, setInfo] = useState<ClaudeAuthInfo | null>(null);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [account, setAccount] = useState<AccountModel[] | null>(null);
 
-  // The models the sign-in offers — a Claude account's, or the proxy's
-  // (GET /v1/models) — asked afresh whenever the account or the proxy
-  // changes, and again once a sign-in or a proxy check is done: the same
-  // account signing in again still gets a fresh list.
-  const accountKey =
-    info?.mode === "login"
-      ? info.login.loggedIn
-        ? (info.login.email ?? "")
-        : null
-      : info?.mode === "proxy" && info.proxy.url
-        ? `proxy ${info.proxy.url} ${info.proxy.hasToken}`
+  // The models the sign-in offers — the server's (GET /v1/models), or a
+  // Claude account's — asked afresh whenever the sign-in changes.
+  const accountKey = info?.server
+    ? `server ${info.server.url}`
+    : info?.own?.url
+      ? `own ${info.own.url}`
+      : info?.own?.login?.loggedIn
+        ? `login ${info.own.login.email ?? ""}`
         : null;
-  const [modelsAsk, setModelsAsk] = useState(0);
-  const reloadModels = () => setModelsAsk((n) => n + 1);
   useEffect(() => {
     setAccount(null);
     if (accountKey === null) return;
@@ -163,7 +179,7 @@ export function ClaudeSettings({ models = null }: { models?: string[] | null } =
     return () => {
       live = false;
     };
-  }, [accountKey, modelsAsk]);
+  }, [accountKey]);
 
   const refresh = async () => {
     const next = await fetchClaudeAuth();
@@ -177,100 +193,25 @@ export function ClaudeSettings({ models = null }: { models?: string[] | null } =
   if (failed && !info) return <p className="hint">Could not read how Claude signs in.</p>;
   if (!info) return <p className="hint">Checking how Claude signs in…</p>;
 
-  const pickMode = async (mode: ClaudeAuthMode) => {
-    setInfo({ ...info, mode, inferred: false });
-    setError(await patchClaudeSettings({ claudeAuth: mode }));
-    await refresh();
-  };
-
   return (
     <div className="claude-settings">
-      <label className="settings-row">
-        <span className="settings-row-label">
-          Sign in with
-          <span className="settings-row-hint">
-            {info.inferred ? "Chosen for you from Claude Code's settings — pick one to keep it. " : ""}
-            {MODE_HINT[info.mode]}
-          </span>
-        </span>
-        <select value={info.mode} onChange={(e) => void pickMode(e.target.value as ClaudeAuthMode)}>
-          <option value="login">Claude account (email login)</option>
-          <option value="proxy">API</option>
-        </select>
-      </label>
+      <ClaudeApi info={info} onPicked={() => void refresh()} />
       {claudeCodeVersionAdvice(info.claudeCode) && (
         <p className="error" role="status">
           {claudeCodeVersionAdvice(info.claudeCode)}
         </p>
       )}
-      {info.mode === "login" ? (
-        <ClaudeAccount info={info} onChange={setInfo} refresh={refresh} reloadModels={reloadModels} onModels={setAccount} />
-      ) : (
-        <ClaudeProxy info={info} refresh={refresh} onError={setError} reloadModels={reloadModels} />
-      )}
-      {info.mode === "proxy" && <ProxyTimeout info={info} refresh={refresh} onError={setError} />}
       <DefaultModel
         info={info}
         models={models}
         account={accountKey === null ? null : account}
-        offeredBy={info.mode === "proxy" ? "the proxy" : "your Claude account"}
+        offeredBy={info.server ? info.server.label : info.own?.url ? "the server Claude Code's settings name" : "your Claude account"}
         refresh={refresh}
         onError={setError}
       />
       <DefaultEffort info={info} refresh={refresh} onError={setError} />
       {error && <p className="error">{error}</p>}
     </div>
-  );
-}
-
-/**
- * The pane's first-response wait (specs/agents/agent-pane.feature.md "A
- * Claude turn fails fast when the API proxy does not answer"): only a
- * Claude that signs in with the API is held to it.
- */
-function ProxyTimeout({
-  info,
-  refresh,
-  onError,
-}: {
-  info: ClaudeAuthInfo;
-  refresh: () => Promise<void>;
-  onError: (error: string | null) => void;
-}) {
-  const [draft, setDraft] = useState(String(info.firstResponseSeconds));
-  useEffect(() => setDraft(String(info.firstResponseSeconds)), [info.firstResponseSeconds]);
-  const commit = async () => {
-    const n = Number(draft);
-    const seconds = Number.isFinite(n) && n >= 0 ? Math.floor(n) : info.firstResponseSeconds;
-    setDraft(String(seconds));
-    if (seconds === info.firstResponseSeconds) return;
-    onError(await patchClaudeSettings({ firstResponseSeconds: seconds }));
-    await refresh();
-  };
-  return (
-    <label className="settings-row">
-      <span className="settings-row-label">
-        Proxy timeout (seconds)
-        <span className="settings-row-hint">
-          A turn in the coding agent pane that gets no response from the API in this time is sent
-          again after a short pause, and stopped with an error once three tries got none — instead
-          of retrying for minutes while the API is down. 0 waits as long as Claude Code retries;
-          the default is {DEFAULT_AGENT_FIRST_RESPONSE_SECONDS}. Applies to sessions started after
-          the change.
-        </span>
-      </span>
-      <input
-        type="number"
-        min={0}
-        aria-label="Proxy timeout in seconds"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => void commit()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
-        }}
-      />
-    </label>
   );
 }
 
@@ -352,7 +293,7 @@ export function DefaultModel({
   /** The models the sign-in offers — the account's, or the proxy's; null
       when not signed in or not known. */
   account?: AccountModel[] | null;
-  /** Who offers them, for the hint: "your Claude account" or "the proxy". */
+  /** Who offers them, for the hint: "your Claude account" or the server. */
   offeredBy?: string;
   refresh: () => Promise<void>;
   onError: (error: string | null) => void;
@@ -475,378 +416,4 @@ export function accountModelLabel(model: AccountModel, account: AccountModel[]):
   const row = (!model.description && account.find((m) => m.resolvedModel === model.value)) || model;
   const name = row.description.split(" · ")[0]?.trim() || row.displayName;
   return name && name !== model.value ? `${name} — ${model.value}` : model.value;
-}
-
-/** What "Check sign-in" found, in a sentence: first what the Claude Code
-    started under the account found, then what the CLI said. */
-export function signInCheckText(
-  login: ClaudeAuthInfo["login"],
-  models: AccountModel[],
-  error: string | null,
-  account: AccountProbe["account"] = null,
-): string {
-  if (account?.billing === "none") {
-    return "Not signed in — the Claude Code started under the account found no account, token or key. Sign in below.";
-  }
-  if (!login.loggedIn) return "Not signed in — the Claude CLI has no account. Sign in below.";
-  if (login.method === "api_key") return "Signed in with an API key, not a Claude account — sign in below.";
-  const who = login.email ? `Signed in as ${login.email}` : "Signed in to a Claude account";
-  if (error) return `${who}, but Claude Code could not list the account's models: ${error}`;
-  if (models.length === 0) return `${who}, but Claude Code listed no models for the account.`;
-  return `${who} — Claude Code started under the account and lists ${models.length} model${models.length === 1 ? "" : "s"}.`;
-}
-
-/**
- * The Claude account: who is signed in, or plainly that nobody is; the email
- * sign-in; "Check sign-in", which asks the CLI afresh and proves the account
- * by starting a Claude Code under it; sign out. Another account takes a
- * sign-out first.
- */
-export function ClaudeAccount({
-  info,
-  onChange,
-  refresh,
-  reloadModels,
-  onModels,
-}: {
-  info: ClaudeAuthInfo;
-  onChange: (info: ClaudeAuthInfo) => void;
-  refresh: () => Promise<void>;
-  /** Have "Default model" ask for the account's models again. */
-  reloadModels: () => void;
-  /** The account's models as "Check sign-in" just listed them; null for none. */
-  onModels: (models: AccountModel[] | null) => void;
-}) {
-  const [email, setEmail] = useState(info.login.email ?? "");
-  const [status, setStatus] = useState<string | null>(null);
-  const [check, setCheck] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const signIn = info.signIn;
-  const inProgress = signIn?.inProgress ?? false;
-  const signedIn = info.login.loggedIn && info.login.method !== "api_key";
-
-  // While the browser sign-in is under way, ask the server every couple of
-  // seconds whether it came back; once it has, the account's models are
-  // asked for again. The browser is the CLI's to open: the page it prints
-  // for a browser that did not open shows a code to paste into a terminal,
-  // which this page has no use for, so it opens nothing of its own.
-  useEffect(() => {
-    if (!inProgress) return;
-    let live = true;
-    const tick = async () => {
-      const result = await call<{ signIn: ClaudeSignIn | null; login: ClaudeAuthInfo["login"] }>("GET", "/api/claude/login");
-      if (!live || !result.ok) return;
-      const next = result.data.signIn;
-      if (next?.inProgress) {
-        onChange({ ...info, signIn: next, login: result.data.login });
-      } else {
-        await refresh();
-        if (next?.done) reloadModels();
-      }
-    };
-    const timer = setInterval(() => void tick(), signIn?.download ? 500 : 2000);
-    return () => {
-      live = false;
-      clearInterval(timer);
-    };
-  }, [inProgress, Boolean(signIn?.download)]);
-
-  const start = async () => {
-    setBusy(true);
-    setStatus(null);
-    setCheck(null);
-    const result = await call<{ signIn: ClaudeSignIn }>("POST", "/api/claude/login", { email: email.trim() });
-    setBusy(false);
-    if (!result.ok) return setStatus(result.error);
-    onChange({ ...info, signIn: result.data.signIn });
-  };
-  const cancel = async () => {
-    await call("DELETE", "/api/claude/login");
-    await refresh();
-  };
-  const signOut = async () => {
-    setBusy(true);
-    setStatus(null);
-    setCheck(null);
-    const result = await call("POST", "/api/claude/logout");
-    setBusy(false);
-    if (!result.ok) return setStatus(result.error);
-    await refresh();
-    setCheck("Signed out.");
-  };
-  const checkSignIn = async () => {
-    setBusy(true);
-    setStatus(null);
-    setCheck("Checking — asking the Claude CLI, then starting a Claude Code under the account…");
-    const result = await call<{
-      login: ClaudeAuthInfo["login"];
-      models: AccountModel[];
-      error: string | null;
-      /** Absent from a plugin host before it. */
-      account?: AccountProbe["account"];
-    }>("POST", "/api/claude/login/check");
-    setBusy(false);
-    if (!result.ok) {
-      setCheck(null);
-      return setStatus(result.error);
-    }
-    const { login, models, error, account = null } = result.data;
-    // A Claude Code that found no sign-in is the last word: the section
-    // says "Not signed in" and offers the sign-in, whatever the CLI said.
-    onChange({ ...info, login: account?.billing === "none" ? { loggedIn: false, method: "none", email: null } : login });
-    onModels(models.length > 0 ? models : null);
-    setCheck(signInCheckText(login, models, error, account));
-  };
-
-  const who = !info.login.loggedIn ? (
-    <>
-      <strong>Not signed in.</strong> Enter the email of your Claude account to sign in through the browser.
-    </>
-  ) : info.login.method === "api_key" ? (
-    <>
-      <strong>Signed in with an API key, not a Claude account</strong> — sessions in this mode set it aside, so sign in
-      below.
-    </>
-  ) : info.login.email ? (
-    <>
-      Signed in as <strong>{info.login.email}</strong>.
-    </>
-  ) : (
-    <>Signed in with a token Claude Code found in its environment.</>
-  );
-
-  return (
-    <div className="settings-row auth-section">
-      <span className="auth-title">Claude account</span>
-      {!info.cliAvailable && !info.canFetchClaude ? (
-        <p className="hint">Claude Code is not published for this platform — install the claude command, then come back here.</p>
-      ) : !info.cliAvailable ? (
-        <p className="hint">
-          Enter the email of your Claude account to sign in through the browser. Claude Code is not installed, so the app
-          downloads it first (about 90 MB, once).
-        </p>
-      ) : (
-        <p className="hint" role="status">
-          {who}
-        </p>
-      )}
-      {inProgress && signIn?.download ? (
-        <>
-          <p className="hint" role="status">
-            Downloading Claude Code — {downloadText(signIn.download)}…
-          </p>
-          <div className="auth-row">
-            <button className="secondary" onClick={() => void cancel()}>
-              Cancel
-            </button>
-          </div>
-        </>
-      ) : inProgress ? (
-        <>
-          <p className="hint" role="status">
-            Finish signing in in the browser window Claude Code opened — approve the sign-in there. This page updates by
-            itself once Claude Code has the account; nothing is pasted here.
-          </p>
-          <div className="auth-row">
-            <button className="secondary" onClick={() => void cancel()}>
-              Cancel
-            </button>
-          </div>
-        </>
-      ) : signedIn ? (
-        <div className="auth-row">
-          <button className="secondary" disabled={busy} onClick={() => void checkSignIn()}>
-            Check sign-in
-          </button>
-          <button className="secondary" disabled={busy} onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </div>
-      ) : (
-        (info.cliAvailable || info.canFetchClaude) && (
-          <div className="auth-row">
-            <input
-              aria-label="Claude account email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void start();
-              }}
-              placeholder="you@example.com"
-            />
-            <button className="secondary" disabled={busy || !email.trim()} onClick={() => void start()}>
-              Sign in
-            </button>
-            {info.cliAvailable && (
-              <button className="secondary" disabled={busy} onClick={() => void checkSignIn()}>
-                Check sign-in
-              </button>
-            )}
-          </div>
-        )
-      )}
-      {check && !inProgress && (
-        <p className="hint" role="status">
-          {check}
-        </p>
-      )}
-      {signIn?.error && !inProgress && <p className="error">{signIn.error}</p>}
-      {status && <p className="error">{status}</p>}
-    </div>
-  );
-}
-
-const MB = 1024 * 1024;
-
-/** "12 of 70 MB", or "12 MB" when the registry gave no size. */
-export function downloadText(d: { receivedBytes: number; totalBytes: number | null }): string {
-  const mb = (n: number) => Math.round(n / MB);
-  return d.totalBytes ? `${mb(d.receivedBytes)} of ${mb(d.totalBytes)} MB` : `${mb(d.receivedBytes)} MB`;
-}
-
-/** The API proxy: its url and token, what Claude Code's settings carry, a check. */
-function ClaudeProxy({
-  info,
-  refresh,
-  onError,
-  reloadModels,
-}: {
-  info: ClaudeAuthInfo;
-  refresh: () => Promise<void>;
-  onError: (error: string | null) => void;
-  /** Have "Default model" ask the proxy for its models again. */
-  reloadModels?: () => void;
-}) {
-  const { proxy } = info;
-  const [urlDraft, setUrlDraft] = useState(proxy.storedUrl ?? "");
-  const [token, setToken] = useState("");
-  const [status, setStatus] = useState<string | null>(null);
-  const [check, setCheck] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => setUrlDraft(proxy.storedUrl ?? ""), [proxy.storedUrl]);
-
-  const commitUrl = async () => {
-    const url = urlDraft.trim();
-    if (url === (proxy.storedUrl ?? "")) return;
-    setStatus(null);
-    onError(await patchClaudeSettings({ claudeProxyUrl: url || null }));
-    await refresh();
-  };
-  const saveToken = async () => {
-    if (!token.trim()) return;
-    setBusy(true);
-    setStatus(null);
-    const result = await call("POST", "/api/claude/token", { token: token.trim() });
-    setBusy(false);
-    if (!result.ok) return setStatus(result.error);
-    setToken("");
-    await refresh();
-  };
-  const removeToken = async () => {
-    setStatus(null);
-    const result = await call("DELETE", "/api/claude/token");
-    if (!result.ok) return setStatus(result.error);
-    await refresh();
-  };
-  const useDetected = async () => {
-    setBusy(true);
-    setStatus(null);
-    const result = await call("POST", "/api/claude/proxy/detect");
-    setBusy(false);
-    if (!result.ok) return setStatus(result.error);
-    await refresh();
-  };
-  const runCheck = async () => {
-    setBusy(true);
-    setCheck("Checking…");
-    const result = await call<{ url: string; result: string; detail: string }>("POST", "/api/claude/proxy/check", {
-      url: urlDraft.trim() || undefined,
-    });
-    setBusy(false);
-    setCheck(result.ok ? `${result.data.result === "ok" ? "OK" : result.data.result === "unauthorized" ? "Wrong token" : result.data.result === "unreachable" ? "Unreachable" : "Odd answer"} — ${result.data.detail}` : result.error);
-    // A proxy that answers lists its models: the menu follows.
-    if (result.ok && result.data.result === "ok") reloadModels?.();
-  };
-
-  const detected = proxy.detected;
-  const canUseDetected =
-    detected.url !== null && (detected.url !== proxy.storedUrl || (detected.hasToken && !proxy.storedToken));
-  const effectiveUrl = urlDraft.trim() || proxy.url;
-
-  return (
-    <div className="settings-row auth-section">
-      <span className="auth-title">API</span>
-      <div className="paste-token">
-        <div className="auth-row">
-          <input
-            aria-label="Claude API url"
-            className="paste-token-host"
-            value={urlDraft}
-            onChange={(e) => setUrlDraft(e.target.value)}
-            onBlur={() => void commitUrl()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-            }}
-            placeholder={detected.url ?? "http://localhost:6655/anthropic/"}
-          />
-          <button className="secondary" disabled={busy || !effectiveUrl} onClick={() => void runCheck()}>
-            Check connection
-          </button>
-        </div>
-        {detected.url && (
-          <span className="settings-row-hint">
-            Detected in {detected.urlSource}: <code>{detected.url}</code>
-            {detected.hasToken ? " with a token" : ", no token"}.
-            {canUseDetected && (
-              <>
-                {" "}
-                <button className="link" disabled={busy} onClick={() => void useDetected()}>
-                  Use detected
-                </button>
-              </>
-            )}
-          </span>
-        )}
-        {!proxy.storedUrl && !detected.url && (
-          <span className="settings-row-hint">
-            No proxy is set up anywhere yet — enter the address Claude Code should send its API calls to.
-          </span>
-        )}
-        <div className="auth-row">
-          <input
-            aria-label="Claude API token"
-            type="password"
-            autoComplete="off"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void saveToken();
-            }}
-            placeholder={proxy.storedToken ? "Replace the token" : "Proxy token"}
-          />
-          <button className="secondary" disabled={busy || !token.trim()} onClick={() => void saveToken()}>
-            Save token
-          </button>
-        </div>
-        <span className="hint">
-          {proxy.storedToken ? (
-            <>
-              A token is kept on this device, never shown.{" "}
-              <button className="link" onClick={() => void removeToken()}>
-                Remove
-              </button>
-            </>
-          ) : detected.hasToken ? (
-            <>Using the token from {detected.tokenSource} — not copied here until you save one or use the detected settings.</>
-          ) : (
-            <>No token: the proxy is called without one.</>
-          )}
-        </span>
-        {check && <p className="hint">{check}</p>}
-        {status && <p className="error">{status}</p>}
-      </div>
-    </div>
-  );
 }

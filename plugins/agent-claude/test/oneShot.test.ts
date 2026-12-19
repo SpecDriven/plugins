@@ -7,6 +7,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Options, SDKMessage, SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { setClaudeAvailability } from "../src/cli";
 import { createClaudeProvider, InputQueue } from "../src/provider";
 import type { QueryLike } from "../src/provider";
 import { DEFAULT_SETTINGS } from "../src/settings";
@@ -20,9 +21,12 @@ beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), "specdriven-claude-oneshot-"));
   process.env.CLAUDE_CONFIG_DIR = join(home, "claude");
   delete process.env.ANTHROPIC_BASE_URL;
+  // A Claude Code to run, so none is fetched for the turn.
+  setClaudeAvailability(() => true);
 });
 
 afterEach(async () => {
+  setClaudeAvailability(null);
   await rm(home, { recursive: true, force: true });
   if (realClaudeConfig === undefined) delete process.env.CLAUDE_CONFIG_DIR;
   else process.env.CLAUDE_CONFIG_DIR = realClaudeConfig;

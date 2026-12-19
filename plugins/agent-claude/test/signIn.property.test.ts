@@ -1,11 +1,11 @@
 // Property-based tests (Hegel) for how the app's Claude signs in
-// (specs/agents/claude.feature.md "Choose how Claude signs in", "API proxy
-// settings are filled in from Claude Code's settings", in the specs repo):
-// the proxy Claude Code's own settings name, the mode inferred from it, the
-// launch each mode gets, the plugin's settings patches, what
-// `claude auth status` says, the proxy check and the model lists either
-// sign-in offers. The routes, switching and plugin reloads as a sequence of
-// steps are in signInMachine.property.test.ts.
+// (specs/agents/claude.feature.md "Claude Code's API is set in Settings →
+// AI", in the specs repo): the proxy Claude Code's own settings name, the
+// launch a server picked in Settings → AI gets and the one Claude Code's own
+// sign-in gets, the plugin's settings patches, what `claude auth status`
+// says, the server check and the model lists either sign-in offers. The
+// routes and picks in Settings → AI as a sequence of steps are in
+// signInMachine.property.test.ts.
 
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -15,30 +15,24 @@ import * as hegel from "@hegeldev/hegel";
 import * as gs from "@hegeldev/hegel/generators";
 import { applyPluginPatch } from "@specdriven/app/src/plugins/host/pluginSettings";
 import {
-  ACCOUNT_SETTINGS,
-  LOGIN_SETS_ASIDE,
-  cancelLogin,
   checkProxy,
   claudeProcessEnv,
   detectClaudeProxy,
-  effectiveClaudeAuth,
+  isAnthropicApi,
   launchFor,
-  onSignInChange,
   parseLoginStatus,
-  resetLogin,
-  startLogin,
-  type EffectiveClaudeAuth,
+  type ClaudeServer,
 } from "../src/auth";
 import { accountModels, accountModelsOf, forgetAccountModels, modelFamily, type AccountProbe } from "../src/accountModels";
 import { fetchProxyModels, proxyModelsOf } from "../src/proxyModels";
 import {
   CLAUDE_EFFORTS,
-  DEFAULT_AGENT_FIRST_RESPONSE_SECONDS,
   claudeSettingsOf,
   claudeSettingsPatch,
   normalizeAgentFirstResponseSeconds,
   normalizeClaudeProxyUrl,
   normalizeDefaultModel,
+  oldProxyOf,
 } from "../src/settings";
 
 type Env = Record<string, string | undefined>;
@@ -110,10 +104,20 @@ const section = gs.record({
   defaultEffort: gs.oneOf<unknown>(gs.sampledFrom([...CLAUDE_EFFORTS]), jsonValue),
 });
 
+/** The variables that steer where Claude Code's calls go and on what model. */
+const API_VARS = [
+  "ANTHROPIC_BASE_URL",
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_MODEL",
+  "ANTHROPIC_DEFAULT_OPUS_MODEL",
+  "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY",
+];
+
 /** An environment with the variables the sign-in cares about, and others. */
 const environment = gs.composite<Env>((tc) => {
   const env: Env = {};
-  for (const name of [...LOGIN_SETS_ASIDE, "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_OAUTH_TOKEN"]) {
+  for (const name of [...API_VARS, "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_OAUTH_TOKEN"]) {
     const value = tc.draw(envValue);
     if (value !== undefined) env[name] = value;
   }
@@ -188,104 +192,60 @@ test(
   SLOW,
 );
 
-test(
-  "the effective sign-in: a stored mode wins, else a detected url means the proxy; the plugin's url and token win over detected ones",
-  () =>
-    hegel.testAsync(async (tc) => {
-      const env = { ...tc.draw(environment), CLAUDE_CONFIG_DIR: configDir };
-      const files = [tc.draw(settingsFile), tc.draw(settingsFile), tc.draw(settingsFile)];
-      await writeSettingsFiles(files);
-      const own = claudeSettingsOf(tc.draw(section));
-      const stored = tc.draw(gs.optional(gs.text({ minSize: 1, maxSize: 20 })));
-      const auth = await effectiveClaudeAuth(own, cwd, stored, env);
-      const detected = expectedDetection(env, files);
-
-      const mode = own.claudeAuth ?? (detected.url ? "proxy" : "login");
-      expect(auth.mode).toBe(mode);
-      expect(auth.inferred).toBe(own.claudeAuth === null);
-      expect(auth.storedUrl).toBe(own.claudeProxyUrl);
-      expect(auth.storedToken).toBe(stored !== null);
-      const url = own.claudeProxyUrl ?? detected.url;
-      expect(auth.proxy).toEqual(mode === "proxy" && url ? { url, token: stored ?? detected.token } : null);
-    }, FILES),
-  SLOW,
-);
-
 // --- the launch each sign-in gets ----------------------------------------------
 
-/** What the account sign-in sets aside: the proxy and keys, and the proxy's model names. */
-const SIGN_IN_VARS: readonly string[] = LOGIN_SETS_ASIDE;
 const NESTING_VARS = ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"];
 
-const detectedProxy = gs.record({
-  url: gs.optional(urlish),
-  urlSource: gs.optional(gs.text({ maxSize: 10 })),
-  token: gs.optional(gs.text({ maxSize: 10 })),
-  tokenSource: gs.optional(gs.text({ maxSize: 10 })),
-});
-
-/** A settled sign-in, built directly rather than detected. */
-const settled = (mode: "login" | "proxy" | null) =>
-  gs.composite<EffectiveClaudeAuth>((tc) => {
-    const m = mode ?? tc.draw(gs.sampledFrom(["login", "proxy"] as const));
-    const proxy = m === "proxy" ? tc.draw(gs.optional(gs.record({ url: gs.text({ minSize: 1, maxSize: 30 }), token: gs.optional(gs.text({ minSize: 1, maxSize: 20 })) }))) : null;
-    return {
-      mode: m,
-      inferred: tc.draw(gs.booleans()),
-      proxy,
-      detected: tc.draw(detectedProxy),
-      storedUrl: tc.draw(gs.optional(urlish)),
-      storedToken: tc.draw(gs.booleans()),
-    };
-  });
+/** A server as Settings → AI hands it over: a proxy, Anthropic's own API, or something odd. */
+const server = gs.record({
+  label: gs.text({ minSize: 1, maxSize: 20 }),
+  url: gs.oneOf(urlish, gs.sampledFrom(["https://api.anthropic.com", "https://API.anthropic.com/", "https://api.anthropic.com.evil.test"])),
+  token: gs.optional(gs.text({ minSize: 1, maxSize: 20 })),
+}) as unknown as gs.Generator<ClaudeServer>;
 
 test("every launch drops the markers that make a nested claude refuse to start, keeps every other variable, and leaves the app's environment alone", () =>
   hegel.test((tc) => {
     const env = tc.draw(environment);
     const before = { ...env };
-    const launch = launchFor(tc.draw(settled(null)), env);
+    const launch = launchFor(tc.draw(gs.optional(server)), tc.draw(gs.optional(urlish)), env);
     expect(env).toEqual(before);
     for (const name of NESTING_VARS) expect(launch.env).not.toHaveProperty(name);
     for (const [name, value] of Object.entries(env)) {
       if (NESTING_VARS.includes(name)) continue;
-      if (launch.mode === "login" && SIGN_IN_VARS.includes(name)) continue;
       expect(launch.env[name]).toBe(value);
     }
   }, PURE));
 
-test("the account sign-in sets every proxy, key and proxy model name aside, in the environment and through --settings", () =>
+test("with no server picked Claude Code is left to its own sign-in: nothing set aside, nothing added", () =>
   hegel.test((tc) => {
     const env = tc.draw(environment);
-    const launch = launchFor(tc.draw(settled("login")), env);
-    for (const name of SIGN_IN_VARS) expect(launch.env).not.toHaveProperty(name);
-    expect(launch.extraArgs).toEqual({ settings: ACCOUNT_SETTINGS });
-    expect(JSON.parse(ACCOUNT_SETTINGS)).toEqual({ env: Object.fromEntries(SIGN_IN_VARS.map((name) => [name, ""])) });
-    for (const name of ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL"]) {
-      expect(SIGN_IN_VARS).toContain(name);
-    }
-    expect(launch.apiBaseUrl).toBeUndefined();
+    const own = tc.draw(gs.optional(urlish));
+    const launch = launchFor(null, own, env);
+    expect(launch.server).toBeNull();
+    expect(launch.env).toEqual(claudeProcessEnv(env));
+    expect(launch.extraArgs).toEqual({});
+    expect(launch.apiBaseUrl).toBe(own ?? undefined);
   }, PURE));
 
-test("the proxy sign-in names its url through --settings, and its token with any API key cleared", () =>
+test("a server picked in Settings → AI is named through --settings, its key as an API key to Anthropic's API and a bearer token elsewhere, the other cleared", () =>
   hegel.test((tc) => {
     const env = tc.draw(environment);
-    const auth = tc.draw(settled("proxy"));
-    const launch = launchFor(auth, env);
-    expect(launch.mode).toBe("proxy");
+    const picked = tc.draw(server);
+    const launch = launchFor(picked, tc.draw(gs.optional(urlish)), env);
+    expect(launch.server).toEqual(picked);
     expect(launch.env).toEqual(claudeProcessEnv(env));
-    if (!auth.proxy) {
-      // No url anywhere: Claude Code is left to its own config.
-      expect(launch.extraArgs).toEqual({});
-      expect(launch.apiBaseUrl).toBeUndefined();
-      return;
-    }
-    expect(launch.apiBaseUrl).toBe(auth.proxy.url);
+    expect(launch.apiBaseUrl).toBe(picked.url);
     expect(Object.keys(launch.extraArgs)).toEqual(["settings"]);
+    const anthropic = isAnthropicApi(picked.url);
     expect(JSON.parse(launch.extraArgs.settings!)).toEqual({
-      env: auth.proxy.token
-        ? { ANTHROPIC_BASE_URL: auth.proxy.url, ANTHROPIC_AUTH_TOKEN: auth.proxy.token, ANTHROPIC_API_KEY: "" }
-        : { ANTHROPIC_BASE_URL: auth.proxy.url },
+      env: !picked.token
+        ? { ANTHROPIC_BASE_URL: picked.url }
+        : anthropic
+          ? { ANTHROPIC_BASE_URL: picked.url, ANTHROPIC_API_KEY: picked.token, ANTHROPIC_AUTH_TOKEN: "" }
+          : { ANTHROPIC_BASE_URL: picked.url, ANTHROPIC_AUTH_TOKEN: picked.token, ANTHROPIC_API_KEY: "" },
     });
+    // Only Anthropic's own host takes the key as one; a look-alike does not.
+    if (anthropic) expect(new URL(picked.url).hostname.toLowerCase()).toBe("api.anthropic.com");
   }, PURE));
 
 // --- the plugin's own settings --------------------------------------------------
@@ -310,14 +270,6 @@ test("putting back what GET /api/claude/settings answered changes nothing the pl
 
 /** One field of a PUT body: a valid value, a near miss, or something else entirely. */
 const field = {
-  claudeAuth: gs.oneOf<unknown>(authMode, gs.sampledFrom(["Login", "PROXY", "ldap", "", 1, true]), jsonValue),
-  claudeProxyUrl: gs.oneOf<unknown>(gs.just(null), urlish, jsonValue),
-  firstResponseSeconds: gs.oneOf<unknown>(
-    gs.integers({ minValue: -3, maxValue: 600 }),
-    gs.floats({ allowNan: true, allowInfinity: true }),
-    gs.just(DEFAULT_AGENT_FIRST_RESPONSE_SECONDS),
-    jsonValue,
-  ),
   defaultModel: gs.oneOf<unknown>(gs.just(null), gs.sampledFrom(["opus", " sonnet ", "claude-opus-4-5[1m]", "us.anthropic.claude-sonnet-4-5:0", "two words", ""]), gs.text({ maxSize: 20 }), jsonValue),
   defaultEffort: gs.oneOf<unknown>(gs.just(null), gs.sampledFrom([...CLAUDE_EFFORTS, "huge", "High"]), jsonValue),
 };
@@ -327,24 +279,6 @@ const FIELDS = Object.keys(field) as Field[];
 /** The value a field reads back as once accepted, or "refused". */
 function expectedField(name: Field, value: unknown): unknown {
   switch (name) {
-    case "claudeAuth":
-      return value === null || value === "login" || value === "proxy" ? value : "refused";
-    case "claudeProxyUrl": {
-      if (value === null) return null;
-      if (typeof value !== "string") return "refused";
-      const url = value.trim();
-      if (!url) return null;
-      try {
-        return ["http:", "https:"].includes(new URL(url).protocol) ? url : "refused";
-      } catch {
-        return "refused";
-      }
-    }
-    case "firstResponseSeconds":
-      // Whole seconds, rounded down — but a fraction of a second is one,
-      // never 0, which is "no limit".
-      if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "refused";
-      return value > 0 && value < 1 ? 1 : Math.floor(value);
     case "defaultModel": {
       if (value === null) return null;
       if (typeof value !== "string") return "refused";
@@ -376,20 +310,23 @@ test("a PUT body is taken whole or refused whole, and what it sets reads back as
     for (const name of FIELDS) {
       expect(read[name] as unknown).toEqual(name in expected ? expected[name] : untouched[name]);
     }
-    // The default wait is stored as no key at all.
-    if (read.firstResponseSeconds === DEFAULT_AGENT_FIRST_RESPONSE_SECONDS && "firstResponseSeconds" in expected) {
-      expect(after).not.toHaveProperty("agentFirstResponseSeconds");
-    }
+    // Nothing a PUT says moves the API calls or the wait: those are not this route's.
+    expect(read.firstResponseSeconds).toBe(untouched.firstResponseSeconds);
+    for (const name of ["claudeAuth", "claudeProxyUrl", "agentFirstResponseSeconds"]) expect(after[name]).toEqual(before[name]);
   }, PURE));
 
-test("switching between the account and the proxy keeps the proxy's url, the wait, the model and the effort", () =>
+test("a PUT that names only what is no longer the plugin's — the sign-in, the proxy, the wait — is refused", () =>
+  hegel.test((tc) => {
+    const body = { claudeAuth: tc.draw(authMode), claudeProxyUrl: tc.draw(urlish), firstResponseSeconds: tc.draw(gs.integers({ minValue: 0, maxValue: 60 })) };
+    expect(claudeSettingsPatch(body)).toEqual({ error: "defaultModel or defaultEffort is required" });
+  }, PURE));
+
+test("the proxy kept before 2.0.0 is the one only a stored proxy sign-in with an http(s) url names", () =>
   hegel.test((tc) => {
     const before = stored(tc.draw(section));
-    const parsed = claudeSettingsPatch({ claudeAuth: tc.draw(authMode) });
-    if ("error" in parsed) throw new Error(parsed.error);
-    const { claudeAuth: _was, ...kept } = claudeSettingsOf(before);
-    const { claudeAuth: _now, ...after } = claudeSettingsOf(applied(before, parsed.patch));
-    expect(after).toEqual(kept);
+    const url = oldProxyOf(before);
+    if (before.claudeAuth !== "proxy") expect(url).toBeNull();
+    else expect(url).toBe(normalizeClaudeProxyUrl(before.claudeProxyUrl));
   }, PURE));
 
 test("a normalized proxy url is always http or https, and normalizes to itself", () =>
@@ -408,7 +345,9 @@ test("a normalized default model normalizes to itself", () =>
 
 test("the first-response wait reads as whole seconds, never negative, and normalizes to itself", () =>
   hegel.test((tc) => {
-    const seconds = normalizeAgentFirstResponseSeconds(tc.draw(field.firstResponseSeconds));
+    const seconds = normalizeAgentFirstResponseSeconds(
+      tc.draw(gs.oneOf<unknown>(gs.integers({ minValue: -3, maxValue: 600 }), gs.floats({ allowNan: true, allowInfinity: true }), jsonValue)),
+    );
     expect(Number.isInteger(seconds) && seconds >= 0).toBe(true);
     expect(normalizeAgentFirstResponseSeconds(seconds)).toBe(seconds);
   }, PURE));
@@ -752,44 +691,5 @@ test(
 test("a positive first-response wait never reads back as no limit", () =>
   hegel.test((tc) => {
     const seconds = tc.draw(gs.floats({ minValue: 0, excludeMin: true, allowInfinity: false, allowNan: false }));
-    const parsed = claudeSettingsPatch({ firstResponseSeconds: seconds });
-    if ("error" in parsed) return;
-    expect(claudeSettingsOf(applied({}, parsed.patch)).firstResponseSeconds).toBeGreaterThan(0);
+    expect(normalizeAgentFirstResponseSeconds(seconds)).toBeGreaterThan(0);
   }, PURE));
-
-// specs/agents/claude.feature.md S11: "Claude Code is not set up" gives way
-// once the sign-in fetched it. A sign-in cancelled while Claude Code was
-// still downloading never said so when the download landed, though Claude
-// Code is there from then on (src/auth.ts LoginFlow.fetched).
-test(
-  "Claude Code fetched for a sign-in tells the app it is there, even when the sign-in was cancelled meanwhile",
-  () =>
-    hegel.testAsync(async (tc) => {
-      const cancelFirst = tc.draw(gs.booleans());
-      let land!: (path: string) => void;
-      const download = new Promise<string>((resolve) => (land = resolve));
-      let notices = 0;
-      const off = onSignInChange(() => notices++);
-      try {
-        await startLogin("ada@example.com", {
-          executable: () => null,
-          canFetchBinary: () => true,
-          fetchBinary: () => download,
-          // What becomes of the sign-in itself does not matter here.
-          spawn: (() => {
-            throw new Error("no CLI in this test");
-          }) as never,
-        });
-        if (cancelFirst) cancelLogin();
-        land("/fetched/claude");
-        await download;
-        await new Promise((r) => setTimeout(r, 0));
-        tc.note(`cancelled before the download landed: ${cancelFirst}`);
-        expect(notices).toBe(1);
-      } finally {
-        off();
-        resetLogin();
-      }
-    }, { testCases: 20 }),
-  SLOW,
-);

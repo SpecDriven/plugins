@@ -16,7 +16,7 @@ import type { ChatEvent, ChatSessionMeta, SlashCommandInfo } from "@specdriven/a
 import { createFeature, saveFeature } from "@specdriven/app/src/server/features";
 import { PROJECT_SETTINGS_FILE } from "@specdriven/app/src/server/members";
 import { pluginSection } from "@specdriven/app/src/plugins/host/pluginSettings";
-import { secretStore, setSecretBackend } from "@specdriven/app/src/server/secrets";
+import { setSecretBackend } from "@specdriven/app/src/server/secrets";
 import { readState, writeState } from "@specdriven/app/src/server/state";
 import { categoryId, contextUsageOf, contextWindowOf, tokensInWindow } from "../src/contextUsage";
 import { isUnsupportedRequest, mcpServersOf, signInPage } from "../src/mcpServers";
@@ -32,7 +32,7 @@ import {
   setQueryFactory,
 } from "../src/provider";
 import type { AccountInfoLike, QueryLike } from "../src/provider";
-import { ACCOUNT_SETTINGS } from "../src/auth";
+import { ai } from "@specdriven/app/src/plugins/host/ai";
 import { setClaudeAvailability } from "../src/cli";
 import type { AccountModel } from "../src/accountModels";
 import { AGENT_MODELS_FILE } from "../src/models";
@@ -40,7 +40,6 @@ import { DEFAULT_SETTINGS } from "../src/settings";
 import { mountPlugin, quietProfile } from "./app";
 
 /** The proxy token's store, as HostConfig.secrets("token") names it for this plugin. */
-const tokenStore = () => secretStore("agent-claude.token");
 let unmount: () => Promise<void> = async () => {};
 
 /** A stand-in for the SDK's Query: the test pushes Claude's messages in and
@@ -846,7 +845,7 @@ test("the pane is gated by the Settings switch and the CLI on PATH", async () =>
   setClaudeAvailability(() => false);
   const noCli = await api("/api/agent/chat", "POST", { name: "chat", agent: "claude" });
   expect(noCli.status).toBe(502);
-  expect((await noCli.json()).error).toContain("Claude Code is not set up");
+  expect((await noCli.json()).error).toContain("Claude Code is not installed");
   expect(await claudeAvailable()).toBe(false);
   expect(fakes).toHaveLength(0);
 });
@@ -1300,7 +1299,7 @@ test("a Claude turn whose request the proxy leaves unanswered is sent again, thr
   const failed = await until(() => snapshot(id), (s) => notes(s, "error").length > 0);
   expect(notes(failed, "error")).toEqual([
     "No response from the API at http://127.0.0.1:9 within 0s, after 3 tries — is the proxy running? " +
-      "The turn was stopped; send it again once the proxy is up. (Settings → Claude sets this wait.)",
+      "The turn was stopped; send it again once the proxy is up.",
   ]);
   expect(failed.events.some((e) => e.kind === "result")).toBe(false);
   fake.emit(stoppedTurn());
@@ -1427,21 +1426,14 @@ test("a Claude turn without a proxy, or with no limit set, has no wait", async (
   expect(unlimited.fake.interrupts).toBe(0);
 });
 
-test("the first-response wait is a setting, 15 seconds unless changed", async () => {
+test("the first-response wait is 15 seconds, or what was kept before 2.0.0; nothing sets it now", async () => {
   const read = async () => ((await (await api("/api/claude/settings")).json()) as { firstResponseSeconds: number });
-  const stored = async () => pluginSection((await readState(root)) as Record<string, unknown>, "agent-claude").agentFirstResponseSeconds;
   expect((await read()).firstResponseSeconds).toBe(15);
-  const off = await api("/api/claude/settings", "PUT", { firstResponseSeconds: 0 });
-  expect(off.status).toBe(200);
+  await writeState({ dataRepo: data, pluginSettings: { "agent-claude": { adopted: true, agentFirstResponseSeconds: 0 } }, ...quietProfile(data) }, root);
   expect((await read()).firstResponseSeconds).toBe(0);
-  expect(await stored()).toBe(0);
-  await api("/api/claude/settings", "PUT", { firstResponseSeconds: 30.7 });
-  expect((await read()).firstResponseSeconds).toBe(30);
-  // The default is stored as no key at all.
-  await api("/api/claude/settings", "PUT", { firstResponseSeconds: 15 });
-  expect(await stored()).toBeUndefined();
-  const bad = await api("/api/claude/settings", "PUT", { firstResponseSeconds: -1 });
-  expect(bad.status).toBe(400);
+  const refused = await api("/api/claude/settings", "PUT", { firstResponseSeconds: 30 });
+  expect(refused.status).toBe(400);
+  expect((await read()).firstResponseSeconds).toBe(0);
 });
 
 test("a new session starts on the default model Settings names while the list holds it, else the first listed, else Claude Code's own", async () => {
@@ -1519,7 +1511,7 @@ test.if(appHasComposerBar)("the pane switches a running Claude's model and effor
   await api(`/api/agent/chat/${id}/effort`, "PUT", { effort: null });
   expect(fake.models).toEqual(["haiku", undefined]);
   expect(fake.flags.at(-1)).toEqual({ effortLevel: null });
-  expect((await readState(root)).pluginSettings?.["agent-claude"]).toEqual({ adopted: true });
+  expect((await readState(root)).pluginSettings?.["agent-claude"]).toEqual({ adopted: true, proxyHandedOver: true });
 });
 
 test.if(appHasComposerBar)("the pane's choices are the models the sign-in offers, else Claude Code's aliases, narrowed to the data repo's list", async () => {
@@ -1615,33 +1607,45 @@ test.if("setChatModel" in engine && typeof registry.changed === "function")("a s
   expect(next!.options).toMatchObject({ model: "haiku", effort: "xhigh" });
 });
 
-test("the sign-in Settings chose reaches Claude as a --settings override (src/auth.ts)", async () => {
-  // The proxy: the plugin's url and token, over whatever Claude Code's files say.
-  const choose = (section: Record<string, unknown>) =>
-    writeState({ dataRepo: data, pluginSettings: { "agent-claude": { adopted: true, ...section } }, ...quietProfile(data) }, root);
-  await choose({ claudeAuth: "proxy", claudeProxyUrl: "http://proxy.test:9/" });
-  await tokenStore().save({ token: "app-token" });
+test("the server Settings → AI picks for Claude Code reaches Claude as a --settings override (src/auth.ts)", async () => {
+  // A proxy picked for Claude Code: its address and key, over whatever Claude Code's files say.
+  const proxy = await ai.endpoints.save({ kind: "anthropic", baseUrl: "http://proxy.test:9/", model: "claude-sonnet-4-5", key: "app-token" });
+  await ai.configure({ uses: { "agent-claude.api": { connection: proxy } } });
   fakeAccount = { apiProvider: "firstParty" };
   const proxied = await api("/api/agent/chat", "POST", { name: "proxied" });
   expect(proxied.status).toBe(200);
-  const proxy = fakes.at(-1)!.options;
-  expect(JSON.parse(proxy.extraArgs!.settings!)).toEqual({
-    env: { ANTHROPIC_BASE_URL: "http://proxy.test:9/", ANTHROPIC_AUTH_TOKEN: "app-token", ANTHROPIC_API_KEY: "" },
+  const viaProxy = fakes.at(-1)!.options;
+  expect(JSON.parse(viaProxy.extraArgs!.settings!)).toEqual({
+    env: { ANTHROPIC_BASE_URL: "http://proxy.test:9", ANTHROPIC_AUTH_TOKEN: "app-token", ANTHROPIC_API_KEY: "" },
   });
-  expect(proxy.env?.CLAUDECODE).toBeUndefined();
+  expect(viaProxy.env?.CLAUDECODE).toBeUndefined();
   const meta = (await proxied.json()) as ChatSessionMeta;
   fakes.at(-1)!.emit(init());
   const ready = await untilStatus(meta.id, "idle");
-  // The chip names the proxy the app chose, not one from a settings file.
+  // The chip names the server Settings → AI picked, not one from a settings file.
   expect(ready.meta.account?.label).toBe("API:proxy.test");
 
-  // The account: the proxy is set aside, so Claude Code's own login answers.
-  await choose({ claudeAuth: "login" });
-  const account = await api("/api/agent/chat", "POST", { name: "account" });
-  expect(account.status).toBe(200);
-  const login = fakes.at(-1)!.options;
-  expect(JSON.parse(login.extraArgs!.settings!)).toEqual(JSON.parse(ACCOUNT_SETTINGS));
-  expect(login.env?.ANTHROPIC_BASE_URL).toBeUndefined();
+  // Anthropic's own API takes the key as an API key, the bearer token cleared.
+  const anthropic = await ai.endpoints.save({ kind: "anthropic", baseUrl: "", model: "claude-opus-5-5", key: "sk-ant-key" });
+  await ai.configure({ uses: { "agent-claude.api": { connection: anthropic } } });
+  expect((await api("/api/agent/chat", "POST", { name: "anthropic" })).status).toBe(200);
+  expect(JSON.parse(fakes.at(-1)!.options.extraArgs!.settings!)).toEqual({
+    env: { ANTHROPIC_BASE_URL: "https://api.anthropic.com", ANTHROPIC_API_KEY: "sk-ant-key", ANTHROPIC_AUTH_TOKEN: "" },
+  });
+
+  // Nothing picked: Claude Code's own sign-in, with nothing set aside or added.
+  await ai.configure({ uses: { "agent-claude.api": null } });
+  const own = await api("/api/agent/chat", "POST", { name: "own" });
+  expect(own.status).toBe(200);
+  expect(fakes.at(-1)!.options.extraArgs).toBeUndefined();
+
+  // A pick that speaks no Anthropic API starts no Claude, and says why.
+  const lm = await ai.endpoints.save({ kind: "openai", baseUrl: "http://localhost:1234/v1", model: "qwen3" });
+  await ai.configure({ uses: { "agent-claude.api": { connection: lm } } });
+  const refused = await api("/api/agent/chat", "POST", { name: "refused" });
+  expect(refused.status).not.toBe(200);
+  expect(JSON.stringify(await refused.json())).toContain("is no Anthropic API server — pick another model for Claude Code in Settings → AI");
+  for (const connection of [proxy, anthropic, lm]) await ai.endpoints.remove(connection);
 });
 
 test("mcpServerConfigs keys the SDK's stdio configs by server name", () => {
@@ -1822,27 +1826,31 @@ test.if("refreshChatContext" in engine)("a Claude Code that cannot count its con
 // agent spends an account or the API": the chip before any session.
 import { describeSignIn } from "../src/provider";
 
-test("describeSignIn says API through the proxy, or the Claude account and whether it is signed in", () => {
-  expect(describeSignIn({ mode: "proxy", proxyUrl: "http://localhost:6655/anthropic/", login: null })).toEqual({
+test("describeSignIn says API through the server Settings → AI picked or Claude Code's settings name, or the Claude account and whether it is signed in", () => {
+  const server = (url: string) => describeSignIn({ server: { label: "Proxy", url }, ownBaseUrl: null, login: null });
+  expect(server("http://localhost:6655/anthropic")).toEqual({
     billing: "api",
     label: "API:PROXY",
-    detail: "API calls go to localhost:6655",
+    detail: "API calls go to localhost:6655 (Proxy, Settings → AI)",
   });
-  expect(describeSignIn({ mode: "proxy", proxyUrl: "https://gw.example.com/v1", login: null })).toMatchObject({
+  expect(server("https://gw.example.com/v1")).toMatchObject({ billing: "api", label: "API:gw.example.com" });
+  expect(describeSignIn({ server: null, ownBaseUrl: "http://127.0.0.1:4000", login: null })).toEqual({
     billing: "api",
-    label: "API:gw.example.com",
+    label: "API:PROXY",
+    detail: "API calls go to 127.0.0.1:4000 (Claude Code's own settings)",
   });
-  expect(describeSignIn({ mode: "proxy", proxyUrl: null, login: null })).toMatchObject({ billing: "api", label: "API" });
   const login = (loggedIn: boolean, method: string, email: string | null) =>
-    describeSignIn({ mode: "login", proxyUrl: null, login: { loggedIn, method, email } });
+    describeSignIn({ server: null, ownBaseUrl: null, login: { loggedIn, method, email } });
   expect(login(true, "claude.ai", "a@b.c")).toEqual({ billing: "plan", label: "Claude account", detail: "Claude account · a@b.c" });
   expect(login(true, "oauth_token", null)).toMatchObject({ billing: "plan", label: "Claude plan" });
   expect(login(false, "none", null)).toMatchObject({ billing: "none", label: "Not logged in" });
   expect(login(false, "missing", null).billing).toBe("none");
+  expect(login(true, "api_key", null)).toMatchObject({ billing: "api", label: "API billing" });
+  expect(login(false, "none", null).detail).toContain("Settings → AI");
 });
 
 test("the pane's choices carry the sign-in a new session would start under, when the host says", async () => {
-  const signIn = async () => describeSignIn({ mode: "proxy", proxyUrl: "http://127.0.0.1:4000", login: null });
+  const signIn = async () => describeSignIn({ server: { label: "Proxy", url: "http://127.0.0.1:4000" }, ownBaseUrl: null, login: null });
   const choices = (await createClaudeProvider({ signIn }).choices({ dataRepo: null })) as import("../src/paneContract").AgentChoices; expect(choices.account).toMatchObject({ billing: "api" });
   expect("account" in (await createClaudeProvider().choices({ dataRepo: null }))).toBe(false);
   // A sign-in that cannot be read leaves the menus as they are.

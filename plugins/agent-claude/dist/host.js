@@ -34349,7 +34349,6 @@ var writeTextFile = m.writeTextFile;
 var zipEntries = m.zipEntries;
 
 // plugins/agent-claude/src/auth.ts
-import { spawn as nodeSpawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
 import { join as join2 } from "node:path";
@@ -34420,9 +34419,6 @@ function canFetchBinary() {
 }
 var pending = null;
 var progress = null;
-function binaryDownload() {
-  return progress ? { ...progress } : null;
-}
 function fetchBinary(deps = {}) {
   pending ??= download(deps).finally(() => {
     pending = null;
@@ -34514,130 +34510,36 @@ function claudeExecutable() {
   return which(CLAUDE_BIN) ?? installedBinary();
 }
 function claudeAvailable() {
-  return claudeExecutable() !== null;
+  if (probe)
+    return probe();
+  return claudeExecutable() !== null || canFetchBinary();
 }
-
-// plugins/agent-claude/src/settings.ts
-var CLAUDE_LEGACY_KEYS = ["claudeAuth", "claudeProxyUrl", "agentFirstResponseSeconds"];
-var ADOPTED_KEY = "adopted";
-var CLAUDE_AUTH_MODES = ["login", "proxy"];
-var DEFAULT_AGENT_FIRST_RESPONSE_SECONDS = 15;
-var CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
-function normalizeDefaultEffort(value) {
-  return CLAUDE_EFFORTS.includes(value) ? value : null;
-}
-var DEFAULT_SETTINGS = {
-  claudeAuth: null,
-  claudeProxyUrl: null,
-  firstResponseSeconds: DEFAULT_AGENT_FIRST_RESPONSE_SECONDS,
-  defaultModel: null,
-  defaultEffort: null
-};
-var CLAUDE_MODEL_ALIASES = ["opus", "sonnet", "haiku", "opusplan"];
-var MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]{0,199}$/;
-function normalizeClaudeAuth(value) {
-  return CLAUDE_AUTH_MODES.includes(value) ? value : null;
-}
-function normalizeClaudeProxyUrl(value) {
-  if (typeof value !== "string")
-    return null;
-  const url = value.trim();
-  if (!url)
-    return null;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:" ? url : null;
-  } catch {
-    return null;
-  }
-}
-function wholeSeconds(n) {
-  return n > 0 && n < 1 ? 1 : Math.floor(n);
-}
-function normalizeAgentFirstResponseSeconds(value) {
-  const n = typeof value === "number" ? value : Number.NaN;
-  if (!Number.isFinite(n) || n < 0)
-    return DEFAULT_AGENT_FIRST_RESPONSE_SECONDS;
-  return wholeSeconds(n);
-}
-function normalizeDefaultModel(value) {
-  if (typeof value !== "string")
-    return null;
-  const model = value.trim();
-  return MODEL_ID.test(model) ? model : null;
-}
-function claudeSettingsOf(section) {
-  return {
-    claudeAuth: normalizeClaudeAuth(section.claudeAuth),
-    claudeProxyUrl: normalizeClaudeProxyUrl(section.claudeProxyUrl),
-    firstResponseSeconds: normalizeAgentFirstResponseSeconds(section.agentFirstResponseSeconds),
-    defaultModel: normalizeDefaultModel(section.defaultModel),
-    defaultEffort: normalizeDefaultEffort(section.defaultEffort)
+var fetchedListeners = new Set;
+function onClaudeFetched(fn) {
+  fetchedListeners.add(fn);
+  return () => {
+    fetchedListeners.delete(fn);
   };
 }
-function claudeSettingsPatch(body) {
-  if (!body || typeof body !== "object" || Array.isArray(body))
-    return { error: "a settings object is required" };
-  const b = body;
-  const patch = {};
-  if (b.claudeAuth !== undefined) {
-    if (b.claudeAuth === null)
-      patch.claudeAuth = null;
-    else {
-      const mode = normalizeClaudeAuth(b.claudeAuth);
-      if (!mode)
-        return { error: "claudeAuth must be login, proxy or null" };
-      patch.claudeAuth = mode;
+async function ensureClaude(fetch2 = fetchBinary) {
+  const found = claudeExecutable();
+  if (found)
+    return found;
+  if (probe)
+    throw new Error("Claude Code is not installed");
+  const fetched = await fetch2();
+  for (const fn of [...fetchedListeners]) {
+    try {
+      fn();
+    } catch (e) {
+      console.error(`[agent-claude] fetched listener: ${e.message}`);
     }
   }
-  if (b.claudeProxyUrl !== undefined) {
-    if (b.claudeProxyUrl !== null && typeof b.claudeProxyUrl !== "string") {
-      return { error: "claudeProxyUrl must be a string or null" };
-    }
-    const url = (b.claudeProxyUrl ?? "").trim();
-    if (url && !normalizeClaudeProxyUrl(url))
-      return { error: "claudeProxyUrl must be an http:// or https:// url" };
-    patch.claudeProxyUrl = url || null;
-  }
-  if (b.firstResponseSeconds !== undefined) {
-    const n = b.firstResponseSeconds;
-    if (typeof n !== "number" || !Number.isFinite(n) || n < 0) {
-      return { error: "firstResponseSeconds must be a number >= 0" };
-    }
-    const seconds = wholeSeconds(n);
-    patch.agentFirstResponseSeconds = seconds === DEFAULT_AGENT_FIRST_RESPONSE_SECONDS ? null : seconds;
-  }
-  if (b.defaultModel !== undefined) {
-    if (b.defaultModel !== null && typeof b.defaultModel !== "string") {
-      return { error: "defaultModel must be a string or null" };
-    }
-    const model = (b.defaultModel ?? "").trim();
-    if (model && !normalizeDefaultModel(model))
-      return { error: "Enter a model alias such as sonnet, or a model id, with no spaces" };
-    patch.defaultModel = model || null;
-  }
-  if (b.defaultEffort !== undefined) {
-    if (b.defaultEffort !== null && !normalizeDefaultEffort(b.defaultEffort)) {
-      return { error: `defaultEffort must be one of ${CLAUDE_EFFORTS.join(", ")}, or null` };
-    }
-    patch.defaultEffort = b.defaultEffort;
-  }
-  if (Object.keys(patch).length === 0) {
-    return { error: "claudeAuth, claudeProxyUrl, firstResponseSeconds, defaultModel or defaultEffort is required" };
-  }
-  return { patch };
+  return fetched;
 }
 
 // plugins/agent-claude/src/auth.ts
 var log = getLogger("agent-claude");
-
-class ClaudeAuthError extends Error {
-  status;
-  constructor(message, status) {
-    super(message);
-    this.status = status;
-  }
-}
 function claudeConfigDir(env = process.env) {
   return env.CLAUDE_CONFIG_DIR || join2(homedir2(), ".claude");
 }
@@ -34677,58 +34579,23 @@ function claudeProcessEnv(env = process.env) {
   delete copy.CLAUDE_CODE_ENTRYPOINT;
   return copy;
 }
-async function effectiveClaudeAuth(own, cwd, storedToken, env = process.env) {
-  const detected = await detectClaudeProxy(cwd, env);
-  const chosen = normalizeClaudeAuth(own.claudeAuth);
-  const mode = chosen ?? (detected.url ? "proxy" : "login");
-  const storedUrl = normalizeClaudeProxyUrl(own.claudeProxyUrl);
-  const url = storedUrl ?? detected.url;
-  const token = storedToken ?? detected.token;
-  return {
-    mode,
-    inferred: chosen === null,
-    proxy: mode === "proxy" && url ? { url, token } : null,
-    detected,
-    storedUrl,
-    storedToken: storedToken !== null
-  };
+function isAnthropicApi(url) {
+  try {
+    return new URL(url).hostname.toLowerCase() === "api.anthropic.com";
+  } catch {
+    return false;
+  }
 }
-var LOGIN_SETS_ASIDE = [
-  "ANTHROPIC_BASE_URL",
-  "ANTHROPIC_AUTH_TOKEN",
-  "ANTHROPIC_API_KEY",
-  "ANTHROPIC_MODEL",
-  "ANTHROPIC_SMALL_FAST_MODEL",
-  "ANTHROPIC_DEFAULT_MODEL",
-  "ANTHROPIC_DEFAULT_OPUS_MODEL",
-  "ANTHROPIC_DEFAULT_SONNET_MODEL",
-  "ANTHROPIC_DEFAULT_HAIKU_MODEL",
-  "ANTHROPIC_DEFAULT_OPUS_MODEL_NAME",
-  "ANTHROPIC_DEFAULT_SONNET_MODEL_NAME",
-  "ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME",
-  "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY"
-];
-var ACCOUNT_SETTINGS = JSON.stringify({ env: Object.fromEntries(LOGIN_SETS_ASIDE.map((name) => [name, ""])) });
-function launchFor(auth, env = process.env) {
+function launchFor(server, ownBaseUrl = null, env = process.env) {
   const processEnv = claudeProcessEnv(env);
-  if (auth.mode === "login") {
-    for (const name of LOGIN_SETS_ASIDE)
-      delete processEnv[name];
-    return { mode: "login", env: processEnv, extraArgs: { settings: ACCOUNT_SETTINGS }, apiBaseUrl: undefined };
-  }
-  if (!auth.proxy) {
-    return { mode: "proxy", env: processEnv, extraArgs: {}, apiBaseUrl: undefined };
-  }
-  const settings = {
-    env: {
-      ANTHROPIC_BASE_URL: auth.proxy.url,
-      ...auth.proxy.token ? { ANTHROPIC_AUTH_TOKEN: auth.proxy.token, ANTHROPIC_API_KEY: "" } : {}
-    }
-  };
-  return { mode: "proxy", env: processEnv, extraArgs: { settings: JSON.stringify(settings) }, apiBaseUrl: auth.proxy.url };
+  if (!server)
+    return { server: null, env: processEnv, extraArgs: {}, apiBaseUrl: ownBaseUrl ?? undefined };
+  const credential = !server.token ? {} : isAnthropicApi(server.url) ? { ANTHROPIC_API_KEY: server.token, ANTHROPIC_AUTH_TOKEN: "" } : { ANTHROPIC_AUTH_TOKEN: server.token, ANTHROPIC_API_KEY: "" };
+  const settings = { env: { ANTHROPIC_BASE_URL: server.url, ...credential } };
+  return { server, env: processEnv, extraArgs: { settings: JSON.stringify(settings) }, apiBaseUrl: server.url };
 }
-async function claudeLaunch(own, cwd, storedToken, env = process.env) {
-  return launchFor(await effectiveClaudeAuth(own, cwd, storedToken, env), env);
+async function claudeLaunch(server, cwd, env = process.env) {
+  return launchFor(server, server ? null : (await detectClaudeProxy(cwd, env)).url, env);
 }
 function parseLoginStatus(stdout) {
   try {
@@ -34748,10 +34615,7 @@ async function loginStatus(runner = run) {
   const claude = claudeExecutable();
   if (!claude)
     return { loggedIn: false, method: "missing", email: null };
-  const env = claudeProcessEnv();
-  for (const name of LOGIN_SETS_ASIDE)
-    delete env[name];
-  const result = await runner(claude, ["--settings", ACCOUNT_SETTINGS, "auth", "status", "--json"], { env });
+  const result = await runner(claude, ["auth", "status", "--json"], { env: claudeProcessEnv() });
   if (result.exitCode !== 0 && !result.stdout.trim()) {
     log.warn("claude auth status gave no answer", { claude, exit: result.exitCode, stderr: result.stderr.trim().slice(-300) });
     return { loggedIn: false, method: "unknown", email: null };
@@ -34759,199 +34623,6 @@ async function loginStatus(runner = run) {
   const status = parseLoginStatus(result.stdout);
   log.debug("claude auth status", { claude, exit: result.exitCode, loggedIn: status.loggedIn, method: status.method });
   return status;
-}
-var flow = null;
-var signInListeners = new Set;
-function onSignInChange(fn) {
-  signInListeners.add(fn);
-  return () => {
-    signInListeners.delete(fn);
-  };
-}
-function signInChanged() {
-  for (const fn of [...signInListeners]) {
-    try {
-      fn();
-    } catch (e) {
-      console.error(`[agent-claude] sign-in listener: ${e.message}`);
-    }
-  }
-}
-var LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
-var LOGIN_POLL_MS = 2000;
-var URL_WAIT_MS = 1500;
-var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-function publicState(f) {
-  const download = f.downloading && f.inProgress ? binaryDownload() ?? { receivedBytes: 0, totalBytes: null } : null;
-  return {
-    inProgress: f.inProgress,
-    email: f.email,
-    url: f.url,
-    download,
-    done: f.done,
-    error: f.error
-  };
-}
-function loginState() {
-  return flow ? publicState(flow) : null;
-}
-var CANCELLED = "Sign-in cancelled";
-function finish(f, error) {
-  if (!f.inProgress)
-    return;
-  f.inProgress = false;
-  f.done = error === null;
-  f.error = error;
-  if (error === null)
-    log.info("sign-in done", { email: f.email });
-  else if (error === CANCELLED)
-    log.info("sign-in cancelled", { email: f.email });
-  else
-    log.warn("sign-in ended without a login", { email: f.email, error, output: f.output.slice(-3).join(" | ") });
-  if (f.timer)
-    clearTimeout(f.timer);
-  if (f.poll)
-    clearTimeout(f.poll);
-  f.timer = null;
-  f.poll = null;
-  const child = f.child;
-  f.child = null;
-  if (child && child.exitCode === null)
-    child.kill();
-  for (const wake of f.urlWaiters.splice(0))
-    wake();
-  if (error === null || f.fetched)
-    signInChanged();
-}
-async function startLogin(email, deps = {}) {
-  const address = email.trim();
-  if (!EMAIL.test(address))
-    throw new ClaudeAuthError("Enter the email of your Claude account", 400);
-  if (flow?.inProgress)
-    throw new ClaudeAuthError("A sign-in is already in progress", 409);
-  const claude = (deps.executable ?? claudeExecutable)();
-  if (!claude && !(deps.canFetchBinary ?? canFetchBinary)()) {
-    throw new ClaudeAuthError("Claude Code is not published for this platform — install the claude command, then sign in", 502);
-  }
-  const f = {
-    inProgress: true,
-    email: address,
-    url: null,
-    downloading: !claude,
-    fetched: false,
-    done: false,
-    error: null,
-    child: null,
-    output: [],
-    timer: null,
-    poll: null,
-    urlWaiters: []
-  };
-  flow = f;
-  log.info("sign-in started", { email: address, claude: claude ?? "(fetching Claude Code first)" });
-  if (claude)
-    return launchLogin(f, claude, deps);
-  (deps.fetchBinary ?? fetchBinary)().then((fetched) => {
-    log.info("Claude Code fetched for the sign-in", { claude: fetched, stillWanted: f.inProgress });
-    f.downloading = false;
-    f.fetched = true;
-    if (!f.inProgress)
-      return signInChanged();
-    launchLogin(f, fetched, deps);
-  }, (e) => finish(f, e.message));
-  return publicState(f);
-}
-async function launchLogin(f, claude, deps) {
-  const address = f.email;
-  const status = deps.status ?? (() => loginStatus());
-  let child;
-  try {
-    child = (deps.spawn ?? nodeSpawn)(claude, ["auth", "login", "--email", address], {
-      env: claudeProcessEnv(),
-      stdio: ["pipe", "pipe", "pipe"]
-    });
-  } catch (e) {
-    finish(f, `Could not start the Claude CLI: ${e.message}`);
-    return publicState(f);
-  }
-  f.child = child;
-  log.info("sign-in CLI started", { claude, pid: child.pid ?? "?", args: "auth login --email …" });
-  const onData = (stream) => (data) => {
-    const text = String(data);
-    const lines = text.split(`
-`).map((l) => l.trim()).filter(Boolean);
-    f.output = [...f.output, ...lines].slice(-20);
-    for (const line of lines)
-      log.debug("sign-in CLI output", { stream, line });
-    if (!f.url) {
-      const match = /https:\/\/[^\s'"<>)\]]+/.exec(text);
-      if (match) {
-        f.url = match[0].replace(/[.,;]+$/, "");
-        log.info("sign-in page printed", { url: f.url });
-        for (const wake of f.urlWaiters.splice(0))
-          wake();
-      }
-    }
-  };
-  child.stdout?.on("data", onData("stdout"));
-  child.stderr?.on("data", onData("stderr"));
-  child.on("error", (e) => {
-    log.warn("sign-in CLI failed to start", { claude, error: e.message });
-    finish(f, `Could not start the Claude CLI: ${e.message}`);
-  });
-  child.on("exit", (code, signal) => {
-    log.info("sign-in CLI exited", { exit: code ?? signal ?? "?", lastOutput: f.output.slice(-2).join(" | ") });
-    if (!f.inProgress)
-      return;
-    status().then((s) => {
-      if (!f.inProgress)
-        return;
-      if (s.loggedIn)
-        finish(f, null);
-      else
-        finish(f, `Sign-in ended without a login (exit ${code ?? "?"})${f.output.length ? `: ${f.output.slice(-2).join(" ")}` : ""}`);
-    }, (e) => finish(f, `Sign-in ended, but asking who is signed in failed: ${e.message}`));
-  });
-  const pollMs = deps.pollMs ?? LOGIN_POLL_MS;
-  const check = async () => {
-    if (!f.inProgress)
-      return;
-    try {
-      if ((await status()).loggedIn)
-        return finish(f, null);
-    } catch (e) {
-      log.debug("sign-in poll could not ask who is signed in", { error: e.message });
-    }
-    if (f.inProgress)
-      f.poll = setTimeout(() => void check(), pollMs);
-  };
-  f.poll = setTimeout(() => void check(), pollMs);
-  f.timer = setTimeout(() => finish(f, "Sign-in timed out — try again"), deps.timeoutMs ?? LOGIN_TIMEOUT_MS);
-  await new Promise((resolve) => {
-    if (f.url || !f.inProgress)
-      return resolve();
-    f.urlWaiters.push(resolve);
-    setTimeout(resolve, deps.urlWaitMs ?? URL_WAIT_MS);
-  });
-  return publicState(f);
-}
-function cancelLogin() {
-  if (flow?.inProgress)
-    finish(flow, CANCELLED);
-  return loginState();
-}
-async function logout(runner = run) {
-  cancelLogin();
-  const claude = claudeExecutable();
-  if (!claude)
-    throw new ClaudeAuthError("Claude Code is not set up on this machine", 502);
-  const result = await runner(claude, ["auth", "logout"], { env: claudeProcessEnv() });
-  if (result.exitCode !== 0) {
-    log.warn("sign-out failed", { claude, exit: result.exitCode, stderr: result.stderr.trim().slice(-300) });
-    throw new ClaudeAuthError(`Could not sign out: ${result.stderr.trim() || result.stdout.trim() || `exit ${result.exitCode}`}`, 502);
-  }
-  log.info("signed out", { claude });
-  signInChanged();
 }
 var SENDABLE_TOKEN = /^[\x21-\x7e]+$/;
 var UNSENDABLE_TOKEN = "The proxy token has characters a request cannot carry — a space, a line break or a letter outside ASCII";
@@ -34984,6 +34655,186 @@ async function checkProxy(url, token, fetchFn = fetch, timeoutMs = 5000) {
     const message = e.name === "TimeoutError" ? "no answer in time" : withoutToken(e.message, token);
     return { result: "unreachable", detail: `Could not reach ${target.origin}: ${message}` };
   }
+}
+
+// plugins/agent-claude/src/settings.ts
+var CLAUDE_LEGACY_KEYS = ["claudeAuth", "claudeProxyUrl", "agentFirstResponseSeconds"];
+var ADOPTED_KEY = "adopted";
+var CLAUDE_AUTH_MODES = ["login", "proxy"];
+var DEFAULT_AGENT_FIRST_RESPONSE_SECONDS = 15;
+var CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+function normalizeDefaultEffort(value) {
+  return CLAUDE_EFFORTS.includes(value) ? value : null;
+}
+var DEFAULT_SETTINGS = {
+  firstResponseSeconds: DEFAULT_AGENT_FIRST_RESPONSE_SECONDS,
+  defaultModel: null,
+  defaultEffort: null
+};
+var CLAUDE_MODEL_ALIASES = ["opus", "sonnet", "haiku", "opusplan"];
+var MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]{0,199}$/;
+function normalizeClaudeAuth(value) {
+  return CLAUDE_AUTH_MODES.includes(value) ? value : null;
+}
+function normalizeClaudeProxyUrl(value) {
+  if (typeof value !== "string")
+    return null;
+  const url = value.trim();
+  if (!url)
+    return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+function wholeSeconds(n) {
+  return n > 0 && n < 1 ? 1 : Math.floor(n);
+}
+function normalizeAgentFirstResponseSeconds(value) {
+  const n = typeof value === "number" ? value : Number.NaN;
+  if (!Number.isFinite(n) || n < 0)
+    return DEFAULT_AGENT_FIRST_RESPONSE_SECONDS;
+  return wholeSeconds(n);
+}
+function normalizeDefaultModel(value) {
+  if (typeof value !== "string")
+    return null;
+  const model = value.trim();
+  return MODEL_ID.test(model) ? model : null;
+}
+function claudeSettingsOf(section) {
+  return {
+    firstResponseSeconds: normalizeAgentFirstResponseSeconds(section.agentFirstResponseSeconds),
+    defaultModel: normalizeDefaultModel(section.defaultModel),
+    defaultEffort: normalizeDefaultEffort(section.defaultEffort)
+  };
+}
+function oldProxyOf(section) {
+  return normalizeClaudeAuth(section.claudeAuth) === "proxy" ? normalizeClaudeProxyUrl(section.claudeProxyUrl) : null;
+}
+function claudeSettingsPatch(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    return { error: "a settings object is required" };
+  const b = body;
+  const patch = {};
+  if (b.defaultModel !== undefined) {
+    if (b.defaultModel !== null && typeof b.defaultModel !== "string") {
+      return { error: "defaultModel must be a string or null" };
+    }
+    const model = (b.defaultModel ?? "").trim();
+    if (model && !normalizeDefaultModel(model))
+      return { error: "Enter a model alias such as sonnet, or a model id, with no spaces" };
+    patch.defaultModel = model || null;
+  }
+  if (b.defaultEffort !== undefined) {
+    if (b.defaultEffort !== null && !normalizeDefaultEffort(b.defaultEffort)) {
+      return { error: `defaultEffort must be one of ${CLAUDE_EFFORTS.join(", ")}, or null` };
+    }
+    patch.defaultEffort = b.defaultEffort;
+  }
+  if (Object.keys(patch).length === 0)
+    return { error: "defaultModel or defaultEffort is required" };
+  return { patch };
+}
+
+// plugins/agent-claude/src/proxyModels.ts
+var PROXY_MODELS_TIMEOUT_MS = 1e4;
+var MAX_PROXY_MODELS = 200;
+function proxyModelsOf(rows, into = []) {
+  if (!Array.isArray(rows))
+    return into;
+  for (const row of rows) {
+    const value = normalizeDefaultModel(row?.id);
+    if (!value || into.some((m) => m.value === value))
+      continue;
+    const name = typeof row.display_name === "string" && row.display_name.trim() ? row.display_name.trim() : value;
+    into.push({ value, displayName: name, description: name !== value ? name : "" });
+    if (into.length === MAX_PROXY_MODELS)
+      break;
+  }
+  return into;
+}
+async function fetchProxyModels(url, token, fetchFn = fetch, timeoutMs = PROXY_MODELS_TIMEOUT_MS) {
+  if (token && !SENDABLE_TOKEN.test(token))
+    throw new Error(UNSENDABLE_TOKEN);
+  const base = url.endsWith("/") ? url : `${url}/`;
+  const headers = { "anthropic-version": "2023-06-01" };
+  if (token) {
+    headers.authorization = `Bearer ${token}`;
+    headers["x-api-key"] = token;
+  }
+  const models = [];
+  let after = null;
+  for (let page = 0;page < 10; page++) {
+    const target = new URL("v1/models", base);
+    target.searchParams.set("limit", "100");
+    if (after)
+      target.searchParams.set("after_id", after);
+    const res = await fetchFn(target, { headers, signal: AbortSignal.timeout(timeoutMs) }).catch((e) => {
+      throw new Error(withoutToken(e.message, token));
+    });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(token ? `The proxy refused the token (HTTP ${res.status})` : `The proxy wants a token (HTTP ${res.status})`);
+    }
+    if (!res.ok)
+      throw new Error(`The proxy answered HTTP ${res.status} to /v1/models`);
+    const body = await res.json().catch(() => null);
+    proxyModelsOf(body?.data, models);
+    const last = typeof body?.last_id === "string" ? body.last_id : null;
+    if (body?.has_more !== true || !last || models.length >= MAX_PROXY_MODELS)
+      break;
+    after = last;
+  }
+  return models;
+}
+
+// plugins/agent-claude/src/aiServer.ts
+var CLAUDE_API_USE = {
+  id: "agent-claude.api",
+  label: "Claude Code",
+  needs: ["anthropic"],
+  unpicked: "Claude Code's own sign-in"
+};
+var HANDED_OVER_KEY = "proxyHandedOver";
+var FALLBACK_MODEL = "claude-sonnet-4-5";
+async function claudeServer(use) {
+  const access = await use.access();
+  if (access)
+    return { label: access.label, url: access.baseUrl, token: access.key ?? null };
+  const status = await use.status();
+  if (status.ready || status.unset)
+    return null;
+  throw new AgentError(409, status.reason ?? "The server picked for Claude Code in Settings → AI cannot be used");
+}
+async function handOverProxy(settings, secrets, ai, models = fetchProxyModels) {
+  const section = await settings.read();
+  if (section[HANDED_OVER_KEY] === true)
+    return null;
+  const url = oldProxyOf(section);
+  let connection = null;
+  if (url) {
+    const token = (await secrets.load().catch(() => null))?.token ?? null;
+    const set = normalizeDefaultModel(section.defaultModel);
+    const listed = set?.startsWith("claude-") ? [] : await models(url, token).catch(() => []);
+    const model = (set?.startsWith("claude-") ? set : listed[0]?.value) ?? FALLBACK_MODEL;
+    try {
+      connection = await ai.endpoints.save({ kind: "anthropic", baseUrl: url, model, ...token ? { key: token } : {} });
+    } catch (e) {
+      if (e instanceof AiError && e.status === 403)
+        return null;
+      if (!(e instanceof AiError))
+        throw e;
+    }
+    if (connection) {
+      const now = (await ai.describe()).uses.find((u) => u.id === CLAUDE_API_USE.id);
+      if (!now?.override)
+        await ai.configure({ uses: { [CLAUDE_API_USE.id]: { connection } } });
+    }
+  }
+  await settings.write({ [HANDED_OVER_KEY]: true });
+  return connection;
 }
 
 // plugins/agent-claude/src/modelMenu.ts
@@ -35266,29 +35117,40 @@ function describeAccount(info, baseUrl) {
     const source = apiKey ?? token ?? "claude.ai login without a plan";
     return { billing: "api", label: "API billing", detail: detailOf("Billed per token", source) };
   }
-  return { billing: "none", label: "Not logged in", detail: "Sign in with your Claude account's email in Settings → Claude." };
+  return { billing: "none", label: "Not logged in", detail: NOT_SIGNED_IN };
+}
+var NOT_SIGNED_IN = "Claude Code is not signed in: run claude in a terminal to sign in, or pick an Anthropic API server for Claude Code in Settings → AI.";
+function apiChip(url, detail) {
+  try {
+    const endpoint = new URL(url);
+    const label = LOCAL_HOSTS.test(endpoint.hostname) ? "PROXY" : endpoint.hostname;
+    return { billing: "api", label: `API:${label}`, detail: detail(endpoint.host) };
+  } catch {
+    return null;
+  }
 }
 function describeSignIn(choice) {
-  if (choice.mode === "proxy") {
-    let endpoint;
-    try {
-      endpoint = choice.proxyUrl ? new URL(choice.proxyUrl) : undefined;
-    } catch {}
-    if (!endpoint) {
-      return { billing: "api", label: "API", detail: "API · no address set yet — enter one in Settings → Claude" };
-    }
-    const label = LOCAL_HOSTS.test(endpoint.hostname) ? "PROXY" : endpoint.hostname;
-    return { billing: "api", label: `API:${label}`, detail: `API calls go to ${endpoint.host}` };
+  if (choice.server) {
+    return apiChip(choice.server.url, (host) => `API calls go to ${host} (${choice.server.label}, Settings → AI)`) ?? {
+      billing: "api",
+      label: "API",
+      detail: `API calls go to ${choice.server.label} (Settings → AI)`
+    };
   }
+  const own = choice.ownBaseUrl ? apiChip(choice.ownBaseUrl, (host) => `API calls go to ${host} (Claude Code's own settings)`) : null;
+  if (own)
+    return own;
   const login = choice.login;
   if (login?.loggedIn) {
     const who = login.email ? ` · ${login.email}` : "";
     if (login.method === "oauth_token") {
       return { billing: "plan", label: "Claude plan", detail: `Claude subscription token${who}` };
     }
+    if (login.method === "api_key")
+      return { billing: "api", label: "API billing", detail: `Billed per token · Claude Code's own API key${who}` };
     return { billing: "plan", label: "Claude account", detail: `Claude account${who}` };
   }
-  return { billing: "none", label: "Not logged in", detail: "Sign in with your Claude account's email in Settings → Claude." };
+  return { billing: "none", label: "Not logged in", detail: NOT_SIGNED_IN };
 }
 
 class InputQueue {
@@ -35507,7 +35369,7 @@ function flattenResult(content) {
   }).join(`
 `);
 }
-var CLAUDE_MISSING = "Claude Code is not set up — sign in with your Claude account's email in Settings → Claude";
+var CLAUDE_MISSING = "Claude Code is not installed, and this platform has none to fetch — install the claude command";
 
 class ClaudeSession {
   host;
@@ -35907,7 +35769,7 @@ ${tail}` : e.message, this.initSeen ? "ended" : "spawn_failed");
       this.retry = { pauseMs, result: null, timer: null };
       this.host.note("info", "api", `${silent} — trying again in ${Math.round(pauseMs / 1000)}s (try ${tries + 1} of ${API_TRIES}).`);
     } else {
-      this.host.note("error", "api", `${silent}, after ${tries} ${tries === 1 ? "try" : "tries"} — is the proxy running? ` + "The turn was stopped; send it again once the proxy is up. (Settings → Claude sets this wait.)");
+      this.host.note("error", "api", `${silent}, after ${tries} ${tries === 1 ? "try" : "tries"} — is the proxy running? ` + "The turn was stopped; send it again once the proxy is up.");
     }
     try {
       await this.query.interrupt();
@@ -35929,7 +35791,7 @@ var ALIAS_MENU = CLAUDE_MODEL_ALIASES.filter((a) => a !== "opusplan").map((a) =>
 function createClaudeProvider(options = {}) {
   const factory = () => options.query ?? currentQueryFactory();
   const settings = options.settings ?? (async () => DEFAULT_SETTINGS);
-  const token = options.token ?? (async () => null);
+  const server = options.server ?? (async () => null);
   const listedModels = options.listedModels ?? (async () => []);
   const defaultModel = async (own) => {
     const listed = await listedModels();
@@ -35968,22 +35830,21 @@ function createClaudeProvider(options = {}) {
       resume: true
     },
     defaultPermissionMode: "auto",
-    loginHint: {
-      text: "Claude is not signed in on this machine: sign in with your email in Settings → Claude."
-    },
+    loginHint: { text: NOT_SIGNED_IN },
     async start(opts) {
       const session = new ClaudeSession(opts.host);
       session.appMcpServers = new Set((opts.mcpServers ?? []).map((s) => s.name));
       opts.signal.addEventListener("abort", () => session.close(), { once: true });
       session.launch = async ({ input, abort, permissionMode, resume, model, effort }) => {
         const own = await settings();
-        const launch = await claudeLaunch(own, opts.cwd, await token());
+        const launch = await claudeLaunch(await server(), opts.cwd);
+        const executable = await ensureClaude();
         const firstResponseMs = Math.max(0, Math.floor(await firstResponseSeconds() * 1000));
         const runModel = model ?? opts.model ?? await defaultModel(own);
         const runEffort = effort ?? opts.effort ?? own.defaultEffort;
         const sdkOptions = {
           cwd: opts.cwd,
-          pathToClaudeCodeExecutable: claudeExecutable() ?? undefined,
+          pathToClaudeCodeExecutable: executable,
           includePartialMessages: true,
           permissionMode,
           allowDangerouslySkipPermissions: true,
@@ -36066,7 +35927,8 @@ function createClaudeProvider(options = {}) {
       prompt.push(userMessage(req.prompt));
       prompt.close();
       const own = await settings();
-      const launch = await claudeLaunch(own, req.cwd, await token());
+      const launch = await claudeLaunch(await server(), req.cwd);
+      const executable = await ensureClaude();
       const model = req.model ?? await defaultModel(own);
       const timer = setTimeout(() => abortController.abort(), req.timeoutMs);
       try {
@@ -36074,7 +35936,7 @@ function createClaudeProvider(options = {}) {
           prompt,
           options: {
             cwd: req.cwd,
-            pathToClaudeCodeExecutable: claudeExecutable() ?? undefined,
+            pathToClaudeCodeExecutable: executable,
             maxTurns: 1,
             tools: [],
             permissionMode: "default",
@@ -36153,8 +36015,8 @@ function accountModelsOf(rows) {
   return models;
 }
 var NO_ACCOUNT = { account: null, models: [] };
-async function fetchAccountModels(own, cwd, token, factory = currentQueryFactory(), timeoutMs = ACCOUNT_MODELS_TIMEOUT_MS) {
-  const launch = await claudeLaunch(own, cwd, token);
+async function fetchAccountModels(server, cwd, factory = currentQueryFactory(), timeoutMs = ACCOUNT_MODELS_TIMEOUT_MS) {
+  const launch = await claudeLaunch(server, cwd);
   const abortController = new AbortController;
   const prompt = new InputQueue;
   let timer;
@@ -36208,57 +36070,6 @@ async function accountModels(ask, now = Date.now(), key = "") {
 function forgetAccountModels() {
   cached = null;
   pending2 = null;
-}
-
-// plugins/agent-claude/src/proxyModels.ts
-var PROXY_MODELS_TIMEOUT_MS = 1e4;
-var MAX_PROXY_MODELS = 200;
-function proxyModelsOf(rows, into = []) {
-  if (!Array.isArray(rows))
-    return into;
-  for (const row of rows) {
-    const value = normalizeDefaultModel(row?.id);
-    if (!value || into.some((m) => m.value === value))
-      continue;
-    const name = typeof row.display_name === "string" && row.display_name.trim() ? row.display_name.trim() : value;
-    into.push({ value, displayName: name, description: name !== value ? name : "" });
-    if (into.length === MAX_PROXY_MODELS)
-      break;
-  }
-  return into;
-}
-async function fetchProxyModels(url, token, fetchFn = fetch, timeoutMs = PROXY_MODELS_TIMEOUT_MS) {
-  if (token && !SENDABLE_TOKEN.test(token))
-    throw new Error(UNSENDABLE_TOKEN);
-  const base = url.endsWith("/") ? url : `${url}/`;
-  const headers = { "anthropic-version": "2023-06-01" };
-  if (token) {
-    headers.authorization = `Bearer ${token}`;
-    headers["x-api-key"] = token;
-  }
-  const models = [];
-  let after = null;
-  for (let page = 0;page < 10; page++) {
-    const target = new URL("v1/models", base);
-    target.searchParams.set("limit", "100");
-    if (after)
-      target.searchParams.set("after_id", after);
-    const res = await fetchFn(target, { headers, signal: AbortSignal.timeout(timeoutMs) }).catch((e) => {
-      throw new Error(withoutToken(e.message, token));
-    });
-    if (res.status === 401 || res.status === 403) {
-      throw new Error(token ? `The proxy refused the token (HTTP ${res.status})` : `The proxy wants a token (HTTP ${res.status})`);
-    }
-    if (!res.ok)
-      throw new Error(`The proxy answered HTTP ${res.status} to /v1/models`);
-    const body = await res.json().catch(() => null);
-    proxyModelsOf(body?.data, models);
-    const last = typeof body?.last_id === "string" ? body.last_id : null;
-    if (body?.has_more !== true || !last || models.length >= MAX_PROXY_MODELS)
-      break;
-    after = last;
-  }
-  return models;
 }
 
 // plugins/agent-claude/src/claudeVersion.ts
@@ -36413,7 +36224,7 @@ function createMcpAdmin(deps) {
   };
   const start = async (ctx) => {
     const exe = executable();
-    const launch = await claudeLaunch(await deps.settings(), ctx.cwd, await deps.token());
+    const launch = await claudeLaunch(await deps.server(), ctx.cwd);
     const abortController = new AbortController;
     const prompt = new InputQueue;
     const query = await factory()({
@@ -36488,7 +36299,7 @@ function createMcpAdmin(deps) {
     const exe = executable();
     if (!exe)
       throw new AgentError(502, "Claude Code is not installed");
-    const launch = await claudeLaunch(await deps.settings(), ctx.cwd, await deps.token());
+    const launch = await claudeLaunch(await deps.server(), ctx.cwd);
     const result = await runner(exe, ["mcp", ...args], {
       cwd: ctx.cwd,
       env: launch.env,
@@ -36548,10 +36359,17 @@ function withMcpAdmin(provider, admin) {
 var RECONNECT_TRIES = 3;
 var RECONNECT_PAUSE_MS = 1000;
 async function reconnectProxy(cwd, deps) {
-  const auth = await effectiveClaudeAuth(await deps.settings(), cwd, await deps.token(), deps.env ?? process.env);
-  if (!auth.proxy)
+  let picked;
+  try {
+    picked = await deps.server();
+  } catch (e) {
+    return { ok: false, detail: e.message };
+  }
+  const own = picked ? null : await detectClaudeProxy(cwd, deps.env ?? process.env);
+  const url = picked?.url ?? own?.url ?? null;
+  if (!url)
     return null;
-  const { url, token } = auth.proxy;
+  const token = picked ? picked.token : own?.token ?? null;
   const check = deps.check ?? ((u, t) => checkProxy(u, t));
   const sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   let last = { result: "unreachable", detail: "" };
@@ -36570,7 +36388,7 @@ async function reconnectProxy(cwd, deps) {
     case "unexpected":
       return { ok: true, detail: `The API at ${url} answers (${last.detail})`, url };
     case "unauthorized":
-      return { ok: false, detail: `The API at ${url} answers but refuses the token — ${last.detail}. Check Settings → Claude.`, url };
+      return { ok: false, detail: `The API at ${url} answers but refuses the token — ${last.detail}. Check ${picked ? "the server's key in Settings → AI" : "Claude Code's own settings"}.`, url };
     case "unreachable":
       return {
         ok: false,
@@ -36586,7 +36404,7 @@ function withReconnect(provider, deps) {
 }
 
 // plugins/agent-claude/src/host.ts
-var DEMO_REFUSAL = "Claude sign-in is disabled in demo mode";
+var DEMO_REFUSAL = "Claude is not set up in demo mode";
 var SIGN_IN_TTL_MS = 30000;
 var TOKEN_STORE = "token";
 var guarded = (handler) => (req, params) => {
@@ -36600,55 +36418,24 @@ function tilde(path) {
   const home = homedir3();
   return path && path.startsWith(home) ? `~${path.slice(home.length)}` : path;
 }
-function claudeAuthView(auth, login, own, claudeCode) {
-  return {
-    mode: auth.mode,
-    inferred: auth.inferred,
-    cliAvailable: claudeAvailable(),
-    canFetchClaude: canFetchBinary(),
-    claudeCode,
-    login,
-    proxy: {
-      url: auth.storedUrl ?? auth.detected.url,
-      storedUrl: auth.storedUrl,
-      storedToken: auth.storedToken,
-      hasToken: auth.storedToken || auth.detected.token !== null,
-      detected: {
-        url: auth.detected.url,
-        urlSource: tilde(auth.detected.urlSource),
-        hasToken: auth.detected.token !== null,
-        tokenSource: tilde(auth.detected.tokenSource)
-      }
-    },
-    firstResponseSeconds: own.firstResponseSeconds,
-    defaultModel: own.defaultModel,
-    defaultEffort: own.defaultEffort,
-    signIn: loginState()
-  };
-}
 var log3 = getLogger("agent-claude");
-var claudeFailure = (what, e) => {
-  const status = e instanceof ClaudeAuthError ? e.status : 502;
-  log3.warn(`${what} refused`, { status, error: e.message });
-  return json({ error: e.message }, status);
-};
-async function storedToken(secrets) {
-  return (await secrets.load())?.token ?? null;
-}
 var plugin = {
   name: "agent-claude",
-  inject: ["routes", "agents", "data"],
+  inject: ["routes", "agents", "data", "ai"],
   async apply(ctx, config) {
     const agents = ctx.need("agents");
     const routes = ctx.need("routes");
     const data = ctx.need("data");
-    const secrets = config.secrets(TOKEN_STORE);
+    const ai = ctx.need("ai");
     const settings = async () => claudeSettingsOf(await config.settings.read());
-    const mcpAdmin = createMcpAdmin({ settings, token: () => storedToken(secrets) });
+    const api = ai.use(CLAUDE_API_USE);
+    ctx.effect(() => () => api.dispose());
+    const server = async () => isHostedMode() || isDemoMode() ? null : claudeServer(api);
+    const mcpAdmin = createMcpAdmin({ server });
     ctx.effect(() => () => mcpAdmin.forget());
     ctx.effect(() => agents.register(withMcpAdmin(withReconnect(withReportedModels(createClaudeProvider({
       settings,
-      token: () => storedToken(secrets),
+      server,
       listedModels: async () => listedClaudeModels(await data.dir().catch(() => null)),
       accountModels: () => offeredModels(),
       signIn: () => currentSignIn(),
@@ -36658,9 +36445,10 @@ var plugin = {
           throw new AgentError(400, parsed.error);
         await config.settings.write(parsed.patch);
       }
-    }), () => offeredModels()), { settings, token: () => storedToken(secrets), answered: () => forgetAccountModels() }), mcpAdmin)));
+    }), () => offeredModels()), { server, answered: () => forgetAccountModels() }), mcpAdmin)));
     let signInLogin = null;
     let signInAt = -Infinity;
+    let lastServer;
     const signInChanged = () => {
       forgetAccountModels();
       forgetClaudeVersion();
@@ -36668,7 +36456,16 @@ var plugin = {
       signInAt = -Infinity;
       agents.changed?.("claude");
     };
-    ctx.effect(() => onSignInChange(signInChanged));
+    ctx.effect(() => onClaudeFetched(signInChanged));
+    const serverNow = async () => {
+      const now = await server();
+      const key = now ? `${now.url}
+${now.token ?? ""}` : null;
+      if (lastServer !== undefined && key !== lastServer)
+        signInChanged();
+      lastServer = key;
+      return now;
+    };
     if (!isHostedMode() && !isDemoMode()) {
       claudeCodeVersion().then((v) => {
         const attrs = { version: v.version ?? "none", sdkVersion: v.sdkVersion, status: v.status, source: v.source ?? "none" };
@@ -36685,6 +36482,9 @@ var plugin = {
     } catch (e) {
       console.error(`[agent-claude] adopting settings: ${e.message}`);
     }
+    if (!isHostedMode() && !isDemoMode()) {
+      await handOverProxy(config.settings, config.secrets(TOKEN_STORE), ai).then((connection) => connection && log3.info("the proxy kept before was handed to Settings → AI", { connection }), (e) => log3.warn("the proxy kept before was not handed to Settings → AI", { error: e.message }));
+    }
     const claudeCwd = async () => {
       try {
         return await data.dir() ?? process.cwd();
@@ -36693,112 +36493,57 @@ var plugin = {
       }
     };
     const signedInAccount = async () => {
-      const own = await settings();
-      const cwd = await claudeCwd();
-      const token = await storedToken(secrets);
-      if ((await effectiveClaudeAuth(own, cwd, token)).mode !== "login")
+      if (await serverNow())
         return NO_ACCOUNT;
-      return accountModels(async () => (await loginStatus()).loggedIn ? fetchAccountModels(own, cwd, token) : NO_ACCOUNT, Date.now(), "login");
+      const cwd = await claudeCwd();
+      return accountModels(async () => (await loginStatus()).loggedIn ? fetchAccountModels(null, cwd) : NO_ACCOUNT, Date.now(), "login");
     };
-    const signedInAccountModels = async () => (await signedInAccount()).models;
     const offeredModels = async () => {
-      const own = await settings();
-      const auth = await effectiveClaudeAuth(own, await claudeCwd(), await storedToken(secrets));
-      if (auth.mode === "login")
-        return signedInAccountModels();
-      if (!auth.proxy)
-        return [];
-      const { url, token } = auth.proxy;
+      const picked = await serverNow();
+      const own = picked ? null : await detectClaudeProxy(await claudeCwd());
+      const url = picked?.url ?? own?.url ?? null;
+      if (!url)
+        return (await signedInAccount()).models;
+      const token = picked ? picked.token : own?.token ?? null;
       const key = `proxy
 ${url}
 ${token ?? ""}`;
       return (await accountModels(async () => ({ account: null, models: await fetchProxyModels(url, token) }), Date.now(), key)).models;
     };
     const currentSignIn = async () => {
-      const own = await settings();
-      const auth = await effectiveClaudeAuth(own, await claudeCwd(), await storedToken(secrets));
-      if (auth.mode !== "login")
-        return describeSignIn({ mode: "proxy", proxyUrl: auth.proxy?.url ?? null, login: null });
+      const picked = await serverNow();
+      if (picked)
+        return describeSignIn({ server: picked, ownBaseUrl: null, login: null });
+      const own = await detectClaudeProxy(await claudeCwd());
+      if (own.url)
+        return describeSignIn({ server: null, ownBaseUrl: own.url, login: null });
       if (!signInLogin || Date.now() - signInAt > SIGN_IN_TTL_MS) {
         signInLogin = await loginStatus();
         signInAt = Date.now();
       }
-      return describeSignIn({ mode: "login", proxyUrl: null, login: signInLogin });
+      return describeSignIn({ server: null, ownBaseUrl: null, login: signInLogin });
     };
-    const answer = async () => {
+    const getAuth = async () => {
       const own = await settings();
-      const auth = await effectiveClaudeAuth(own, await claudeCwd(), await storedToken(secrets));
-      const [login, claudeCode] = await Promise.all([loginStatus(), claudeCodeVersion()]);
-      return json(claudeAuthView(auth, login, own, claudeCode));
-    };
-    const getAuth = () => answer();
-    const postToken = async (req) => {
-      const body = await req.json().catch(() => ({}));
-      if (typeof body.token !== "string" || !body.token.trim() || body.token.length > 1024) {
-        return json({ error: "Paste the proxy's token" }, 400);
-      }
-      if (!SENDABLE_TOKEN.test(body.token.trim())) {
-        return json({ error: "A token is letters, digits and punctuation, with no spaces or line breaks" }, 400);
-      }
-      await secrets.save({ token: body.token.trim() });
-      signInChanged();
-      return answer();
-    };
-    const deleteToken = async () => {
-      await secrets.clear();
-      signInChanged();
-      return answer();
-    };
-    const postProxyDetect = async () => {
-      const detected = await detectClaudeProxy(await claudeCwd());
-      if (!detected.url)
-        return json({ error: "No proxy found in Claude Code's settings or the environment" }, 404);
-      await config.settings.write({ claudeProxyUrl: detected.url });
-      if (detected.token)
-        await secrets.save({ token: detected.token });
-      signInChanged();
-      return answer();
-    };
-    const postProxyCheck = async (req) => {
-      const body = await req.json().catch(() => ({}));
-      const auth = await effectiveClaudeAuth(await settings(), await claudeCwd(), await storedToken(secrets));
-      const typed = typeof body.url === "string" ? claudeSettingsPatch({ claudeProxyUrl: body.url }) : null;
-      const url = (typed && "patch" in typed ? typed.patch.claudeProxyUrl : null) || auth.storedUrl || auth.detected.url;
-      if (!url)
-        return json({ error: "Enter the proxy's url first" }, 400);
-      const token = await storedToken(secrets) ?? auth.detected.token;
-      forgetAccountModels();
-      return json({ url, ...await checkProxy(url, token) });
-    };
-    const postLogin = async (req) => {
-      const body = await req.json().catch(() => ({}));
+      let picked = null;
+      let problem = null;
       try {
-        return json({ signIn: await startLogin(typeof body.email === "string" ? body.email : "") });
+        picked = await serverNow();
       } catch (e) {
-        return claudeFailure("sign-in", e);
+        problem = e.message;
       }
-    };
-    const getLogin = async () => json({ signIn: loginState(), login: await loginStatus() });
-    const deleteLogin = () => json({ signIn: cancelLogin() });
-    const postLogout = async () => {
-      try {
-        await logout();
-      } catch (e) {
-        return claudeFailure("sign-out", e);
-      }
-      return answer();
-    };
-    const postLoginCheck = async () => {
-      forgetAccountModels();
-      const login = await loginStatus();
-      if (!login.loggedIn || login.method === "api_key")
-        return json({ login, models: [], error: null, account: null });
-      try {
-        const { account, models } = await signedInAccount();
-        return json({ login, models, error: null, account });
-      } catch (e) {
-        return json({ login, models: [], error: e.message, account: null });
-      }
+      const ownProxy = picked ? null : await detectClaudeProxy(await claudeCwd());
+      const [login, claudeCode] = await Promise.all([picked ? Promise.resolve(null) : loginStatus(), claudeCodeVersion()]);
+      return json({
+        server: picked ? { label: picked.label, url: picked.url } : null,
+        problem,
+        own: ownProxy ? { url: ownProxy.url, urlSource: tilde(ownProxy.urlSource), login } : null,
+        cliAvailable: claudeExecutable() !== null,
+        canFetchClaude: canFetchBinary(),
+        claudeCode,
+        defaultModel: own.defaultModel,
+        defaultEffort: own.defaultEffort
+      });
     };
     const getModels = async () => {
       try {
@@ -36813,21 +36558,10 @@ ${token ?? ""}`;
       if ("error" in parsed)
         return json({ error: parsed.error }, 400);
       await config.settings.write(parsed.patch);
-      if ("claudeAuth" in parsed.patch || "claudeProxyUrl" in parsed.patch)
-        signInChanged();
       return json(await settings());
     };
     const add = (method, pattern, handler) => ctx.effect(() => routes.add(method, pattern, guarded(handler)));
     add("GET", "/api/claude/auth", getAuth);
-    add("POST", "/api/claude/token", postToken);
-    add("DELETE", "/api/claude/token", deleteToken);
-    add("POST", "/api/claude/proxy/detect", postProxyDetect);
-    add("POST", "/api/claude/proxy/check", postProxyCheck);
-    add("POST", "/api/claude/login", postLogin);
-    add("GET", "/api/claude/login", getLogin);
-    add("DELETE", "/api/claude/login", deleteLogin);
-    add("POST", "/api/claude/logout", postLogout);
-    add("POST", "/api/claude/login/check", postLoginCheck);
     add("GET", "/api/claude/models", getModels);
     add("GET", "/api/claude/settings", getSettings);
     add("PUT", "/api/claude/settings", putSettings);
@@ -36840,5 +36574,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=5EC7E2522BE48E3464756E2164756E21
+//# debugId=F47AF751E188474264756E2164756E21
 //# sourceMappingURL=host.js.map

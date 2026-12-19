@@ -1,8 +1,9 @@
 // The Claude agent plugin's browser half: its Settings section (specs/
 // agents/agent-plugins.feature.md "The Settings page shows a plugin's
-// section", in the specs repo) — how the Claude the app starts signs in,
-// the proxy and its timeout — registered between Workflow and Git. A local
-// Claude only, so not in the demo or the hosted app.
+// section", in the specs repo) — where the Claude the app starts sends its
+// API calls (the server picked in Settings → AI, or Claude Code's own
+// sign-in) and the model it starts on — registered between Workflow and Git.
+// A local Claude only, so not in the demo or the hosted app.
 
 import { CORE_SETTINGS_ORDER } from "@specdriven/client";
 import type { Context, Plugin, SettingsSectionProps } from "@specdriven/client";
@@ -24,7 +25,7 @@ const plugin: Plugin<Context> = {
       settings.add({
         id: "claude",
         title: "Claude",
-        hint: "How the Claude the app starts signs in — your Claude account, or the API with a token kept on this device — and the model it starts on.",
+        hint: "Where the Claude the app starts sends its API calls — an Anthropic API server from Settings → AI, or Claude Code's own sign-in — and the model it starts on.",
         order: CLAUDE_SETTINGS_ORDER,
         when: ({ demo, hosted }) => !demo && !hosted,
         Component: ClaudeSection,

@@ -1,16 +1,16 @@
 // A stateful property test (Hegel) of Claude's sign-in as the app runs it
-// (specs/agents/claude.feature.md "Choose how Claude signs in", "Sign in to
-// Claude with an email", "API proxy settings are filled in from Claude
-// Code's settings", "Choose the model Claude starts on";
-// specs/agents/agent-plugins.feature.md, in the specs repo): the plugin
-// mounted in the app, driven through its routes by random sequences of
-// steps — an email sign-in and sign-out through a stand-in `claude`,
-// switching between the account and an API proxy, the proxy's url and
-// token, Claude Code's own settings changing underneath, "Use detected",
-// "Check sign-in", and the plugin reloaded, switched off and on — with what
-// Settings → Claude shows, the models every menu offers, the launch every
-// Claude gets and the app's "sign-in changed" notices checked against a
-// model of what the steps did.
+// (specs/agents/claude.feature.md "Claude Code's API is set in Settings →
+// AI", "Choose the model Claude starts on"; specs/agents/ai-service.feature.md
+// "An Anthropic server is handed to Claude Code where it is picked for it",
+// in the specs repo): the plugin mounted in the app, driven by random
+// sequences of steps — servers added in Settings → AI and picked for Claude
+// Code or as the default, a server that speaks no Anthropic API picked, the
+// pick taken away or its server removed, a sign-in or sign-out with `claude`
+// in a terminal, Claude Code's own settings changing underneath, the
+// plugin's defaults changed, and the plugin reloaded, switched off and on —
+// with what Settings → Claude shows, the models every menu offers, the launch
+// every Claude gets and the app's "sign-in changed" notices checked against
+// a model of what the steps did.
 //
 // SPECDRIVEN_PROPERTY_CASES runs more sequences (default 20).
 
@@ -21,26 +21,23 @@ import { join } from "node:path";
 import * as hegel from "@hegeldev/hegel";
 import * as gs from "@hegeldev/hegel/generators";
 import { handleApi } from "@specdriven/app/src/server/api";
+import { ai } from "@specdriven/app/src/plugins/host/ai";
 import { agents } from "@specdriven/app/src/plugins/host/agents";
-import { pluginSection } from "@specdriven/app/src/plugins/host/pluginSettings";
-import { secretStore, setSecretBackend } from "@specdriven/app/src/server/secrets";
-import { readState, writeState } from "@specdriven/app/src/server/state";
+import { setSecretBackend } from "@specdriven/app/src/server/secrets";
+import { writeState } from "@specdriven/app/src/server/state";
 import { linkExecutable } from "@specdriven/app/tests/helpers/fakeBin";
-import { ACCOUNT_SETTINGS, claudeLaunch, loginState, resetLogin } from "../src/auth";
+import { CLAUDE_API_USE } from "../src/aiServer";
 import { forgetAccountModels } from "../src/accountModels";
 import { setClaudeAvailability } from "../src/cli";
 import { setQueryFactory, type QueryLike } from "../src/provider";
-import { DEFAULT_AGENT_FIRST_RESPONSE_SECONDS, claudeSettingsOf } from "../src/settings";
+import { DEFAULT_AGENT_FIRST_RESPONSE_SECONDS } from "../src/settings";
 import { mountPlugin, quietProfile } from "./app";
 
 const CASES = Number(process.env.SPECDRIVEN_PROPERTY_CASES) || 20;
 const STEPS = 25;
 
-// A stand-in `claude`: `auth status` names whoever the mark file holds,
-// `auth login --email <e>` signs <e> in (an email starting with "slow"
-// takes long enough to be cancelled first), `auth logout` signs out.
+// A stand-in `claude`: `auth status` names whoever the mark file holds.
 const FAKE_CLAUDE = `#!/bin/sh
-if [ "$1" = "--settings" ]; then shift 2; fi
 case "$1 $2" in
   "auth status")
     if [ -f "$SPECDRIVEN_TEST_LOGIN_MARK" ]; then
@@ -48,14 +45,6 @@ case "$1 $2" in
     else
       echo '{"loggedIn":false,"authMethod":"none"}'
     fi
-    exit 0 ;;
-  "auth login")
-    echo "Browser didn't open? Use the url below to sign in: https://claude.ai/oauth/authorize?code=abc"
-    case "$4" in slow*) /bin/sleep 5 ;; *) /bin/sleep 0.02 ;; esac
-    printf '%s' "$4" > "$SPECDRIVEN_TEST_LOGIN_MARK"
-    exit 0 ;;
-  "auth logout")
-    /bin/rm -f "$SPECDRIVEN_TEST_LOGIN_MARK"
     exit 0 ;;
 esac
 exit 1
@@ -119,33 +108,37 @@ const answered = async (method: string, path: string, body?: unknown) => {
   return res;
 };
 
-const settle = async (until: () => boolean, ms = 5000) => {
-  const end = Date.now() + ms;
-  while (!until() && Date.now() < end) await new Promise((r) => setTimeout(r, 10));
-};
-
 const NOTICES = typeof (agents as { changed?: unknown }).changed === "function";
+
+/** The model every server is kept with in these steps. */
+const MODEL = "claude-sonnet-4-5";
+
+/** An address as Settings → AI keeps it: without a trailing slash. */
+const kept = (url: string) => url.replace(/\/+$/, "");
 
 /** What the steps did, as the model keeps it. */
 interface Model {
   mounted: boolean;
-  /** The plugin's own settings. */
-  claudeAuth: "login" | "proxy" | null;
-  proxyUrl: string | null;
-  token: string | null;
+  /** The Anthropic servers kept in Settings → AI, by address, with their key. */
+  servers: Map<string, string | null>;
+  /** What is picked for Claude Code: an Anthropic server's address, one that speaks no Anthropic API, or nothing. */
+  pick: { kind: "anthropic"; url: string } | { kind: "openai" } | null;
   firstResponseSeconds: number;
+  defaultModel: string | null;
   /** What Claude Code's own ~/.claude/settings.json says of a proxy. */
   fileUrl: string | null;
   fileToken: string | null;
   /** Who the CLI is signed in as. */
   signedIn: string | null;
+  /** The server the plugin last saw picked (`url\nkey`, or null for none);
+      undefined until it first looks, after every mount. */
+  seen: string | null | undefined;
   /** "Sign-in changed" notices the app should have had. */
   notices: number;
-  /** Someone signed in or out with `claude` in a terminal, and nothing has
-      had the models asked for again since: the menus may still offer the
-      models asked for before, for the ten minutes they are kept
-      (src/accountModels.ts). A proxy that changed underneath is no such
-      case: the models are kept per proxy and token. */
+  /** Someone signed in or out with `claude` in a terminal, and no notice
+      has had the models asked for again since: the menus may still offer
+      the models asked for before, for the ten minutes they are kept
+      (src/accountModels.ts). */
   menusMayLag: boolean;
 }
 
@@ -158,24 +151,36 @@ interface Run {
   mark: string;
   unmount: (() => Promise<void>) | null;
   notices: number;
+  /** The launches the stand-in Claude Code was started with for a one-shot turn. */
+  launches: { extraArgs: Record<string, string | null> | undefined }[];
   /** Anything the stand-in Claude Code saw that it should not have. */
   wrongLaunches: string[];
 }
 
-/** A step that tells the app the sign-in changed: the models are asked for afresh. */
-function told(m: Model): void {
-  m.notices++;
-  m.menusMayLag = false;
+/** The server picked for Claude Code as the plugin sees it: `url\nkey`, null for none, "refused" for one it cannot use. */
+function pickedKey(m: Model): string | null | "refused" {
+  if (!m.pick) return null;
+  if (m.pick.kind === "openai") return "refused";
+  return `${kept(m.pick.url)}\n${m.servers.get(m.pick.url) ?? ""}`;
 }
 
-const effectiveMode = (m: Model) => m.claudeAuth ?? (m.fileUrl ? "proxy" : "login");
+/** The plugin looked at the pick: a change since it last did is one notice, and the menus are asked afresh. */
+function looked(m: Model): void {
+  const now = pickedKey(m);
+  if (now === "refused") return;
+  if (m.seen !== undefined && now !== m.seen) {
+    m.notices++;
+    m.menusMayLag = false;
+  }
+  m.seen = now;
+}
 
 /** The models every menu offers, as GET /api/claude/models answers. */
 function expectedModels(m: Model): { status: number; models: unknown[] } {
-  if (effectiveMode(m) === "login") return { status: 200, models: m.signedIn ? [accountModel(m.signedIn)] : [] };
-  const url = m.proxyUrl ?? m.fileUrl;
-  if (!url) return { status: 200, models: [] };
-  const token = m.token ?? m.fileToken;
+  if (m.pick?.kind === "openai") return { status: 502, models: [] };
+  const url = m.pick ? m.pick.url : m.fileUrl;
+  if (!url) return { status: 200, models: m.signedIn ? [accountModel(m.signedIn)] : [] };
+  const token = m.pick ? (m.servers.get(m.pick.url) ?? null) : m.fileToken;
   if (url === urlB) return { status: 200, models: [{ value: "b-model", displayName: "B model", description: "B model" }] };
   if (url === urlA && token === "sk-proxy-a") return { status: 200, models: [{ value: "a-model", displayName: "A model", description: "A model" }] };
   return { status: 502, models: [] };
@@ -190,35 +195,70 @@ async function writeClaudeCodeSettings(run: Run): Promise<void> {
 
 const proxyUrl = () => gs.sampledFrom([urlA, urlB, urlDead]);
 
+/** Keep an Anthropic server at `url` in Settings → AI, its key typed or left as it was; its connection. */
+async function keepServer(m: Model, url: string, key: string | null): Promise<string> {
+  const connection = await ai.endpoints.save({ kind: "anthropic", baseUrl: url, model: MODEL, ...(key ? { key } : {}) });
+  // A key left empty keeps the one there.
+  m.servers.set(url, key ?? m.servers.get(url) ?? null);
+  return connection;
+}
+
+/** A one-shot turn through the registered provider, as the estimate asks: the launch it got, or why it was refused. */
+async function oneShot(run: Run): Promise<{ extraArgs: Record<string, string | null> | undefined } | { refused: string }> {
+  const provider = agents.get("claude") as { oneShot?: (req: Record<string, unknown>) => Promise<unknown> } | undefined;
+  const before = run.launches.length;
+  try {
+    await provider!.oneShot!({ cwd: run.data, systemPrompt: "s", prompt: "p", timeoutMs: 5000 });
+  } catch (e) {
+    return { refused: (e as Error).message };
+  }
+  return run.launches[before]!;
+}
+
 const machine: hegel.stateful.StateMachine<Run> = {
   rules: {
-    async signInWithEmail(tc, run) {
-      tc.assume(run.model.mounted);
-      const email = tc.draw(gs.sampledFrom(EMAILS));
-      const started = await answered("POST", "/api/claude/login", { email });
-      expect(started.status).toBe(200);
-      await settle(() => !loginState()?.inProgress);
-      expect(loginState()).toMatchObject({ inProgress: false, done: true, error: null });
-      run.model.signedIn = email;
-      told(run.model);
+    async pickAnAnthropicServer(tc, run) {
+      const url = tc.draw(proxyUrl());
+      const key = tc.draw(gs.optional(gs.sampledFrom(TOKENS)));
+      const connection = await keepServer(run.model, url, key);
+      await ai.configure({ uses: { [CLAUDE_API_USE.id]: { connection } } });
+      run.model.pick = { kind: "anthropic", url };
     },
 
-    async cancelSignIn(tc, run) {
-      tc.assume(run.model.mounted);
-      const started = await answered("POST", "/api/claude/login", { email: "slow@example.com" });
-      expect(started.status).toBe(200);
-      expect(started.body.signIn).toMatchObject({ inProgress: true });
-      // A second sign-in waits for the first.
-      expect((await answered("POST", "/api/claude/login", { email: "ada@example.com" })).status).toBe(409);
-      const cancelled = await answered("DELETE", "/api/claude/login");
-      expect(cancelled.body.signIn).toMatchObject({ inProgress: false, done: false, error: "Sign-in cancelled" });
+    // A key typed again for a server kept already: the same server, a new key.
+    async retypeTheKey(tc, run) {
+      tc.assume(run.model.servers.size > 0);
+      const url = tc.draw(gs.sampledFrom([...run.model.servers.keys()]));
+      await keepServer(run.model, url, tc.draw(gs.optional(gs.sampledFrom(TOKENS))));
     },
 
-    async signOut(tc, run) {
-      tc.assume(run.model.mounted);
-      expect((await answered("POST", "/api/claude/logout")).status).toBe(200);
-      run.model.signedIn = null;
-      told(run.model);
+    async pickAServerThatSpeaksNoAnthropicApi(_tc, run) {
+      const connection = await ai.endpoints.save({ kind: "openai", baseUrl: urlB, model: "qwen3" });
+      await ai.configure({ uses: { [CLAUDE_API_USE.id]: { connection } } });
+      run.model.pick = { kind: "openai" };
+    },
+
+    // The default answers every other use, never Claude Code's.
+    async pickTheDefault(tc, run) {
+      const url = tc.draw(proxyUrl());
+      const connection = await keepServer(run.model, url, tc.draw(gs.optional(gs.sampledFrom(TOKENS))));
+      await ai.configure({ default: tc.draw(gs.booleans()) ? { connection } : null });
+    },
+
+    async takeThePickAway(_tc, run) {
+      await ai.configure({ uses: { [CLAUDE_API_USE.id]: null } });
+      run.model.pick = null;
+    },
+
+    // Removing the server picked takes the pick with it.
+    async removeThePickedServer(tc, run) {
+      const pick = run.model.pick;
+      tc.assume(pick?.kind === "anthropic");
+      const connection = (await ai.describe()).uses.find((u) => u.id === CLAUDE_API_USE.id)?.override?.connection;
+      tc.assume(connection !== undefined);
+      await ai.endpoints.remove(connection!);
+      run.model.servers.delete((pick as { url: string }).url);
+      run.model.pick = null;
     },
 
     // Signed in or out with `claude` in a terminal: the app is not told.
@@ -230,78 +270,6 @@ const machine: hegel.stateful.StateMachine<Run> = {
       run.model.menusMayLag = true;
     },
 
-    async chooseMode(tc, run) {
-      tc.assume(run.model.mounted);
-      const mode = tc.draw(gs.sampledFrom([null, "login", "proxy"] as const));
-      const res = await answered("PUT", "/api/claude/settings", { claudeAuth: mode });
-      expect(res.status).toBe(200);
-      run.model.claudeAuth = mode;
-      told(run.model);
-    },
-
-    async enterProxyUrl(tc, run) {
-      tc.assume(run.model.mounted);
-      const url = tc.draw(gs.oneOf<string | null>(proxyUrl(), gs.just(null), gs.just(""), proxyUrl().map((u) => `  ${u} `)));
-      const res = await answered("PUT", "/api/claude/settings", { claudeProxyUrl: url });
-      expect(res.status).toBe(200);
-      run.model.proxyUrl = url?.trim() || null;
-      told(run.model);
-    },
-
-    async switchModeAndUrlTogether(tc, run) {
-      tc.assume(run.model.mounted);
-      const mode = tc.draw(gs.sampledFrom(["login", "proxy"] as const));
-      const url = tc.draw(proxyUrl());
-      expect((await answered("PUT", "/api/claude/settings", { claudeAuth: mode, claudeProxyUrl: url })).status).toBe(200);
-      run.model.claudeAuth = mode;
-      run.model.proxyUrl = url;
-      told(run.model);
-    },
-
-    async changeTheWait(tc, run) {
-      tc.assume(run.model.mounted);
-      const seconds = tc.draw(gs.integers({ minValue: 0, maxValue: 120 }));
-      expect((await answered("PUT", "/api/claude/settings", { firstResponseSeconds: seconds })).status).toBe(200);
-      run.model.firstResponseSeconds = seconds;
-    },
-
-    async refusedSettings(tc, run) {
-      tc.assume(run.model.mounted);
-      const body = tc.draw(
-        gs.sampledFrom([
-          { claudeAuth: "ldap" },
-          { claudeAuth: "proxy", claudeProxyUrl: "localhost:6655" },
-          { claudeProxyUrl: "ftp://proxy.test/" },
-          { claudeAuth: "login", firstResponseSeconds: -1 },
-          { claudeAuth: "proxy", defaultModel: "two words" },
-          {},
-        ]),
-      );
-      expect((await answered("PUT", "/api/claude/settings", body)).status).toBe(400);
-    },
-
-    async pasteToken(tc, run) {
-      tc.assume(run.model.mounted);
-      const token = tc.draw(gs.sampledFrom(TOKENS));
-      expect((await answered("POST", "/api/claude/token", { token: ` ${token} ` })).status).toBe(200);
-      run.model.token = token;
-      told(run.model);
-    },
-
-    async refusedToken(tc, run) {
-      tc.assume(run.model.mounted);
-      // Nothing, too long, or what no request header can carry.
-      const token = tc.draw(gs.sampledFrom(["", "   ", "x".repeat(1025), "Bearer sk-proxy-a", "sk-proxy\na", "sk-pröxy", "sk-proxy\u0000a"]));
-      expect((await answered("POST", "/api/claude/token", { token })).status).toBe(400);
-    },
-
-    async removeToken(tc, run) {
-      tc.assume(run.model.mounted);
-      expect((await answered("DELETE", "/api/claude/token")).status).toBe(200);
-      run.model.token = null;
-      told(run.model);
-    },
-
     // Claude Code's own settings change underneath: the app is not told.
     async editClaudeCodeSettings(tc, run) {
       run.model.fileUrl = tc.draw(gs.optional(proxyUrl()));
@@ -309,50 +277,33 @@ const machine: hegel.stateful.StateMachine<Run> = {
       await writeClaudeCodeSettings(run);
     },
 
-    async useDetected(tc, run) {
+    async changeTheDefaultModel(tc, run) {
       tc.assume(run.model.mounted);
-      const res = await answered("POST", "/api/claude/proxy/detect");
-      if (!run.model.fileUrl) {
-        expect(res.status).toBe(404);
-        return;
-      }
-      expect(res.status).toBe(200);
-      run.model.proxyUrl = run.model.fileUrl;
-      if (run.model.fileToken) run.model.token = run.model.fileToken;
-      told(run.model);
+      const model = tc.draw(gs.optional(gs.sampledFrom(["opus", "claude-sonnet-4-6"])));
+      expect((await answered("PUT", "/api/claude/settings", { defaultModel: model })).status).toBe(200);
+      run.model.defaultModel = model;
     },
 
-    async checkProxy(tc, run) {
+    async refusedSettings(tc, run) {
       tc.assume(run.model.mounted);
-      const res = await answered("POST", "/api/claude/proxy/check", {});
-      const url = run.model.proxyUrl ?? run.model.fileUrl;
-      if (!url) {
-        expect(res.status).toBe(400);
-        return;
-      }
-      const token = run.model.token ?? run.model.fileToken;
-      const result = url === urlB ? "ok" : url === urlDead ? "unreachable" : token === "sk-proxy-a" ? "ok" : "unauthorized";
-      expect(res.body).toMatchObject({ url, result });
-      // A proxy check has the models asked for again.
-      run.model.menusMayLag = false;
-    },
-
-    async checkSignIn(tc, run) {
-      tc.assume(run.model.mounted);
-      const res = await answered("POST", "/api/claude/login/check");
-      const m = run.model;
-      expect(res.body.login).toMatchObject({ loggedIn: m.signedIn !== null });
-      const account = m.signedIn !== null && effectiveMode(m) === "login";
-      expect(res.body.models).toEqual(account ? [accountModel(m.signedIn!)] : []);
-      expect(res.body.account === null).toBe(!account);
-      // From then on the menus offer what it found.
-      m.menusMayLag = false;
+      const body = tc.draw(
+        gs.sampledFrom([
+          { claudeAuth: "proxy" },
+          { claudeProxyUrl: "http://proxy.test/" },
+          { firstResponseSeconds: 30 },
+          { defaultModel: "two words" },
+          { defaultEffort: "huge" },
+          {},
+        ]),
+      );
+      expect((await answered("PUT", "/api/claude/settings", body)).status).toBe(400);
     },
 
     async reloadPlugin(tc, run) {
       tc.assume(run.model.mounted);
       await run.unmount!();
       run.unmount = await mountPlugin();
+      run.model.seen = undefined;
     },
 
     async switchPluginOff(tc, run) {
@@ -366,6 +317,7 @@ const machine: hegel.stateful.StateMachine<Run> = {
       tc.assume(!run.model.mounted);
       run.unmount = await mountPlugin();
       run.model.mounted = true;
+      run.model.seen = undefined;
     },
   },
 
@@ -375,69 +327,67 @@ const machine: hegel.stateful.StateMachine<Run> = {
       async check(_tc, run) {
         const m = run.model;
         const auth = await call("GET", "/api/claude/auth");
+        const use = (await ai.describe()).uses.find((u) => u.id === CLAUDE_API_USE.id);
         if (!m.mounted) {
-          // Switched off: its routes and its provider are gone.
+          // Switched off: its routes, its provider and its use are gone.
           expect(auth).toBeNull();
           expect(agents.get("claude")).toBeUndefined();
+          expect(use).toBeUndefined();
           return;
         }
+        looked(m);
+        expect(use).toMatchObject({ label: "Claude Code", unpicked: "Claude Code's own sign-in" });
         expect(agents.list().filter((p) => p.id === "claude")).toHaveLength(1);
         expect(auth!.status).toBe(200);
-        expect(auth!.body).toMatchObject({
-          mode: effectiveMode(m),
-          inferred: m.claudeAuth === null,
-          cliAvailable: true,
-          login: m.signedIn ? { loggedIn: true, method: "claude.ai", email: m.signedIn } : { loggedIn: false, method: "none", email: null },
-          proxy: {
-            url: m.proxyUrl ?? m.fileUrl,
-            storedUrl: m.proxyUrl,
-            storedToken: m.token !== null,
-            hasToken: m.token !== null || m.fileToken !== null,
-            detected: { url: m.fileUrl, hasToken: m.fileToken !== null },
-          },
-          firstResponseSeconds: m.firstResponseSeconds,
-        });
-        // The page learns whether there is a token, never the token.
+        const login = m.signedIn ? { loggedIn: true, method: "claude.ai", email: m.signedIn } : { loggedIn: false, method: "none", email: null };
+        if (m.pick?.kind === "anthropic") {
+          expect(auth!.body).toMatchObject({ server: { label: expect.stringContaining(MODEL), url: kept(m.pick.url) }, problem: null, own: null });
+        } else {
+          expect(auth!.body).toMatchObject({
+            server: null,
+            problem: m.pick ? expect.stringContaining("is no Anthropic API server") : null,
+            own: { url: m.fileUrl, login },
+          });
+        }
+        expect(auth!.body).toMatchObject({ cliAvailable: true, defaultModel: m.defaultModel });
+        // The page learns where the calls go, never a key.
         const page = JSON.stringify(auth!.body);
         for (const token of [...TOKENS, ...FILE_TOKENS]) expect(page).not.toContain(token);
-
         expect((await answered("GET", "/api/claude/settings")).body).toEqual({
-          claudeAuth: m.claudeAuth,
-          claudeProxyUrl: m.proxyUrl,
           firstResponseSeconds: m.firstResponseSeconds,
-          defaultModel: null,
+          defaultModel: m.defaultModel,
           defaultEffort: null,
         });
       },
     },
 
-    // What settings.json and the token store hold is what every Claude the
-    // app starts is launched with — the pane, the estimate, self-fix.
-    everyClaudeIsLaunchedAsChosen: {
+    // What Settings → AI picks for Claude Code is what every Claude the app
+    // starts is launched with — the pane, the estimate, self-fix; nothing
+    // picked is Claude Code's own sign-in, with nothing set aside.
+    everyClaudeIsLaunchedAsPicked: {
       alwaysCheck: true,
       async check(_tc, run) {
         const m = run.model;
-        const own = claudeSettingsOf(pluginSection((await readState(run.root)) as Record<string, unknown>, "agent-claude"));
-        const stored = (await secretStore("agent-claude.token").load())?.token ?? null;
-        expect(stored).toBe(m.token);
-        const launch = await claudeLaunch(own, run.data, stored);
-        expect(launch.mode).toBe(effectiveMode(m));
-        if (launch.mode === "login") {
-          expect(launch.extraArgs).toEqual({ settings: ACCOUNT_SETTINGS });
+        if (!m.mounted) return;
+        const launch = await oneShot(run);
+        if (m.pick?.kind === "openai") {
+          expect(launch).toEqual({ refused: expect.stringContaining("is no Anthropic API server") });
           return;
         }
-        const url = m.proxyUrl ?? m.fileUrl;
-        const token = m.token ?? m.fileToken;
-        expect(launch.apiBaseUrl).toBe(url ?? undefined);
-        expect(launch.extraArgs.settings ? JSON.parse(launch.extraArgs.settings) : null).toEqual(
-          url ? { env: { ANTHROPIC_BASE_URL: url, ...(token ? { ANTHROPIC_AUTH_TOKEN: token, ANTHROPIC_API_KEY: "" } : {}) } } : null,
-        );
+        if (!m.pick) {
+          expect(launch).toEqual({ extraArgs: undefined });
+          return;
+        }
+        const url = kept(m.pick.url);
+        const token = m.servers.get(m.pick.url) ?? null;
+        expect("extraArgs" in launch && launch.extraArgs?.settings ? JSON.parse(launch.extraArgs.settings) : null).toEqual({
+          env: { ANTHROPIC_BASE_URL: url, ...(token ? { ANTHROPIC_AUTH_TOKEN: token, ANTHROPIC_API_KEY: "" } : {}) },
+        });
       },
     },
 
     // Every model menu — Settings → Claude's Default model, the pane's —
     // offers what the sign-in in effect offers, never an earlier one's.
-    // Asked after every step, as the app's pages keep asking.
     theMenusOfferTheSignInsModels: {
       alwaysCheck: true,
       async check(tc, run) {
@@ -450,8 +400,9 @@ const machine: hegel.stateful.StateMachine<Run> = {
       },
     },
 
-    // Every step that changes the sign-in tells the app once, so the pane
-    // and its live sessions pick it up; nothing else does.
+    // Every change of the server picked tells the app once, when the plugin
+    // next looks, so the pane and its live sessions pick it up; nothing
+    // else does.
     theAppIsToldOfEverySignInChange: {
       alwaysCheck: true,
       check(_tc, run) {
@@ -470,13 +421,14 @@ async function setUp(): Promise<Run & { restore: () => Promise<void> }> {
   const run: Run = {
     model: {
       mounted: true,
-      claudeAuth: null,
-      proxyUrl: null,
-      token: null,
+      servers: new Map(),
+      pick: null,
       firstResponseSeconds: DEFAULT_AGENT_FIRST_RESPONSE_SECONDS,
+      defaultModel: null,
       fileUrl: null,
       fileToken: null,
       signedIn: null,
+      seen: undefined,
       notices: 0,
       menusMayLag: false,
     },
@@ -487,6 +439,7 @@ async function setUp(): Promise<Run & { restore: () => Promise<void> }> {
     mark: join(home, "logged-in"),
     unmount: null,
     notices: 0,
+    launches: [],
     wrongLaunches: [],
   };
   const saved = { ...process.env };
@@ -506,13 +459,20 @@ async function setUp(): Promise<Run & { restore: () => Promise<void> }> {
     PATH: `${bin}:${saved.PATH ?? ""}`,
   });
   setSecretBackend("agent-claude.token", null);
+  setSecretBackend("ai.keys", null);
   setClaudeAvailability(null);
-  resetLogin();
   forgetAccountModels();
-  // The Claude Code asked for the account's models: signed in as the
-  // account and nothing else, it names whoever the CLI says.
   setQueryFactory(({ options }) => {
-    if (options.extraArgs?.settings !== ACCOUNT_SETTINGS) run.wrongLaunches.push(`account models asked with ${JSON.stringify(options.extraArgs)}`);
+    // A one-shot turn: kept, and answered at once.
+    if (options.maxTurns === 1) {
+      run.launches.push({ extraArgs: options.extraArgs });
+      return (async function* () {
+        yield { type: "result", subtype: "success", result: "ok", is_error: false };
+      })() as unknown as QueryLike;
+    }
+    // The Claude Code asked for the account's models: Claude Code's own
+    // sign-in, nothing set aside or added; it names whoever the CLI says.
+    if (options.extraArgs !== undefined) run.wrongLaunches.push(`account models asked with ${JSON.stringify(options.extraArgs)}`);
     return {
       accountInfo: async () => {
         const email = await readFile(run.mark, "utf8").catch(() => null);
@@ -531,7 +491,6 @@ async function setUp(): Promise<Run & { restore: () => Promise<void> }> {
   run.unmount = await mountPlugin();
   const restore = async () => {
     unsubscribe();
-    resetLogin();
     if (run.unmount) await run.unmount();
     setQueryFactory(null);
     setClaudeAvailability(null);
@@ -545,7 +504,7 @@ async function setUp(): Promise<Run & { restore: () => Promise<void> }> {
 }
 
 test(
-  "Settings → Claude, the model menus and every launch follow any sequence of sign-ins, switches and plugin reloads",
+  "Settings → Claude, the model menus and every launch follow any sequence of picks in Settings → AI, sign-ins and plugin reloads",
   () =>
     hegel.testAsync(
       async (tc) => {
@@ -557,51 +516,6 @@ test(
         }
       },
       { testCases: CASES },
-    ),
-  600_000,
-);
-
-// Found by this suite, against specs/agents/claude.feature.md S7: "Check
-// sign-in" asked afresh only when someone was signed in, so after a
-// sign-out in a terminal — or a proxy that turned up in Claude Code's own
-// settings while nobody was signed in — "Default model" kept the models it
-// was offering before, for the ten minutes they are kept.
-test(
-  "after Check sign-in the menus offer what it found, whatever changed outside the app before",
-  () =>
-    hegel.testAsync(
-      async (tc) => {
-        const run = await setUp();
-        try {
-          const m = run.model;
-          if (tc.draw(gs.booleans())) {
-            m.signedIn = tc.draw(gs.sampledFrom(EMAILS));
-            await writeFile(run.mark, m.signedIn);
-          }
-          // The menus are asked, and keep the answer.
-          await answered("GET", "/api/claude/models");
-          // Then, outside the app: a sign-in or sign-out in a terminal, or a
-          // proxy in Claude Code's own settings.
-          if (tc.draw(gs.booleans())) {
-            m.signedIn = tc.draw(gs.optional(gs.sampledFrom(EMAILS)));
-            if (m.signedIn) await writeFile(run.mark, m.signedIn);
-            else await rm(run.mark, { force: true });
-          } else {
-            m.fileUrl = tc.draw(proxyUrl());
-            m.fileToken = tc.draw(gs.optional(gs.sampledFrom(FILE_TOKENS)));
-            await writeClaudeCodeSettings(run);
-          }
-          await answered("POST", "/api/claude/login/check");
-          const res = await answered("GET", "/api/claude/models");
-          const expected = expectedModels(m);
-          tc.note(`signed in: ${m.signedIn}, mode: ${effectiveMode(m)}; expected ${JSON.stringify(expected)}, got ${res.status} ${JSON.stringify(res.body)}`);
-          expect(res.status).toBe(expected.status);
-          expect(res.body.models).toEqual(expected.models);
-        } finally {
-          await run.restore();
-        }
-      },
-      { testCases: 50 },
     ),
   600_000,
 );
