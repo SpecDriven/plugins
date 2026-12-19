@@ -20,7 +20,7 @@ import { setSecretBackend } from "@specdriven/app/src/server/secrets";
 import { writeState } from "@specdriven/app/src/server/state";
 import { issueArguments, outline, pickIssueTool, resultText, type McpTool } from "../src/server/mcpIssue";
 import { normalizeMcpUrl } from "../src/server/mcpServers";
-import { mountJira } from "./app";
+import { mountImportSpecs, mountJira } from "./app";
 
 const SITE = "https://jira.acme.com";
 
@@ -176,6 +176,8 @@ const realHome = process.env.SPECDRIVEN_HOME;
 const realHosted = process.env.SPECDRIVEN_HOSTED;
 
 let unmount: (() => Promise<void>) | null = null;
+/** The import's routes, which ask the plugin's reader. */
+let unmountImport: (() => Promise<void>) | null = null;
 const jiraOn = async (on: boolean) => {
   await unmount?.();
   unmount = on ? await mountJira() : null;
@@ -192,6 +194,7 @@ beforeEach(async () => {
   const data = join(root, "data");
   await createFeature(data, "Seed");
   await writeState({ dataRepo: data }, root);
+  unmountImport = await mountImportSpecs();
   await jiraOn(true);
   stubbed = { auth: true, tools: [SEARCH, GET_ISSUE], answer: (call) => text(trimmed(String(call.arguments.issue_key))), registers: true };
   seen = [];
@@ -208,6 +211,8 @@ afterEach(async () => {
   reloader.stop();
   server.stop(true);
   await jiraOn(false);
+  await unmountImport?.();
+  unmountImport = null;
   await rm(root, { recursive: true, force: true });
   await rm(home, { recursive: true, force: true });
   for (const [name, value] of [

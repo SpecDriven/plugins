@@ -96,7 +96,15 @@ async function mount(el: React.ReactElement): Promise<HTMLElement> {
   return host;
 }
 
+/**
+ * What SpecDriven 0.1.334 and later also hand a feature's dialog. Older
+ * apps' props have no such members, so they are spread in, which their type
+ * check passes over.
+ */
+const newerDialogProps = { featureCreated: () => {}, refreshSettings: () => {} };
+
 const dialogProps = (f: Feature | null, file: string | null = FILE): FeatureDialogProps => ({
+  ...newerDialogProps,
   file,
   feature: f,
   demo: false,

@@ -16,6 +16,8 @@ const opened: string[] = [];
 const app = {
   openSettings: (id?: string) => void opened.push(`settings ${id ?? ""}`),
   expandSidebar: () => void opened.push("expand"),
+  // SpecDriven 0.1.334 and later ask the shell for the selected folder too; older ones pass it over.
+  selectedFolder: () => null,
 };
 
 const g = globalThis as { localStorage?: Storage };
