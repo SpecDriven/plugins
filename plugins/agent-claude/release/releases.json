@@ -2,6 +2,16 @@
   "plugin": "agent-claude",
   "releases": [
     {
+      "version": "2.0.0",
+      "file": "agent-claude-2.0.0.zip",
+      "sha256": "80fa954b2a9129178cb9ea228b82968166818f64989fb6e902f810f6ba7a9395",
+      "size": 383508,
+      "date": "2026-12-19",
+      "api": "1",
+      "minAppVersion": "0.1.333",
+      "notes": "Claude Code's API is set in Settings → AI: the Anthropic API server picked for Claude Code there, its key handed over, or Claude Code's own sign-in with none picked. A proxy kept in Settings → Claude is handed to Settings → AI once; the address, token, Check connection, email sign-in and proxy timeout leave Settings → Claude. Claude Code is fetched the first time a Claude starts where none is installed"
+    },
+    {
       "version": "1.23.4",
       "file": "agent-claude-1.23.4.zip",
       "sha256": "9dd04dd39019915b054fe1fbf5ff59cccc2fbb289931595a8a58ca29ad4e07d1",
@@ -90,16 +100,6 @@
       "api": "1",
       "minAppVersion": "0.1.196",
       "notes": "The session popover lists Claude's MCP servers, turns them on and off and signs in to them"
-    },
-    {
-      "version": "1.19.3",
-      "file": "agent-claude-1.19.3.zip",
-      "sha256": "eebd062eed9b5c5ec8cb1bdee18bd2c5fb2a271c5d3d80a5db3fabf4028f980d",
-      "size": 512472,
-      "date": "2026-11-14",
-      "api": "1",
-      "minAppVersion": "0.1.196",
-      "notes": "A default model the sign-in does not offer (one chosen under the API before switching to the account) is not used and leaves no stray row in the pane's menu"
     }
   ]
 }
