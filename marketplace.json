@@ -13,6 +13,7 @@
       "category": "modeling",
       "tags": [
         "canvas",
+        "experimental",
         "formerly-built-in"
       ],
       "api": "1"
@@ -24,7 +25,8 @@
       "version": "1.0.1",
       "category": "modeling",
       "tags": [
-        "canvas"
+        "canvas",
+        "experimental"
       ],
       "api": "1"
     },
@@ -127,6 +129,7 @@
       "version": "1.5.2",
       "category": "agents",
       "tags": [
+        "experimental",
         "openai"
       ],
       "api": "1",
@@ -145,7 +148,10 @@
       "agent": {
         "id": "pi",
         "command": "pi"
-      }
+      },
+      "tags": [
+        "experimental"
+      ]
     }
   ]
 }
