@@ -11,6 +11,10 @@
       "description": "Event Models drawn on a canvas, sliced into specs — the Event Models tab, formerly built in",
       "version": "2.1.1",
       "category": "modeling",
+      "tags": [
+        "canvas",
+        "formerly-built-in"
+      ],
       "api": "1"
     },
     {
@@ -19,6 +23,9 @@
       "description": "Classic Event Storming: a wall of sticky notes — domain events on a timeline, commands, actors, policies, aggregates, read models, external systems and hotspots",
       "version": "1.0.1",
       "category": "modeling",
+      "tags": [
+        "canvas"
+      ],
       "api": "1"
     },
     {
@@ -27,6 +34,12 @@
       "description": "Features published as pages of a Confluence wiki, or as files to copy into it, and wiki pages read into a new feature, with a token per wiki in Settings — formerly built in",
       "version": "1.0.0",
       "category": "integrations",
+      "tags": [
+        "atlassian",
+        "publish",
+        "import",
+        "formerly-built-in"
+      ],
       "api": "1"
     },
     {
@@ -35,6 +48,11 @@
       "description": "A feature's scenarios published as qTest test cases, with the qTest token in Settings — formerly built in",
       "version": "1.0.1",
       "category": "integrations",
+      "tags": [
+        "testing",
+        "publish",
+        "formerly-built-in"
+      ],
       "api": "1"
     },
     {
@@ -43,6 +61,13 @@
       "description": "Jira through its MCP server, signed in to at the browser: a Jira tab with the hours logged on your issues, worklogs you log, and a chat answered by the model set in Settings → AI; and issues read into a new feature from a folder's ⋯ menu",
       "version": "3.0.0",
       "category": "integrations",
+      "tags": [
+        "atlassian",
+        "mcp",
+        "ai",
+        "import",
+        "time-tracking"
+      ],
       "api": "1"
     },
     {
@@ -51,6 +76,10 @@
       "description": "Call a site with the cookies of a browser you signed in to, without holding a token: each browser session has its own profile and its own local port",
       "version": "1.1.1",
       "category": "integrations",
+      "tags": [
+        "browser",
+        "proxy"
+      ],
       "api": "1"
     },
     {
@@ -59,6 +88,10 @@
       "description": "A Pomodoro timer for your own work: a timer icon in the sidebar header that opens its bar, the p key, the clock in the window title, and its lengths and sound in Settings — formerly built in",
       "version": "1.0.0",
       "category": "productivity",
+      "tags": [
+        "timer",
+        "formerly-built-in"
+      ],
       "api": "1"
     },
     {
@@ -67,6 +100,9 @@
       "description": "A sample tab: the scaffold `specdriven plugin new` writes, built to dist/",
       "version": "0.1.0",
       "category": "samples",
+      "tags": [
+        "scaffold"
+      ],
       "api": "1"
     },
     {
@@ -75,6 +111,9 @@
       "description": "Claude Code in the coding agent pane — the chat, its permissions and slash commands — sending its API calls to the Anthropic server picked for it in Settings → AI, or signed in on its own",
       "version": "2.0.1",
       "category": "agents",
+      "tags": [
+        "anthropic"
+      ],
       "api": "1",
       "agent": {
         "id": "claude",
@@ -87,6 +126,9 @@
       "description": "OpenAI Codex in the coding agent pane, over the Codex CLI's app server — with how it signs in (your ChatGPT account or the API) in Settings",
       "version": "1.5.2",
       "category": "agents",
+      "tags": [
+        "openai"
+      ],
       "api": "1",
       "agent": {
         "id": "codex",

@@ -3,7 +3,7 @@
 The SpecDriven plugin marketplace: a git repository with `marketplace.json`
 at its root, which the app reads from Settings → Plugins → Marketplaces
 (it is the default index). Each row names a plugin, a description, a
-version, a category and a source — a git url pinned to a `ref`, or a
+version, a category, tags and a source — a git url pinned to a `ref`, or a
 subdirectory of this repository. Plugins listed here are released in
 versions: each has a `release/` folder holding one zip per version, which
 the app installs from, so any version in it can be installed and an older
@@ -20,6 +20,32 @@ A row's `name` is the plugin's manifest id (`specdriven.id` in its
 package.json): the app installs by that name and refuses a clone whose
 manifest says otherwise. `version`, `category` and `api` are what the index
 claims; the manifest is checked again after the clone.
+
+## Tags
+
+A row may carry `tags`: words that classify the plugin across categories.
+
+```json
+"category": "integrations",
+"tags": ["atlassian", "mcp", "experimental"],
+```
+
+A tag is lowercase letters and digits, words joined by dashes, at most 32
+characters. The app shows a row's tags in the marketplace list, each tag in
+a colour of its own, and puts every tag the marketplaces use above the list
+as a filter: picking tags narrows the list to the plugins that carry all of
+them. Tags live in the index alone, not in the plugin's package.json, so
+changing them is not a release.
+
+One tag means more than its word. A plugin tagged **`experimental`**:
+
+- is not listed in the app until the user picks the `experimental` tag —
+  unless it is installed already, so it can still be updated and removed;
+- is not installed on its own for a command found on PATH, nor offered in
+  the agent pane's empty state (see Coding agents);
+- is not built by CI for every change (see CI and publishing).
+
+An app from before tags ignores them and lists every row.
 
 ## Releases
 
@@ -105,9 +131,18 @@ the app, checked out beside this repository at three refs:
   nightly run requires it, so an app change that breaks a plugin is caught
   before it ships.
 
+A plugin tagged `experimental` is not built for every change. On a pull
+request or a push to `main`, `scripts/ci-matrix.ts` puts it in the matrix
+only when the change touches its folder — or when it cannot tell what
+changed. The nightly run and a run started from the Actions tab build every
+plugin, experimental or not, and so does `bun scripts/ci-matrix.ts` on your
+own machine. The index check below covers every row and release folder in
+every run.
+
 `scripts/check-index.ts` checks each row against its package.json with the
 app's own parsers: id, version and api must match, `dist/` must exist, and
-every folder under `plugins/` must be listed. It checks each `release/`
+every folder under `plugins/` must be listed, and a row's tags must be well
+formed. It checks each `release/`
 folder too: every zip `releases.json` lists is there with the checksum and
 size it claims and holds the plugin and version its row says, nothing
 unlisted is in the folder, the newest version is the one package.json

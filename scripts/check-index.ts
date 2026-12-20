@@ -10,6 +10,10 @@
 // version is the one package.json names, and a zip that `main` already has
 // is unchanged — a release is never written again.
 //
+// A row's `tags` are checked here too (scripts/tags.ts), from the file as
+// written: the app drops a tag it cannot read rather than refuse the index,
+// and an app from before tags does not read them at all.
+//
 //   bun scripts/check-index.ts
 //
 // The app checkout defaults to ../specdriven-app beside this repository
@@ -23,6 +27,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { $ } from "bun";
+import { tagProblems } from "./tags";
 
 const root = resolve(import.meta.dir, "..");
 const app = resolve(process.env.SPECDRIVEN_APP ?? join(root, "..", "specdriven-app"));
@@ -63,7 +68,11 @@ const onBase = async (path: string): Promise<string | null> => {
 };
 
 const problems: string[] = [];
-const index = parseMarketplaceIndex(await Bun.file(join(root, "marketplace.json")).json());
+const rawIndex = await Bun.file(join(root, "marketplace.json")).json();
+const index = parseMarketplaceIndex(rawIndex);
+const rawRows = new Map<string, { tags?: unknown }>(
+  (rawIndex.plugins as { name: string; tags?: unknown }[]).map((row) => [row.name, row]),
+);
 const listed = new Set<string>();
 let zips = 0;
 
@@ -71,6 +80,7 @@ for (const row of index.plugins) {
   const fail = (why: string) => problems.push(`${row.name}: ${why}`);
   const refusal = indexRowRefusal(row);
   if (refusal) fail(refusal);
+  for (const problem of tagProblems(rawRows.get(row.name)?.tags)) fail(problem);
   const sub = subdirectorySource(row.source);
   if (sub === null) continue; // a git source lives elsewhere; its own repo checks it
   listed.add(sub);
