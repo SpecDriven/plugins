@@ -107,12 +107,18 @@ for (const row of index.plugins) {
   }
   const api = pkg.specdriven?.api === undefined ? undefined : String(pkg.specdriven.api);
   if (row.api !== undefined && row.api !== api) fail(`the index claims api ${row.api} but the manifest says ${api}`);
-  // An app from before release folders loads dist/ only, so each half the
-  // manifest names must be there while dist/ is committed.
-  for (const half of [manifest.host, manifest.client]) {
+  // An app from before release folders loads dist/ only, so each half, and
+  // each on-demand part, the manifest names must be there while dist/ is
+  // committed.
+  for (const half of [manifest.host, manifest.client, ...parts(pkg.specdriven?.lazy)]) {
     if (half && !existsSync(join(dir, half))) fail(`${half} is missing; run \`specdriven plugin build\``);
   }
   if (releases) zips += await checkReleases(sub, dir, row.name, manifest.version, fail);
+}
+
+/** The files of the parts a manifest loads on demand: `"lazy": { "pane": "./dist/pane.js" }`. */
+function parts(lazy: unknown): string[] {
+  return lazy && typeof lazy === "object" ? Object.values(lazy).filter((f) => typeof f === "string") : [];
 }
 
 /** A plugin's release folder; answers how many zips it checked. */
@@ -198,7 +204,7 @@ async function checkReleases(
         `${RELEASES_FILE} says ${release.version} needs SpecDriven ${release.minAppVersion ?? "any"}; its manifest says ${zipFloor ?? "any"}`,
       );
     }
-    for (const half of [section.host, section.client]) {
+    for (const half of [section.host, section.client, ...parts(section.lazy)]) {
       if (typeof half === "string" && !entries.some((e) => e.path === half.replace(/^\.\//, ""))) {
         fail(`${at} does not hold ${half}, which its manifest names`);
       }
