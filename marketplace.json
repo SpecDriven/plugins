@@ -68,6 +68,14 @@
       "api": "1"
     },
     {
+      "name": "excalidraw",
+      "source": "./plugins/excalidraw",
+      "description": "Diagrams drawn in Excalidraw from any Markdown editor's toolbar and kept as images in the data folder, and boxes and arrows drawn over an image already in the text",
+      "version": "1.0.0",
+      "category": "productivity",
+      "api": "1"
+    },
+    {
       "name": "hello-tab",
       "source": "./plugins/hello-tab",
       "description": "A sample tab: the scaffold `specdriven plugin new` writes, built to dist/",

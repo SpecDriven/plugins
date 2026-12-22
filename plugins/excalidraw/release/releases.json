@@ -1,0 +1,15 @@
+{
+  "plugin": "excalidraw",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "file": "excalidraw-1.0.0.zip",
+      "sha256": "6dfb10ab7fc159b4109a1871b327571d2e04c8e03a8f3679ba370c9b52c2e0a9",
+      "size": 3005371,
+      "date": "2026-12-22",
+      "api": "1",
+      "minAppVersion": "0.1.337",
+      "notes": "Excalidraw diagrams and image markup, as built into SpecDriven until now"
+    }
+  ]
+}
