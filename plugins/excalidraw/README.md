@@ -40,6 +40,7 @@ src/client.tsx        loaded with the app: the two tools, and which images they 
 src/panes.tsx         loaded on demand: the two panes and the library
 src/ui/               the panes, their styles, and the rules for names and stored markup
 src/ui/libraryCss.ts  run at build time: the library's stylesheet with its font inside
+scripts/postinstall.ts  after bun install: takes one Node-only word out of the library
 test/                 bun test, against an app checkout
 ```
 

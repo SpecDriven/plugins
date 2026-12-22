@@ -9,6 +9,7 @@
     "./client": "./dist/client.js"
   },
   "scripts": {
+    "postinstall": "bun scripts/postinstall.ts",
     "build": "specdriven plugin build",
     "test": "bun test",
     "typecheck": "tsc --noEmit"

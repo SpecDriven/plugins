@@ -31,3 +31,11 @@ test("only the on-demand part holds the library", async () => {
   expect(library.map((mark) => panes.includes(mark))).toEqual([true, true]);
   expect(client.length).toBeLessThan(200_000);
 });
+
+test("the built files name no folder of the computer they were built on", async () => {
+  for (const file of ["client.js", "panes.js"]) {
+    const code = await Bun.file(join(import.meta.dir, "../dist", file)).text();
+    // As yes or no, for the same reason.
+    expect([file, code.includes("__dirname"), /\/(Users|home|private|tmp)\//.test(code)]).toEqual([file, false, false]);
+  }
+});

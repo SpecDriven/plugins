@@ -7737,7 +7737,7 @@ function FQ(F, L, I, y) {
   let xA = new Uint8Array(L.subarray(LA, LA + t));
   return F.hb_blob_destroy(v), F.hb_face_destroy(r), F.hb_face_destroy(J), F.free(K), xA;
 }
-var __dirname = "/private/tmp/claude-501/-Users-I574426-dev-personal-SpecDriven-specdriven-app--claude-worktrees-excalidraw-plugin-extraction-498591/6feadedd-58e7-4804-816e-fe3289855b27/scratchpad/plugins/plugins/excalidraw/node_modules/@excalidraw/excalidraw/dist/prod", GQ, Og, oQ, vg, Bg = null, hQ = () => new Promise((F, L) => {
+var GQ, Og, oQ, vg, Bg = null, hQ = () => new Promise((F, L) => {
   try {
     vg({ wasmBinary: Og }).then((I) => {
       try {
@@ -7811,7 +7811,7 @@ var init_chunk_EIO257PC = __esm(() => {
       }
       let CA, gI, FA, II;
       if (r) {
-        t = `${__dirname}/`;
+        t = `/`;
         let A, g;
         CA = function(Q, B) {
           let E;
