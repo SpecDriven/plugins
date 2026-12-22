@@ -11,10 +11,13 @@ var ConfluenceConflictNotice = m.ConfluenceConflictNotice;
 var FailureLine = m.FailureLine;
 var MAX_PAUSE_SECONDS = m.MAX_PAUSE_SECONDS;
 var Menu = m.Menu;
+var ModelSelect = m.ModelSelect;
 var PageSkeleton = m.PageSkeleton;
 var PromptChoices = m.PromptChoices;
 var SaveIndicator = m.SaveIndicator;
 var Tooltip = m.Tooltip;
+var agentModelsOf = m.agentModelsOf;
+var agentsFromState = m.agentsFromState;
 var aiStore = m.aiStore;
 var backdropDismiss = m.backdropDismiss;
 var confluenceParentUrlProblem = m.confluenceParentUrlProblem;
@@ -23,16 +26,27 @@ var dispositionFileName = m.dispositionFileName;
 var featurePath = m.featurePath;
 var fetchConfluenceTokens = m.fetchConfluenceTokens;
 var markText = m.markText;
+var modelProblem = m.modelProblem;
+var normalizeAhaBase = m.normalizeAhaBase;
 var normalizeConfluenceBase = m.normalizeConfluenceBase;
 var normalizeJiraBase = m.normalizeJiraBase;
 var normalizeQtestBase = m.normalizeQtestBase;
+var oneShotAgents = m.oneShotAgents;
+var parseAhaRecordUrl = m.parseAhaRecordUrl;
+var parseAhaRef = m.parseAhaRef;
+var parseConfluencePageUrl = m.parseConfluencePageUrl;
+var parseJiraIssueUrl = m.parseJiraIssueUrl;
 var parseModuleUrl = m.parseModuleUrl;
 var pauseSecondsFromDraft = m.pauseSecondsFromDraft;
 var postConfluencePublish = m.postConfluencePublish;
+var sameAhaBase = m.sameAhaBase;
+var sameConfluenceBase = m.sameConfluenceBase;
+var sameJiraBase = m.sameJiraBase;
 var sameQtestBase = m.sameQtestBase;
 var saveBlob = m.saveBlob;
 var slugify = m.slugify;
 var toast = m.toast;
+var useAgentPick = m.useAgentPick;
 var useAi = m.useAi;
 var useAppDialog = m.useAppDialog;
 var useFocusTrap = m.useFocusTrap;
@@ -173,8 +187,7 @@ function signInText(info) {
     return info.problem;
   if (info.server)
     return `Claude Code sends its API calls to ${info.server.label} (${info.server.url}), with the key kept in Settings → AI.`;
-  const where = info.own?.url ? `Claude Code's own settings send its API calls to ${info.own.url}${info.own.urlSource ? ` (${info.own.urlSource})` : ""}.` : info.own?.login?.loggedIn ? `Claude Code is signed in${info.own.login.email ? ` as ${info.own.login.email}` : ""}.` : !info.cliAvailable && info.canFetchClaude ? "Claude Code is fetched the first time a Claude starts; sign it in then by running claude in a terminal." : "Claude Code is not signed in: run claude in a terminal to sign in.";
-  return `${where} Or pick an Anthropic API server added in Settings → AI.`;
+  return "Choose the API provider";
 }
 function serversFor(use, connections) {
   return connections.filter((c) => c.id === use?.override?.connection || (use?.needs ?? ["anthropic"]).every((n) => c.capabilities[n]));
@@ -183,6 +196,8 @@ function ClaudeApi({ info, onPicked }) {
   const now = useAi();
   const [refused, setRefused] = useState(null);
   const use = now?.uses.find((u) => u.id === CLAUDE_API_USE_ID);
+  const servers = serversFor(use, now?.connections ?? []);
+  const picked = use?.override?.connection ?? "";
   const pick = async (value) => {
     setRefused(await aiStore.patch({ uses: { [CLAUDE_API_USE_ID]: value } }));
     onPicked();
@@ -204,12 +219,32 @@ function ClaudeApi({ info, onPicked }) {
           })
         ]
       }),
-      now && !now.off && /* @__PURE__ */ jsx(AiPicker, {
-        connections: serversFor(use, now.connections),
-        value: use?.override ?? null,
-        inherit: use?.unpicked ?? "Claude Code's own sign-in",
-        label: "Claude Code",
-        onChange: (value) => void pick(value)
+      now && !now.off && /* @__PURE__ */ jsx("span", {
+        className: "ai-picker",
+        children: /* @__PURE__ */ jsxs("select", {
+          "aria-label": "Claude Code — answered by",
+          value: picked,
+          onChange: (e) => void pick({ connection: e.target.value }),
+          children: [
+            !picked && /* @__PURE__ */ jsx("option", {
+              value: "",
+              disabled: true,
+              hidden: true,
+              children: "Not set"
+            }),
+            servers.map((c) => /* @__PURE__ */ jsx("option", {
+              value: c.id,
+              children: c.available ? c.label : `${c.label} — not available`
+            }, c.id)),
+            picked && !servers.some((c) => c.id === picked) && /* @__PURE__ */ jsxs("option", {
+              value: picked,
+              children: [
+                picked,
+                " — not installed"
+              ]
+            })
+          ]
+        })
       })
     ]
   });
@@ -510,5 +545,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=DEAC54ACFE458BC064756E2164756E21
+//# debugId=EE8C080805CB9DAC64756E2164756E21
 //# sourceMappingURL=client.js.map

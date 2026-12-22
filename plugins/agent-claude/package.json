@@ -1,6 +1,6 @@
 {
   "name": "@specdriven/plugin-agent-claude",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "license": "Apache-2.0",
   "description": "Claude Code in the coding agent pane, sending its API calls to the Anthropic server picked for it in Settings → AI, or signed in on its own",
   "type": "module",

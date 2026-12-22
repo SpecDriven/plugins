@@ -2,6 +2,16 @@
   "plugin": "agent-claude",
   "releases": [
     {
+      "version": "2.0.2",
+      "file": "agent-claude-2.0.2.zip",
+      "sha256": "6bb4616e74cc52fa61c9b79681592e492fad6cec0cef2e8266806c5a8558d2de",
+      "size": 407555,
+      "date": "2026-12-22",
+      "api": "1",
+      "minAppVersion": "0.1.333",
+      "notes": "Settings → Claude's API row asks to choose the API provider and lists only the Anthropic servers from Settings → AI; Claude Code's own sign-in is no longer an entry of that menu"
+    },
+    {
       "version": "2.0.1",
       "file": "agent-claude-2.0.1.zip",
       "sha256": "33c6ebfa25e0e3f137a633f5ae1a2af2e041db1cd3c44d337a227cf952a88c0e",
@@ -90,16 +100,6 @@
       "api": "1",
       "minAppVersion": "0.1.196",
       "notes": "MCP servers before a session: the pane's MCP servers… dialog lists Claude's servers for a folder, turns them on and off, signs in to them, adds and deletes them, and says what their tools take of the context window"
-    },
-    {
-      "version": "1.21.0",
-      "file": "agent-claude-1.21.0.zip",
-      "sha256": "c13cba11e36f821825453c2e7494457beacd63a5b8b4bad500ab3bd384cc1ae2",
-      "size": 517767,
-      "date": "2026-11-24",
-      "api": "1",
-      "minAppVersion": "0.1.196",
-      "notes": "Agent SDK 0.3.331 (Claude Code 2.1.331); Settings → Claude says when the local Claude Code is older than the release the SDK is built for"
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AiPicker, aiStore, useAi, type AiConnectionInfo, type AiPick, type AiUseInfo } from "@specdriven/client";
+import { aiStore, useAi, type AiConnectionInfo, type AiPick, type AiUseInfo } from "@specdriven/client";
 import type { AccountModel } from "../accountModels";
 import { inList, narrowModels } from "../modelMenu";
 import { CLAUDE_EFFORTS, CLAUDE_MODEL_ALIASES, type ClaudeEffort } from "../settings";
@@ -101,18 +101,11 @@ export function claudeModelsOf(settings: Record<string, unknown>): string[] | nu
   return Array.isArray(list) ? list.filter((m): m is string => typeof m === "string") : [];
 }
 
-/** What the API row says under its name: where Claude Code's calls go now. */
-export function signInText(info: Pick<ClaudeAuthInfo, "server" | "problem" | "own" | "cliAvailable" | "canFetchClaude">): string {
+/** What the API row says under its name: the server picked, why it cannot be used, or, with none picked, to choose one. */
+export function signInText(info: Pick<ClaudeAuthInfo, "server" | "problem">): string {
   if (info.problem) return info.problem;
   if (info.server) return `Claude Code sends its API calls to ${info.server.label} (${info.server.url}), with the key kept in Settings → AI.`;
-  const where = info.own?.url
-    ? `Claude Code's own settings send its API calls to ${info.own.url}${info.own.urlSource ? ` (${info.own.urlSource})` : ""}.`
-    : info.own?.login?.loggedIn
-      ? `Claude Code is signed in${info.own.login.email ? ` as ${info.own.login.email}` : ""}.`
-      : !info.cliAvailable && info.canFetchClaude
-        ? "Claude Code is fetched the first time a Claude starts; sign it in then by running claude in a terminal."
-        : "Claude Code is not signed in: run claude in a terminal to sign in.";
-  return `${where} Or pick an Anthropic API server added in Settings → AI.`;
+  return "Choose the API provider";
 }
 
 /** The connections Claude Code's field offers: the Anthropic API servers, and the one kept for it whatever it is. */
@@ -121,15 +114,19 @@ export function serversFor(use: Pick<AiUseInfo, "needs" | "override"> | undefine
 }
 
 /**
- * Where Claude Code's API calls go: the field Settings → AI shows for
- * "Claude Code", here too, and what the sign-in is now. A change made here
- * is made in Settings → AI, and one made there shows here.
+ * Where Claude Code's API calls go: the pick Settings → AI keeps for "Claude
+ * Code", here too. A change made here is made in Settings → AI, and one made
+ * there shows here. The menu offers the servers only: with none picked it
+ * reads "Not set", which cannot be chosen, and a pick is taken back in
+ * Settings → AI.
  */
 export function ClaudeApi({ info, onPicked }: { info: ClaudeAuthInfo; onPicked: () => void }) {
   const now = useAi();
   const [refused, setRefused] = useState<string | null>(null);
   const use = now?.uses.find((u) => u.id === CLAUDE_API_USE_ID);
-  const pick = async (value: AiPick | null) => {
+  const servers = serversFor(use, now?.connections ?? []);
+  const picked = use?.override?.connection ?? "";
+  const pick = async (value: AiPick) => {
     setRefused(await aiStore.patch({ uses: { [CLAUDE_API_USE_ID]: value } }));
     onPicked();
   };
@@ -141,13 +138,21 @@ export function ClaudeApi({ info, onPicked }: { info: ClaudeAuthInfo; onPicked: 
         {refused && <span className="settings-row-hint ai-use-problem">{refused}</span>}
       </span>
       {now && !now.off && (
-        <AiPicker
-          connections={serversFor(use, now.connections)}
-          value={use?.override ?? null}
-          inherit={use?.unpicked ?? "Claude Code's own sign-in"}
-          label="Claude Code"
-          onChange={(value) => void pick(value)}
-        />
+        <span className="ai-picker">
+          <select aria-label="Claude Code — answered by" value={picked} onChange={(e) => void pick({ connection: e.target.value })}>
+            {!picked && (
+              <option value="" disabled hidden>
+                Not set
+              </option>
+            )}
+            {servers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.available ? c.label : `${c.label} — not available`}
+              </option>
+            ))}
+            {picked && !servers.some((c) => c.id === picked) && <option value={picked}>{picked} — not installed</option>}
+          </select>
+        </span>
       )}
     </div>
   );
