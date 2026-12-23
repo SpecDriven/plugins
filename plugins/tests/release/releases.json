@@ -1,0 +1,15 @@
+{
+  "plugin": "tests",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "file": "tests-1.0.0.zip",
+      "sha256": "bce58a14787eb86ac175af1951b247b7d4e47df19f7c7be24a3e5074bedef030",
+      "size": 27446,
+      "date": "2026-12-23",
+      "api": "1",
+      "minAppVersion": "0.1.339",
+      "notes": "Test cases, plans and runs, moved from the app to the marketplace. Formerly built in."
+    }
+  ]
+}
