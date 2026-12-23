@@ -52,6 +52,14 @@
       "api": "1"
     },
     {
+      "name": "import-specs",
+      "source": "./plugins/import-specs",
+      "description": "Features made from what a team already wrote: Jira issues and Confluence pages proposed as scenarios by a model, and Aha! features read with their requirements — formerly built in",
+      "version": "1.0.0",
+      "category": "integrations",
+      "api": "1"
+    },
+    {
       "name": "tokenless-proxy",
       "source": "./plugins/tokenless-proxy",
       "description": "Call a site with the cookies of a browser you signed in to, without holding a token: each browser session has its own profile and its own local port",
