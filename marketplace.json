@@ -114,7 +114,7 @@
       "name": "agent-claude",
       "source": "./plugins/agent-claude",
       "description": "Claude Code in the coding agent pane — the chat, its permissions and slash commands — sending its API calls to the Anthropic server picked for it in Settings → AI, or signed in on its own",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "category": "agents",
       "api": "1",
       "agent": {

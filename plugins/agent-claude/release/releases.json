@@ -2,6 +2,16 @@
   "plugin": "agent-claude",
   "releases": [
     {
+      "version": "2.0.3",
+      "file": "agent-claude-2.0.3.zip",
+      "sha256": "8933dde50a4a39bdac4bc27ba7823741d65acbbe5cf194b7b4945606f86cfdd7",
+      "size": 423052,
+      "date": "2026-12-22",
+      "api": "1",
+      "minAppVersion": "0.1.333",
+      "notes": "Agent SDK 0.3.355 (Claude Code 2.1.355)"
+    },
+    {
       "version": "2.0.2",
       "file": "agent-claude-2.0.2.zip",
       "sha256": "6bb4616e74cc52fa61c9b79681592e492fad6cec0cef2e8266806c5a8558d2de",
@@ -90,16 +100,6 @@
       "api": "1",
       "minAppVersion": "0.1.196",
       "notes": "Agent SDK 0.3.332 (Claude Code 2.1.332)"
-    },
-    {
-      "version": "1.22.0",
-      "file": "agent-claude-1.22.0.zip",
-      "sha256": "d29fa685eb21c9cec75bb28b5467435e3a1e34d40222721a25f7115c2228a27d",
-      "size": 520158,
-      "date": "2026-11-24",
-      "api": "1",
-      "minAppVersion": "0.1.196",
-      "notes": "MCP servers before a session: the pane's MCP servers… dialog lists Claude's servers for a folder, turns them on and off, signs in to them, adds and deletes them, and says what their tools take of the context window"
     }
   ]
 }
