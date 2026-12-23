@@ -2,6 +2,16 @@
   "plugin": "agent-claude",
   "releases": [
     {
+      "version": "2.0.4",
+      "file": "agent-claude-2.0.4.zip",
+      "sha256": "1d1cc9cbd0ce453f251bd115a579fc901ec11e53c9be108ce06e9604ce937a1d",
+      "size": 423457,
+      "date": "2026-12-23",
+      "api": "1",
+      "minAppVersion": "0.1.333",
+      "notes": "Agent SDK 0.3.357 (Claude Code 2.1.357)"
+    },
+    {
       "version": "2.0.3",
       "file": "agent-claude-2.0.3.zip",
       "sha256": "8933dde50a4a39bdac4bc27ba7823741d65acbbe5cf194b7b4945606f86cfdd7",
@@ -90,16 +100,6 @@
       "api": "1",
       "minAppVersion": "0.1.196",
       "notes": "An earlier session opened from the pane's Earlier sessions list is carried on by its next message: Claude Code resumes the conversation in the folder and on the model it ran in"
-    },
-    {
-      "version": "1.22.1",
-      "file": "agent-claude-1.22.1.zip",
-      "sha256": "6c0c9ead98347497c6d45fa2f2c55648272bd82d255b1c0241053c611d85b692",
-      "size": 522463,
-      "date": "2026-11-28",
-      "api": "1",
-      "minAppVersion": "0.1.196",
-      "notes": "Agent SDK 0.3.332 (Claude Code 2.1.332)"
     }
   ]
 }

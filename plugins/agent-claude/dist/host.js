@@ -19356,7 +19356,7 @@ function ppt(e) {
   }
 }
 function Ioe(e, t, n) {
-  let r = { timestamp: new Date().toISOString(), level: e, event: t, data: n, cc_version: typeof { VERSION: "0.3.355" } < "u" ? "0.3.355" : "unknown" };
+  let r = { timestamp: new Date().toISOString(), level: e, event: t, data: n, cc_version: typeof { VERSION: "0.3.357" } < "u" ? "0.3.357" : "unknown" };
   return ee(r) + `
 `;
 }
@@ -21488,7 +21488,7 @@ function hH(e, t) {
     g = a.prompt, h = a.snapshot;
   else if (a.type === "preset")
     _ = a.append, S = a.excludeDynamicSections, h = a.snapshot;
-  process.env.CLAUDE_AGENT_SDK_VERSION = "0.3.355";
+  process.env.CLAUDE_AGENT_SDK_VERSION = "0.3.357";
   let { abortController: y = i_(), additionalDirectories: b = [], projectConfigRoot: R, agent: C, agents: A, allowedTools: x = [], betas: w, canUseTool: D, continue: M, cwd: O, debug: T, debugFile: I, disallowedTools: N = [], tools: G, env: U, executable: Y = Fo() ? "bun" : "node", executableArgs: te = [], extraArgs: j = {}, fallbackModel: q, enableFileCheckpointing: ne, toolConfig: be, forkSession: we, hooks: de, includeHookEvents: se, includePartialMessages: oe, forwardSubagentText: ce, verbatimPrompts: et = false, onElicitation: Ct, onUserDialog: yt, supportedDialogKinds: le, perTaskStopAffordance: tt, askWhenAutoModeCannotCheck: qt, rapidFollowupPreempt: dr, workspaceTrust: gn, persistSession: Tn, sessionStore: Nn, sessionStoreFlush: jr, thinking: Ht, effort: $i, maxThinkingTokens: Bi, maxTurns: zi, maxBudgetUsd: Lp, taskBudget: ji, mcpServers: gl, model: y_, outputFormat: Np, permissionMode: Ar, allowDangerouslySkipPermissions: hl = false, permissionPromptToolName: Tr, permissionPrompts: Mp, plugins: Ki, pluginDelivery: _l = "argv", managedSettingsDelivery: Up = "argv", settingsDelivery: vo, disallowedToolsDelivery: Sl = "argv", additionalDirectoriesDelivery: Wi = "argv", mcpServersDelivery: tc = "initialize", getOAuthToken: nc, getHostAuthToken: yl, workload: Fp, resume: Hp, resumeSessionAt: HO, resumeDropsTurn: Re, sessionId: Et, skills: hn, stderr: tr, strictMcpConfig: Kr } = f, El = Ar;
   if (Nn && Tn === false)
     throw Error("sessionStore cannot be used with persistSession: false -- the storage adapter requires local writes to mirror from. To avoid keeping a local copy, pass env: { ...process.env, CLAUDE_CONFIG_DIR: dir }, where dir is a new private directory such as fs.mkdtempSync(path.join(os.tmpdir(), 'claude-')), and delete dir when the query ends.");
@@ -21527,7 +21527,7 @@ function hH(e, t) {
   if (!Wt.CLAUDE_CODE_ENTRYPOINT)
     Wt.CLAUDE_CODE_ENTRYPOINT = "sdk-ts";
   if (!Wt.CLAUDE_AGENT_SDK_VERSION)
-    Wt.CLAUDE_AGENT_SDK_VERSION = "0.3.355";
+    Wt.CLAUDE_AGENT_SDK_VERSION = "0.3.357";
   if (ne)
     Wt.CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING = "true";
   if (!Object.keys(Wt).some((Pt) => Pt.toUpperCase() === "CLAUDE_CODE_SDK_READS_SESSION_STATE"))
@@ -36015,7 +36015,7 @@ XA==
         try {
           if (await this.sdkMcpServers.get(p)?.connection, n)
             return;
-          let m = await this.handleMcpControlRequest(p, { server_name: p, message: { jsonrpc: "2.0", id: vp + "initialize", method: "initialize", params: { protocolVersion: Rce, capabilities: Ece, clientInfo: { ...bce, version: "0.3.355" } } } }, f);
+          let m = await this.handleMcpControlRequest(p, { server_name: p, message: { jsonrpc: "2.0", id: vp + "initialize", method: "initialize", params: { protocolVersion: Rce, capabilities: Ece, clientInfo: { ...bce, version: "0.3.357" } } } }, f);
           if (n)
             return;
           if (!("result" in m)) {
@@ -36962,7 +36962,7 @@ XA==
 // plugins/agent-claude/src/host.ts
 import { homedir as homedir3 } from "node:os";
 
-// specdriven-shim:@specdriven/host
+// specdriven-shim:app/@specdriven/host
 var m = globalThis.__specdriven?.modules?.["@specdriven/host"];
 if (!m)
   throw new Error("SpecDriven did not publish @specdriven/host for plugins");
@@ -36972,12 +36972,15 @@ var AgentError = m.AgentError;
 var AiError = m.AiError;
 var AiModelError = m.AiModelError;
 var BODY_EXCERPT_CHARS = m.BODY_EXCERPT_CHARS;
+var CASE_PRIORITIES = m.CASE_PRIORITIES;
 var CONFLUENCE_PROGRAM = m.CONFLUENCE_PROGRAM;
 var EFFORT_LEVELS = m.EFFORT_LEVELS;
 var HOSTED_REFUSAL = m.HOSTED_REFUSAL;
+var MAX_ESTIMATE_MINUTES = m.MAX_ESTIMATE_MINUTES;
 var MAX_FEATURE_TICKETS = m.MAX_FEATURE_TICKETS;
 var MAX_PAUSE_SECONDS = m.MAX_PAUSE_SECONDS;
 var QTEST_PROGRAM = m.QTEST_PROGRAM;
+var RESULT_STATUSES = m.RESULT_STATUSES;
 var agentConnection = m.agentConnection;
 var agentOfConnection = m.agentOfConnection;
 var agentPick = m.agentPick;
@@ -36985,10 +36988,13 @@ var agents = m.agents;
 var ahaRecordUrl = m.ahaRecordUrl;
 var ai = m.ai;
 var bodyExcerpt = m.bodyExcerpt;
+var cleanLine = m.cleanLine;
 var cleanSpecName = m.cleanSpecName;
+var cleanText = m.cleanText;
 var commitAndPush = m.commitAndPush;
 var createFeature = m.createFeature;
 var createFileDoc = m.createFileDoc;
+var createTestingDoc = m.createTestingDoc;
 var currentImageName = m.currentImageName;
 var dedupeTicketLinks = m.dedupeTicketLinks;
 var endpointConnection = m.endpointConnection;
@@ -36997,6 +37003,7 @@ var failureAttributes = m.failureAttributes;
 var fileDocDirRel = m.fileDocDirRel;
 var fileExists = m.fileExists;
 var formatExternalLink = m.formatExternalLink;
+var getCurrentUser = m.getCurrentUser;
 var getLogger = m.getLogger;
 var hasFileDoc = m.hasFileDoc;
 var htmlToMarkdown = m.htmlToMarkdown;
@@ -37013,10 +37020,12 @@ var jsonlReader = m.jsonlReader;
 var listFeatures = m.listFeatures;
 var listFileDocs = m.listFileDocs;
 var loadFileDoc = m.loadFileDoc;
+var loadTestingDoc = m.loadTestingDoc;
 var markdownSyntax = m.markdownSyntax;
 var moduleIdFromUrl = m.moduleIdFromUrl;
 var moduleWebUrl = m.moduleWebUrl;
 var newFileDoc = m.newFileDoc;
+var newTestingDoc = m.newTestingDoc;
 var normalizeAhaBase = m.normalizeAhaBase;
 var normalizeConfluenceBase = m.normalizeConfluenceBase;
 var normalizeEffort = m.normalizeEffort;
@@ -37026,20 +37035,25 @@ var normalizePermissionMode = m.normalizePermissionMode;
 var normalizeQtestBase = m.normalizeQtestBase;
 var onConfluenceBase = m.onConfluenceBase;
 var onQtestBase = m.onQtestBase;
+var pageFolderHost = m.pageFolderHost;
+var pageFolderNamed = m.pageFolderNamed;
 var parseAhaRecordUrl = m.parseAhaRecordUrl;
 var parseAhaRef = m.parseAhaRef;
 var parseConfluencePageUrl = m.parseConfluencePageUrl;
+var parseFolderPage = m.parseFolderPage;
 var parseJiraIssueUrl = m.parseJiraIssueUrl;
 var parseModuleUrl = m.parseModuleUrl;
 var parseTestRef = m.parseTestRef;
 var pauseBefore = m.pauseBefore;
 var pluginGate = m.pluginGate;
 var readFeatureView = m.readFeatureView;
+var readFolderPage = m.readFolderPage;
 var readImage = m.readImage;
 var readTextFile = m.readTextFile;
 var removeAndPush = m.removeAndPush;
 var removeFileDoc = m.removeFileDoc;
 var renderTestInEditor = m.renderTestInEditor;
+var requestBody = m.requestBody;
 var requirementWebUrl = m.requirementWebUrl;
 var run = m.run;
 var sameAhaBase = m.sameAhaBase;
@@ -37051,6 +37065,7 @@ var saveFeature = m.saveFeature;
 var saveFileDoc = m.saveFileDoc;
 var saveQtestModule = m.saveQtestModule;
 var saveResourceLinks = m.saveResourceLinks;
+var saveTestingDoc = m.saveTestingDoc;
 var scenarioAnchorUrl = m.scenarioAnchorUrl;
 var scenarioNumbers = m.scenarioNumbers;
 var scenarioPolarityOn = m.scenarioPolarityOn;
@@ -37084,17 +37099,17 @@ import { basename, dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 // plugins/agent-claude/src/binaries.json
 var binaries_default = {
-  version: "0.3.355",
-  claudeCodeVersion: "2.1.355",
+  version: "0.3.357",
+  claudeCodeVersion: "2.1.357",
   packages: {
-    "darwin-arm64": "sha512-QSh2J//lY2glxWW7OZrlDVuOgD1uoZkofdz8qsmFEMGHgyuJzR/ulPp9qngD43EotkRbdiPqywRLHqZmBvtGjA==",
-    "darwin-x64": "sha512-rqrXcJsK7VEICMDGyyafbJzHvpYgY/NQn6y1ZwOBLZiVZdZUyPHOMPCS/nTQCNrnLRvhukvHzfN5Fs09exhRrQ==",
-    "linux-x64": "sha512-BAY9OFThLVV2U+m1PLFkYsOiifrV83pM5zBfANZ8GPKkTyyKGG0gOb1tJLhJvYdosL0AlkjwQ8zkmdLvk8YAEg==",
-    "linux-arm64": "sha512-jWqtzC2hGof1E0xSt5j8t0lpjmApx5vLRuRxDKcqvlb0cdoF8v25Zy6Cp4AAk8Y5USHQHj7VmbWOuso4vH6K/g==",
-    "linux-x64-musl": "sha512-Gt0U5RE+ZZ2We3Iu8h2vUmU/vblFTwXMvJ5RqZ2zNS41HIb5ShAWli/85V0CIPV3nIz0QUQ+afbJNIPL2dCGnA==",
-    "linux-arm64-musl": "sha512-eyYDmNf7OwC69d5aTMfvfPcO1dMSsvUflNZxHKmbK6oTLFCPc4j6UUxmt9hCVHbiu6Qnie76FVr+I3G5FuQs/A==",
-    "win32-x64": "sha512-RIW7S1ifY32aJZrgc3uDxj4PCCidfs7naI7x+EEMN/4FDnySTpqhi7UirKVYIc3ePND7o1oouZ1WwAAsynkR7w==",
-    "win32-arm64": "sha512-EkXDRKLvsR9q+FtChqSSADFUsx9yjlWstl0Yq8e+7ZnzxemZ/GS+jjx1MG5rTHeyYAY4j/F61GTzoNYi4jNoiQ=="
+    "darwin-arm64": "sha512-GUIau2PIdq1YilyprFHsCCdf+xNDhT7ECeo0IqLFrFgjAmL1Hh/rReQotO0nsJbWCZrzwJE88BE1pKdmnJDdyw==",
+    "darwin-x64": "sha512-l4uyIbdqRWEjCq1Dtl6maDOttCifh9N5RRH1pE2zsSoHlR7YGyfhWZBSyWrzsc9ylxlKs1xzn9H1tQAdfnoyNA==",
+    "linux-x64": "sha512-ajr9V4aak81OkSDgWorR1+PsxHdxaW4/L+F4i5qEMOJH5faP24rO1jnBhtIVRakNzLq9ZyiQSxA7HDgiRhZUhw==",
+    "linux-arm64": "sha512-OioP94VBBXoz5jcXvcM9Hbm5Es5zLbytkuwhy0UGpoq8zA7Rrwy9G4P0GNVXFHEf1Ez6iv4gFh/veWKTtUBrXQ==",
+    "linux-x64-musl": "sha512-l4Nl+rdZRokAqYXsaRLtGBtl9AAuA036gC3ub3tUn+wVpk6T00UCIdUj1+Z37zJ6xqIaLIbL9vnkx9lcSiysoA==",
+    "linux-arm64-musl": "sha512-vekwj1ZR9D/JsSIjo52Hxvc3LArpFdMkCylAi7pmWblriQmP3RQGd6vTqd0zCUVYPy+t3PIiULjWcHFuxkNkfA==",
+    "win32-x64": "sha512-X4TXVXuTH5bicNEQXZvKjwdgmVPwAHbDTm6pHw9fuyVNFQEngCbU6bn4sdjwxGpMf7Yn7ZvZP1Zohl+OZgCLQQ==",
+    "win32-arm64": "sha512-noB+RUT+gTeB5gQ1hexya/zn6xTaQkALbB41+V/QelQHPUXHcslyHTmWZ5ys50g4Wa8UewAjEWqosGqOeuSm5w=="
   }
 };
 
@@ -39296,5 +39311,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=BF20A7FE215214BA64756E2164756E21
+//# debugId=10375FDC5481B0B064756E2164756E21
 //# sourceMappingURL=host.js.map
