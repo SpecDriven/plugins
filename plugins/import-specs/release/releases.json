@@ -1,0 +1,15 @@
+{
+  "plugin": "import-specs",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "file": "import-specs-1.0.0.zip",
+      "sha256": "206ff8120e9bf71228649b90fa6fd041ccefc673436501c7315dc7f48d474fdd",
+      "size": 23315,
+      "date": "2026-12-23",
+      "api": "1",
+      "minAppVersion": "0.1.338",
+      "notes": "Import specs leaves the app: Jira issues, Confluence pages and Aha! features read into new features"
+    }
+  ]
+}
