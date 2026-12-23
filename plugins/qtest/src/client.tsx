@@ -2,18 +2,18 @@
 // two items in a feature's ⋯ menu — "Publish qTest Test Cases…" and, while
 // Confluence is on, "Publish to Wiki & qTest…" — the dialogs they open, and
 // the token form under Settings → qTest. None of it in the demo or the
-// hosted app. The link chip and field are the core's (they show while this
-// plugin is on).
+// hosted app. And the links: it claims the tool qTest, so `[qTest:TC-42](url)`
+// lines are test cases with a chip in the feature's header and a field in the
+// scenario editor of their own.
 
 import { ClipboardCheck } from "lucide-react";
 import type { Context, FeatureActionContext, Plugin } from "@specdriven/client";
+import { PLUGIN_ID, QTEST_REFUSAL, QTEST_TOOL } from "./tool";
 import { QtestDialogs } from "./ui/QtestDialogs";
 import { QtestSettings } from "./ui/QtestSettings";
+import { QtestFeatureChip, QtestScenarioField } from "./ui/QtestLinkFields";
 import { qtestStore } from "./ui/store";
 import { QTEST_CSS } from "./ui/styles";
-
-/** The plugin's id, as its package.json names it. */
-const ID = "qtest";
 
 interface QtestConfig {
   demo?: boolean;
@@ -24,8 +24,8 @@ interface QtestConfig {
 const canPublish = (ctx: FeatureActionContext) => !ctx.demo && !ctx.hosted;
 
 const plugin: Plugin<Context, QtestConfig> = {
-  name: ID,
-  inject: ["featureActions", "featureDialogs", "settings"],
+  name: PLUGIN_ID,
+  inject: ["featureActions", "featureDialogs", "linkPrograms", "settings"],
   apply(ctx, config) {
     qtestStore.applySettings(config?.settings);
     ctx.on("settings/changed", (state) => qtestStore.applySettings(state as Record<string, unknown>));
@@ -33,12 +33,23 @@ const plugin: Plugin<Context, QtestConfig> = {
     if (typeof document !== "undefined") {
       ctx.effect(() => {
         const style = document.createElement("style");
-        style.dataset.plugin = ID;
+        style.dataset.plugin = PLUGIN_ID;
         style.textContent = QTEST_CSS;
         document.head.appendChild(style);
         return () => style.remove();
       });
     }
+    ctx.effect(() =>
+      ctx.need("linkPrograms").add({
+        id: PLUGIN_ID,
+        program: QTEST_TOOL,
+        order: 700,
+        refusal: QTEST_REFUSAL,
+        label: "qTest test case",
+        FeatureChip: QtestFeatureChip,
+        ScenarioField: QtestScenarioField,
+      }),
+    );
     const actions = ctx.need("featureActions");
     // "Publish qTest Test Cases…" (specs/external-links/qtest-test-cases
     // .feature.md "A feature with no Confluence page asks first"): each test

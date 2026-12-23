@@ -3,11 +3,10 @@ import {
   FailureLine,
   PromptChoices,
   backdropDismiss,
-  parseModuleUrl,
-  sameQtestBase,
   type FailureDetails,
   type Feature,
 } from "@specdriven/client";
+import { parseModuleUrl, sameQtestBase } from "../qtestUrl";
 import type { QtestSite } from "./QtestToken";
 
 // "Publish qTest Test Cases…" from a feature's ⋯ menu

@@ -1,8 +1,8 @@
 {
   "name": "@specdriven/plugin-qtest",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "license": "Apache-2.0",
-  "description": "A feature's scenarios published as qTest test cases",
+  "description": "Links to qTest test cases, and a feature's scenarios published as test cases",
   "type": "module",
   "private": true,
   "exports": {
@@ -18,14 +18,14 @@
     "id": "qtest",
     "api": "1",
     "displayName": "qTest",
-    "description": "A feature's scenarios published as qTest test cases, with the qTest token in Settings and the links shown on features and scenarios",
+    "description": "qTest test cases linked from features and scenarios, and a feature's scenarios published as test cases, with the qTest token in Settings",
     "host": "./dist/host.js",
     "client": "./dist/client.js",
     "src": {
       "host": "./src/host.ts",
       "client": "./src/client.tsx"
     },
-    "minAppVersion": "0.1.306",
+    "minAppVersion": "0.1.344",
     "defaultEnabled": true,
     "permissions": [
       "data:read",

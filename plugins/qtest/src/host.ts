@@ -4,23 +4,21 @@
 // mounted — switched off, every one answers 404 — and not in the hosted
 // app, which keeps no device tokens. The last parent module a feature was
 // published under is kept in the plugin's own settings, where the dialog
-// reads it next time.
+// reads it next time. It also claims qTest's links (./tool.ts), so the
+// server refuses qTest as a ticket's tool.
 
 import {
   HOSTED_REFUSAL,
-  QTEST_PROGRAM,
   isHostedMode,
   isPublishScope,
   json,
-  moduleIdFromUrl,
-  normalizeQtestBase,
-  onQtestBase,
-  parseModuleUrl,
+  linkOfProgram,
   readFeatureView,
   saveFeature,
-  saveQtestModule,
+  saveFeaturePluginRecord,
   serializeFeature,
   titleFromFileName,
+  withLinkOfProgram,
   type Context,
   type DataAccess,
   type Feature,
@@ -28,6 +26,8 @@ import {
   type HostConfig,
   type Plugin,
 } from "@specdriven/host";
+import { moduleIdFromUrl, normalizeQtestBase, onQtestBase, parseModuleUrl } from "./qtestUrl";
+import { PLUGIN_ID, QTEST_REFUSAL, QTEST_TOOL } from "./tool";
 import { QtestError, publishFeatureTestCases, validateToken as validateQtestToken } from "./server/qtest";
 import { bareQtestToken, clearQtestToken, listQtestTokens, qtestToken, saveQtestToken } from "./server/tokens";
 
@@ -107,7 +107,7 @@ const publish = (data: DataAccess, config: HostConfig): Handler =>
     if (!view) return json({ error: "Feature not found" }, 404);
     const feature = view.parsed;
     const title = (feature.name.trim() || titleFromFileName(params.file!)).slice(0, 255);
-    const linked = feature.qtest;
+    const linked = linkOfProgram(feature, QTEST_TOOL);
     const existingModuleId =
       linked && onQtestBase(linked.url, ref.base) ? (moduleIdFromUrl(linked.url) ?? undefined) : undefined;
     let result: Awaited<ReturnType<typeof publishFeatureTestCases>>;
@@ -157,20 +157,21 @@ const publish = (data: DataAccess, config: HostConfig): Handler =>
     };
     const warned = () => (warnings.length > 0 ? { warning: warnings.join(" ") } : {});
     // The links back: the module on the feature, each test case on its scenario.
-    const moduleLink = { program: QTEST_PROGRAM, ticket: result.module.pid, url: result.module.url };
     // A scenario left out of scope whose test case was deleted from the module loses its link.
     const scenarios = feature.scenarios.map((s, index) => {
       const written = result.cases.find((c) => c.index === index);
-      if (written) return { ...s, qtest: { program: QTEST_PROGRAM, ticket: written.pid, url: written.url } };
-      if (!result.unlinked.includes(index)) return s;
-      const { qtest: _gone, ...rest } = s;
-      return rest;
+      if (written) return withLinkOfProgram(s, QTEST_TOOL, { program: QTEST_TOOL, ticket: written.pid, url: written.url });
+      return result.unlinked.includes(index) ? withLinkOfProgram(s, QTEST_TOOL, null) : s;
     });
-    const next: Feature = { ...feature, qtest: moduleLink, scenarios };
+    const next: Feature = withLinkOfProgram({ ...feature, scenarios }, QTEST_TOOL, {
+      program: QTEST_TOOL,
+      ticket: result.module.pid,
+      url: result.module.url,
+    });
     // The module and the parent it went under, kept in the document so the
     // dialog offers this feature that parent next time; the link lines are
     // saved first, as before, when they changed.
-    const recorded = () => saveQtestModule(dir, params.file!, { id: result.module.id, parentUrl });
+    const recorded = () => saveFeaturePluginRecord(dir, params.file!, PLUGIN_ID, { id: result.module.id, parentUrl });
     if (serializeFeature(next) === serializeFeature(feature)) {
       return json({ ...(await recorded()), ...summary, ...warned(), message: "test case links unchanged" });
     }
@@ -185,11 +186,12 @@ const publish = (data: DataAccess, config: HostConfig): Handler =>
   });
 
 const plugin: Plugin<Context, HostConfig> = {
-  name: "qtest",
-  inject: ["routes", "data"],
+  name: PLUGIN_ID,
+  inject: ["routes", "data", "linkClaims"],
   async apply(ctx, config) {
     const routes = ctx.need("routes");
     const data = ctx.need("data");
+    ctx.effect(() => ctx.need("linkClaims").add({ program: QTEST_TOOL, refusal: QTEST_REFUSAL }));
     // The parent module the dialog last used, from when it was a top-level setting.
     await config.settings.adopt([PARENT_URL_KEY]);
     for (const [method, pattern, handler] of [
