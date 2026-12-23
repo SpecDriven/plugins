@@ -6634,68 +6634,128 @@ var require_ajv = __commonJS(function(exports, module) {
   } });
 });
 
-// specdriven-shim:@specdriven/host
+// specdriven-shim:app/@specdriven/host
 var m = globalThis.__specdriven?.modules?.["@specdriven/host"];
 if (!m)
   throw new Error("SpecDriven did not publish @specdriven/host for plugins");
 var host_default = m.default ?? m;
 var A = m.A;
 var AgentError = m.AgentError;
+var AiError = m.AiError;
+var AiModelError = m.AiModelError;
 var BODY_EXCERPT_CHARS = m.BODY_EXCERPT_CHARS;
+var CASE_PRIORITIES = m.CASE_PRIORITIES;
+var CONFLUENCE_PROGRAM = m.CONFLUENCE_PROGRAM;
 var EFFORT_LEVELS = m.EFFORT_LEVELS;
 var HOSTED_REFUSAL = m.HOSTED_REFUSAL;
+var MAX_ESTIMATE_MINUTES = m.MAX_ESTIMATE_MINUTES;
+var MAX_FEATURE_TICKETS = m.MAX_FEATURE_TICKETS;
+var MAX_PAUSE_SECONDS = m.MAX_PAUSE_SECONDS;
 var QTEST_PROGRAM = m.QTEST_PROGRAM;
+var RESULT_STATUSES = m.RESULT_STATUSES;
+var agentConnection = m.agentConnection;
+var agentOfConnection = m.agentOfConnection;
+var agentPick = m.agentPick;
 var agents = m.agents;
+var ahaRecordUrl = m.ahaRecordUrl;
+var ai = m.ai;
 var bodyExcerpt = m.bodyExcerpt;
+var cleanLine = m.cleanLine;
+var cleanSpecName = m.cleanSpecName;
+var cleanText = m.cleanText;
 var commitAndPush = m.commitAndPush;
 var createFeature = m.createFeature;
 var createFileDoc = m.createFileDoc;
+var createTestingDoc = m.createTestingDoc;
+var currentImageName = m.currentImageName;
+var dedupeTicketLinks = m.dedupeTicketLinks;
+var endpointConnection = m.endpointConnection;
 var escapeXml = m.escapeXml;
 var failureAttributes = m.failureAttributes;
 var fileDocDirRel = m.fileDocDirRel;
 var fileExists = m.fileExists;
+var formatExternalLink = m.formatExternalLink;
+var getCurrentUser = m.getCurrentUser;
 var getLogger = m.getLogger;
 var hasFileDoc = m.hasFileDoc;
+var htmlToMarkdown = m.htmlToMarkdown;
+var imageMime = m.imageMime;
 var isDemoMode = m.isDemoMode;
+var isEndpointConnection = m.isEndpointConnection;
 var isHostedMode = m.isHostedMode;
 var isJiraIssueKey = m.isJiraIssueKey;
+var isPauseSeconds = m.isPauseSeconds;
 var isPublishScope = m.isPublishScope;
+var jiraIssueUrl = m.jiraIssueUrl;
 var json = m.json;
 var jsonlReader = m.jsonlReader;
+var listFeatures = m.listFeatures;
 var listFileDocs = m.listFileDocs;
 var loadFileDoc = m.loadFileDoc;
+var loadTestingDoc = m.loadTestingDoc;
+var markdownSyntax = m.markdownSyntax;
 var moduleIdFromUrl = m.moduleIdFromUrl;
 var moduleWebUrl = m.moduleWebUrl;
 var newFileDoc = m.newFileDoc;
+var newTestingDoc = m.newTestingDoc;
+var normalizeAhaBase = m.normalizeAhaBase;
+var normalizeConfluenceBase = m.normalizeConfluenceBase;
 var normalizeEffort = m.normalizeEffort;
+var normalizeJiraBase = m.normalizeJiraBase;
 var normalizeModel = m.normalizeModel;
 var normalizePermissionMode = m.normalizePermissionMode;
 var normalizeQtestBase = m.normalizeQtestBase;
+var onConfluenceBase = m.onConfluenceBase;
 var onQtestBase = m.onQtestBase;
+var pageFolderHost = m.pageFolderHost;
+var pageFolderNamed = m.pageFolderNamed;
+var parseAhaRecordUrl = m.parseAhaRecordUrl;
+var parseAhaRef = m.parseAhaRef;
+var parseConfluencePageUrl = m.parseConfluencePageUrl;
+var parseFolderPage = m.parseFolderPage;
 var parseJiraIssueUrl = m.parseJiraIssueUrl;
 var parseModuleUrl = m.parseModuleUrl;
+var parseTestRef = m.parseTestRef;
+var pauseBefore = m.pauseBefore;
+var pluginGate = m.pluginGate;
 var readFeatureView = m.readFeatureView;
+var readFolderPage = m.readFolderPage;
+var readImage = m.readImage;
 var readTextFile = m.readTextFile;
 var removeAndPush = m.removeAndPush;
 var removeFileDoc = m.removeFileDoc;
+var renderTestInEditor = m.renderTestInEditor;
+var requestBody = m.requestBody;
 var requirementWebUrl = m.requirementWebUrl;
 var run = m.run;
+var sameAhaBase = m.sameAhaBase;
+var sameConfluenceBase = m.sameConfluenceBase;
+var sameJiraBase = m.sameJiraBase;
 var sameQtestBase = m.sameQtestBase;
+var saveConfluencePage = m.saveConfluencePage;
 var saveFeature = m.saveFeature;
 var saveFileDoc = m.saveFileDoc;
 var saveQtestModule = m.saveQtestModule;
+var saveResourceLinks = m.saveResourceLinks;
+var saveTestingDoc = m.saveTestingDoc;
 var scenarioAnchorUrl = m.scenarioAnchorUrl;
 var scenarioNumbers = m.scenarioNumbers;
+var scenarioPolarityOn = m.scenarioPolarityOn;
 var serializeFeature = m.serializeFeature;
 var sessionWorkDir = m.sessionWorkDir;
 var siteTokens = m.siteTokens;
 var slugify = m.slugify;
+var storedImageName = m.storedImageName;
+var switchOnAhaLinks = m.switchOnAhaLinks;
 var testCaseIdFromUrl = m.testCaseIdFromUrl;
 var testCaseWebUrl = m.testCaseWebUrl;
 var titleFromFileName = m.titleFromFileName;
+var unzipEntries = m.unzipEntries;
+var webLinkEnd = m.webLinkEnd;
 var which = m.which;
 var withSpan = m.withSpan;
 var writeTextFile = m.writeTextFile;
+var zipEntries = m.zipEntries;
 
 // plugins/event-model/src/model/types.ts
 var ELEMENT_LISTS = ["screens", "processors", "commands", "readmodels", "events"];
@@ -8083,5 +8143,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=022DD60A5540C4A464756E2164756E21
+//# debugId=874AED76A7F957E464756E2164756E21
 //# sourceMappingURL=host.js.map

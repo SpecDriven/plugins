@@ -31,84 +31,96 @@ var __toESM = (mod, isNodeMode, target) => {
   return to;
 };
 var __commonJS = (cb, mod) => () => (mod || cb((mod = { exports: {} }).exports, mod), mod.exports);
+var __esm = (fn, res, err) => () => {
+  if (fn)
+    try {
+      res = fn(fn = 0);
+    } catch (e) {
+      err = [e];
+    }
+  if (err)
+    throw err[0];
+  return res;
+};
 
-// specdriven-shim:react
-var require_react = __commonJS(function(exports) {
-  var m = globalThis.__specdriven?.modules?.["react"];
+// specdriven-shim:app/react
+var m, react_default, Activity, Children, Component, Fragment, Profiler, PureComponent, StrictMode, Suspense, ViewTransition, act, addTransitionType, cache, cacheSignal, captureOwnerStack, cloneElement, createContext, createElement, createRef, forwardRef, isValidElement, lazy, memo, startTransition, unstable_useCacheRefresh, use, useActionState, useCallback, useContext, useDebugValue, useDeferredValue, useEffect, useEffectEvent, useId, useImperativeHandle, useInsertionEffect, useLayoutEffect, useMemo, useOptimistic, useReducer, useRef, useState, useSyncExternalStore, useTransition, version;
+var init_react = __esm(() => {
+  m = globalThis.__specdriven?.modules?.["react"];
   if (!m)
     throw new Error("SpecDriven did not publish react for plugins");
-  var react_default = m.default ?? m;
-  var Activity = m.Activity;
-  var Children = m.Children;
-  var Component = m.Component;
-  var Fragment = m.Fragment;
-  var Profiler = m.Profiler;
-  var PureComponent = m.PureComponent;
-  var StrictMode = m.StrictMode;
-  var Suspense = m.Suspense;
-  var ViewTransition = m.ViewTransition;
-  var act = m.act;
-  var addTransitionType = m.addTransitionType;
-  var cache = m.cache;
-  var cacheSignal = m.cacheSignal;
-  var captureOwnerStack = m.captureOwnerStack;
-  var cloneElement = m.cloneElement;
-  var createContext = m.createContext;
-  var createElement = m.createElement;
-  var createRef = m.createRef;
-  var forwardRef = m.forwardRef;
-  var isValidElement = m.isValidElement;
-  var lazy = m.lazy;
-  var memo = m.memo;
-  var startTransition = m.startTransition;
-  var unstable_useCacheRefresh = m.unstable_useCacheRefresh;
-  var use = m.use;
-  var useActionState = m.useActionState;
-  var useCallback = m.useCallback;
-  var useContext = m.useContext;
-  var useDebugValue = m.useDebugValue;
-  var useDeferredValue = m.useDeferredValue;
-  var useEffect = m.useEffect;
-  var useEffectEvent = m.useEffectEvent;
-  var useId = m.useId;
-  var useImperativeHandle = m.useImperativeHandle;
-  var useInsertionEffect = m.useInsertionEffect;
-  var useLayoutEffect = m.useLayoutEffect;
-  var useMemo = m.useMemo;
-  var useOptimistic = m.useOptimistic;
-  var useReducer = m.useReducer;
-  var useRef = m.useRef;
-  var useState = m.useState;
-  var useSyncExternalStore = m.useSyncExternalStore;
-  var useTransition = m.useTransition;
-  var version = m.version;
+  react_default = m.default ?? m;
+  Activity = m.Activity;
+  Children = m.Children;
+  Component = m.Component;
+  Fragment = m.Fragment;
+  Profiler = m.Profiler;
+  PureComponent = m.PureComponent;
+  StrictMode = m.StrictMode;
+  Suspense = m.Suspense;
+  ViewTransition = m.ViewTransition;
+  act = m.act;
+  addTransitionType = m.addTransitionType;
+  cache = m.cache;
+  cacheSignal = m.cacheSignal;
+  captureOwnerStack = m.captureOwnerStack;
+  cloneElement = m.cloneElement;
+  createContext = m.createContext;
+  createElement = m.createElement;
+  createRef = m.createRef;
+  forwardRef = m.forwardRef;
+  isValidElement = m.isValidElement;
+  lazy = m.lazy;
+  memo = m.memo;
+  startTransition = m.startTransition;
+  unstable_useCacheRefresh = m.unstable_useCacheRefresh;
+  use = m.use;
+  useActionState = m.useActionState;
+  useCallback = m.useCallback;
+  useContext = m.useContext;
+  useDebugValue = m.useDebugValue;
+  useDeferredValue = m.useDeferredValue;
+  useEffect = m.useEffect;
+  useEffectEvent = m.useEffectEvent;
+  useId = m.useId;
+  useImperativeHandle = m.useImperativeHandle;
+  useInsertionEffect = m.useInsertionEffect;
+  useLayoutEffect = m.useLayoutEffect;
+  useMemo = m.useMemo;
+  useOptimistic = m.useOptimistic;
+  useReducer = m.useReducer;
+  useRef = m.useRef;
+  useState = m.useState;
+  useSyncExternalStore = m.useSyncExternalStore;
+  useTransition = m.useTransition;
+  version = m.version;
 });
 
 // plugins/event-storming/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim.production.js
 var require_use_sync_external_store_shim_production = __commonJS(function(exports) {
-  var React = __toESM(require_react());
+  init_react();
   function is(x, y) {
     return x === y && (x !== 0 || 1 / x === 1 / y) || x !== x && y !== y;
   }
   var objectIs = typeof Object.is === "function" ? Object.is : is;
-  var useState = React.useState;
-  var useEffect = React.useEffect;
-  var useLayoutEffect = React.useLayoutEffect;
-  var useDebugValue = React.useDebugValue;
+  var useState2 = useState;
+  var useEffect2 = useEffect;
+  var useLayoutEffect2 = useLayoutEffect;
+  var useDebugValue2 = useDebugValue;
   function useSyncExternalStore$2(subscribe, getSnapshot) {
-    var value = getSnapshot(), _useState = useState({ inst: { value, getSnapshot } }), inst = _useState[0].inst, forceUpdate = _useState[1];
-    useLayoutEffect(function() {
+    var value = getSnapshot(), _useState = useState2({ inst: { value, getSnapshot } }), inst = _useState[0].inst, forceUpdate = _useState[1];
+    useLayoutEffect2(function() {
       inst.value = value;
       inst.getSnapshot = getSnapshot;
       checkIfSnapshotChanged(inst) && forceUpdate({ inst });
     }, [subscribe, value, getSnapshot]);
-    useEffect(function() {
+    useEffect2(function() {
       checkIfSnapshotChanged(inst) && forceUpdate({ inst });
       return subscribe(function() {
         checkIfSnapshotChanged(inst) && forceUpdate({ inst });
       });
     }, [subscribe]);
-    useDebugValue(value);
+    useDebugValue2(value);
     return value;
   }
   function checkIfSnapshotChanged(inst) {
@@ -125,7 +137,7 @@ var require_use_sync_external_store_shim_production = __commonJS(function(export
     return getSnapshot();
   }
   var shim = typeof window === "undefined" || typeof window.document === "undefined" || typeof window.document.createElement === "undefined" ? useSyncExternalStore$1 : useSyncExternalStore$2;
-  exports.useSyncExternalStore = React.useSyncExternalStore !== undefined ? React.useSyncExternalStore : shim;
+  exports.useSyncExternalStore = useSyncExternalStore !== undefined ? useSyncExternalStore : shim;
 });
 
 // plugins/event-storming/node_modules/use-sync-external-store/shim/index.js
@@ -137,25 +149,25 @@ var require_shim = __commonJS(function(exports, module) {
 
 // plugins/event-storming/node_modules/use-sync-external-store/cjs/use-sync-external-store-shim/with-selector.production.js
 var require_with_selector_production = __commonJS(function(exports) {
-  var React = __toESM(require_react());
+  init_react();
   var shim = require_shim();
   function is(x, y) {
     return x === y && (x !== 0 || 1 / x === 1 / y) || x !== x && y !== y;
   }
   var objectIs = typeof Object.is === "function" ? Object.is : is;
   var useSyncExternalStore = shim.useSyncExternalStore;
-  var useRef = React.useRef;
-  var useEffect = React.useEffect;
-  var useMemo = React.useMemo;
-  var useDebugValue = React.useDebugValue;
+  var useRef2 = useRef;
+  var useEffect2 = useEffect;
+  var useMemo2 = useMemo;
+  var useDebugValue2 = useDebugValue;
   exports.useSyncExternalStoreWithSelector = function(subscribe, getSnapshot, getServerSnapshot, selector, isEqual) {
-    var instRef = useRef(null);
+    var instRef = useRef2(null);
     if (instRef.current === null) {
       var inst = { hasValue: false, value: null };
       instRef.current = inst;
     } else
       inst = instRef.current;
-    instRef = useMemo(function() {
+    instRef = useMemo2(function() {
       function memoizedSelector(nextSnapshot) {
         if (!hasMemo) {
           hasMemo = true;
@@ -188,11 +200,11 @@ var require_with_selector_production = __commonJS(function(exports) {
       ];
     }, [getSnapshot, getServerSnapshot, selector, isEqual]);
     var value = useSyncExternalStore(subscribe, instRef[0], instRef[1]);
-    useEffect(function() {
+    useEffect2(function() {
       inst.hasValue = true;
       inst.value = value;
     }, [value]);
-    useDebugValue(value);
+    useDebugValue2(value);
     return value;
   };
 });
@@ -205,9 +217,9 @@ var require_with_selector = __commonJS(function(exports, module) {
 });
 
 // plugins/event-storming/src/client.tsx
-var import_react12 = __toESM(require_react(), 1);
+init_react();
 // plugins/event-storming/node_modules/lucide-react/dist/esm/createLucideIcon.mjs
-var import_react3 = __toESM(require_react(), 1);
+init_react();
 
 // plugins/event-storming/node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
 var toKebabCase = (string) => string?.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
@@ -251,7 +263,7 @@ var toPascalCase = (string) => {
 };
 
 // plugins/event-storming/node_modules/lucide-react/dist/esm/Icon.mjs
-var import_react2 = __toESM(require_react(), 1);
+init_react();
 
 // plugins/event-storming/node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.mjs
 var mergeClasses = (...classes) => classes.filter((className, index, array) => {
@@ -350,14 +362,14 @@ var hasA11yProp = (props) => {
 };
 
 // plugins/event-storming/node_modules/lucide-react/dist/esm/context.mjs
-var import_react = __toESM(require_react(), 1);
+init_react();
 "use client";
-var LucideContext = import_react.createContext({});
-var useLucideContext = () => import_react.useContext(LucideContext);
+var LucideContext = createContext({});
+var useLucideContext = () => useContext(LucideContext);
 
 // plugins/event-storming/node_modules/lucide-react/dist/esm/Icon.mjs
 "use client";
-var Icon = import_react2.forwardRef(({
+var Icon = forwardRef(({
   color,
   size,
   width,
@@ -395,11 +407,11 @@ var Icon = import_react2.forwardRef(({
     hasA11yProp: hasAccessibleProp,
     attributes: rest
   });
-  return import_react2.createElement(name, {
+  return createElement(name, {
     ref,
     ...svgAttributes
   }, [
-    ...builtIconNode.map(([tag, attrs]) => import_react2.createElement(tag, attrs)),
+    ...builtIconNode.map(([tag, attrs]) => createElement(tag, attrs)),
     ...Array.isArray(children) ? children : [children]
   ]);
 });
@@ -407,7 +419,7 @@ var Icon = import_react2.forwardRef(({
 // plugins/event-storming/node_modules/lucide-react/dist/esm/createLucideIcon.mjs
 function createLucideIcon(iconDataOrName, iconNode = [], aliases = []) {
   const iconData = typeof iconDataOrName === "string" ? toLucideIconData(iconDataOrName, iconNode, aliases) : iconDataOrName;
-  const Component = import_react3.forwardRef(({ className, ...props }, ref) => import_react3.createElement(Icon, {
+  const Component = forwardRef(({ className, ...props }, ref) => createElement(Icon, {
     ref,
     icon: iconData,
     className,
@@ -715,35 +727,85 @@ var __iconData21 = {
 };
 __iconData21.node;
 var Upload = createLucideIcon(__iconData21);
-// specdriven-shim:@specdriven/client
-var m = globalThis.__specdriven?.modules?.["@specdriven/client"];
-if (!m)
+// specdriven-shim:app/@specdriven/client
+var m2 = globalThis.__specdriven?.modules?.["@specdriven/client"];
+if (!m2)
   throw new Error("SpecDriven did not publish @specdriven/client for plugins");
-var client_default = m.default ?? m;
-var Breadcrumbs = m.Breadcrumbs;
-var CONFLUENCE_PUBLISH_SCOPES = m.CONFLUENCE_PUBLISH_SCOPES;
-var CORE_SETTINGS_ORDER = m.CORE_SETTINGS_ORDER;
-var ConfluenceConflictNotice = m.ConfluenceConflictNotice;
-var FailureLine = m.FailureLine;
-var Menu = m.Menu;
-var PageSkeleton = m.PageSkeleton;
-var PromptChoices = m.PromptChoices;
-var SaveIndicator = m.SaveIndicator;
-var Tooltip = m.Tooltip;
-var backdropDismiss = m.backdropDismiss;
-var confluenceParentUrlProblem = m.confluenceParentUrlProblem;
-var createPromiseQueue = m.createPromiseQueue;
-var featurePath = m.featurePath;
-var fetchConfluenceTokens = m.fetchConfluenceTokens;
-var markText = m.markText;
-var normalizeQtestBase = m.normalizeQtestBase;
-var parseModuleUrl = m.parseModuleUrl;
-var postConfluencePublish = m.postConfluencePublish;
-var sameQtestBase = m.sameQtestBase;
-var slugify = m.slugify;
-var toast = m.toast;
-var useAppDialog = m.useAppDialog;
-var useFocusTrap = m.useFocusTrap;
+var client_default = m2.default ?? m2;
+var AiPicker = m2.AiPicker;
+var Breadcrumbs = m2.Breadcrumbs;
+var CONFLUENCE_PUBLISH_SCOPES = m2.CONFLUENCE_PUBLISH_SCOPES;
+var CORE_SETTINGS_ORDER = m2.CORE_SETTINGS_ORDER;
+var ConfluenceConflictNotice = m2.ConfluenceConflictNotice;
+var FailureLine = m2.FailureLine;
+var MAX_PAUSE_SECONDS = m2.MAX_PAUSE_SECONDS;
+var MarkdownEditor = m2.MarkdownEditor;
+var Menu = m2.Menu;
+var ModelSelect = m2.ModelSelect;
+var PageSkeleton = m2.PageSkeleton;
+var Popover = m2.Popover;
+var ProgressRing = m2.ProgressRing;
+var PromptChoices = m2.PromptChoices;
+var SPECS_FOLDER = m2.SPECS_FOLDER;
+var SaveIndicator = m2.SaveIndicator;
+var SectionAction = m2.SectionAction;
+var SidebarRow = m2.SidebarRow;
+var SidebarSection = m2.SidebarSection;
+var StatusIcon = m2.StatusIcon;
+var Tooltip = m2.Tooltip;
+var agentModelsOf = m2.agentModelsOf;
+var agentsFromState = m2.agentsFromState;
+var aiStore = m2.aiStore;
+var backdropDismiss = m2.backdropDismiss;
+var cleanLine = m2.cleanLine;
+var cleanText = m2.cleanText;
+var confluenceParentUrlProblem = m2.confluenceParentUrlProblem;
+var createPromiseQueue = m2.createPromiseQueue;
+var dispositionFileName = m2.dispositionFileName;
+var featurePath = m2.featurePath;
+var fetchConfluenceTokens = m2.fetchConfluenceTokens;
+var formatEstimate = m2.formatEstimate;
+var formatWhen = m2.formatWhen;
+var isTypingTarget = m2.isTypingTarget;
+var listKeyDown = m2.listKeyDown;
+var markText = m2.markText;
+var modelProblem = m2.modelProblem;
+var normalizeAhaBase = m2.normalizeAhaBase;
+var normalizeConfluenceBase = m2.normalizeConfluenceBase;
+var normalizeJiraBase = m2.normalizeJiraBase;
+var normalizeQtestBase = m2.normalizeQtestBase;
+var oneShotAgents = m2.oneShotAgents;
+var pageFolderClient = m2.pageFolderClient;
+var parseAhaRecordUrl = m2.parseAhaRecordUrl;
+var parseAhaRef = m2.parseAhaRef;
+var parseConfluencePageUrl = m2.parseConfluencePageUrl;
+var parseEstimate = m2.parseEstimate;
+var parseFolderPage = m2.parseFolderPage;
+var parseJiraIssueUrl = m2.parseJiraIssueUrl;
+var parseModuleUrl = m2.parseModuleUrl;
+var pauseSecondsFromDraft = m2.pauseSecondsFromDraft;
+var postConfluencePublish = m2.postConfluencePublish;
+var pushHint = m2.pushHint;
+var sameAhaBase = m2.sameAhaBase;
+var sameConfluenceBase = m2.sameConfluenceBase;
+var sameJiraBase = m2.sameJiraBase;
+var sameQtestBase = m2.sameQtestBase;
+var saveBlob = m2.saveBlob;
+var scenarioPath = m2.scenarioPath;
+var serializeFolderPage = m2.serializeFolderPage;
+var shareUrl = m2.shareUrl;
+var slugify = m2.slugify;
+var toast = m2.toast;
+var useAgentPick = m2.useAgentPick;
+var useAi = m2.useAi;
+var useAppDialog = m2.useAppDialog;
+var useFocusTrap = m2.useFocusTrap;
+var useModalPrompts = m2.useModalPrompts;
+var useRepoReadOnly = m2.useRepoReadOnly;
+var useRevealActive = m2.useRevealActive;
+var useSpellCheck = m2.useSpellCheck;
+var useSyncProblem = m2.useSyncProblem;
+var whenText = m2.whenText;
 
 // plugins/event-storming/node_modules/@xyflow/react/dist/base.css
 var base_default = `/* this will be exported as base.css and can be used for a basic styling */
@@ -2014,17 +2076,17 @@ var storm_default = `/* ---- Event Storming ----
 }
 `;
 
-// specdriven-shim:react/jsx-runtime
-var m2 = globalThis.__specdriven?.modules?.["react/jsx-runtime"];
-if (!m2)
+// specdriven-shim:app/react/jsx-runtime
+var m3 = globalThis.__specdriven?.modules?.["react/jsx-runtime"];
+if (!m3)
   throw new Error("SpecDriven did not publish react/jsx-runtime for plugins");
-var jsx_runtime_default = m2.default ?? m2;
-var Fragment = m2.Fragment;
-var jsx = m2.jsx;
-var jsxs = m2.jsxs;
+var jsx_runtime_default = m3.default ?? m3;
+var Fragment2 = m3.Fragment;
+var jsx = m3.jsx;
+var jsxs = m3.jsxs;
 
 // plugins/event-storming/node_modules/@xyflow/react/dist/esm/index.js
-var import_react5 = __toESM(require_react());
+init_react();
 
 // plugins/event-storming/node_modules/classcat/index.js
 function cc(names) {
@@ -7835,7 +7897,7 @@ function XYResizer({ domNode, nodeId, getStoreItems, onChange, onEnd }) {
   };
 }
 // plugins/event-storming/node_modules/zustand/esm/traditional.mjs
-var import_react4 = __toESM(require_react(), 1);
+init_react();
 var import_with_selector = __toESM(require_with_selector(), 1);
 
 // plugins/event-storming/node_modules/zustand/esm/vanilla.mjs
@@ -7869,12 +7931,12 @@ var createStoreImpl = (createState) => {
 var createStore = (createState) => createState ? createStoreImpl(createState) : createStoreImpl;
 
 // plugins/event-storming/node_modules/zustand/esm/traditional.mjs
-var { useDebugValue } = import_react4.default;
+var { useDebugValue: useDebugValue2 } = react_default;
 var { useSyncExternalStoreWithSelector } = import_with_selector.default;
 var identity3 = (arg) => arg;
 function useStoreWithEqualityFn(api, selector = identity3, equalityFn) {
   const slice = useSyncExternalStoreWithSelector(api.subscribe, api.getState, api.getServerState || api.getInitialState, selector, equalityFn);
-  useDebugValue(slice);
+  useDebugValue2(slice);
   return slice;
 }
 var createWithEqualityFnImpl = (createState, defaultEqualityFn) => {
@@ -7925,44 +7987,44 @@ function shallow$1(objA, objB) {
   return true;
 }
 
-// specdriven-shim:react-dom
-var m3 = globalThis.__specdriven?.modules?.["react-dom"];
-if (!m3)
+// specdriven-shim:app/react-dom
+var m4 = globalThis.__specdriven?.modules?.["react-dom"];
+if (!m4)
   throw new Error("SpecDriven did not publish react-dom for plugins");
-var react_dom_default = m3.default ?? m3;
-var browser = m3.browser;
-var createPortal = m3.createPortal;
-var flushSync = m3.flushSync;
-var preconnect = m3.preconnect;
-var prefetchDNS = m3.prefetchDNS;
-var preinit = m3.preinit;
-var preinitModule = m3.preinitModule;
-var preload = m3.preload;
-var preloadModule = m3.preloadModule;
-var requestFormReset = m3.requestFormReset;
-var unstable_batchedUpdates = m3.unstable_batchedUpdates;
-var useFormState = m3.useFormState;
-var useFormStatus = m3.useFormStatus;
-var version = m3.version;
+var react_dom_default = m4.default ?? m4;
+var browser = m4.browser;
+var createPortal = m4.createPortal;
+var flushSync = m4.flushSync;
+var preconnect = m4.preconnect;
+var prefetchDNS = m4.prefetchDNS;
+var preinit = m4.preinit;
+var preinitModule = m4.preinitModule;
+var preload = m4.preload;
+var preloadModule = m4.preloadModule;
+var requestFormReset = m4.requestFormReset;
+var unstable_batchedUpdates = m4.unstable_batchedUpdates;
+var useFormState = m4.useFormState;
+var useFormStatus = m4.useFormStatus;
+var version2 = m4.version;
 
 // plugins/event-storming/node_modules/@xyflow/react/dist/esm/index.js
 "use client";
-var StoreContext = import_react5.createContext(null);
+var StoreContext = createContext(null);
 var Provider$1 = StoreContext.Provider;
 var zustandErrorMessage = errorMessages["error001"]("react");
 function useStore(selector, equalityFn) {
-  const store = import_react5.useContext(StoreContext);
+  const store = useContext(StoreContext);
   if (store === null) {
     throw new Error(zustandErrorMessage);
   }
   return useStoreWithEqualityFn(store, selector, equalityFn);
 }
 function useStoreApi() {
-  const store = import_react5.useContext(StoreContext);
+  const store = useContext(StoreContext);
   if (store === null) {
     throw new Error(zustandErrorMessage);
   }
-  return import_react5.useMemo(() => ({
+  return useMemo(() => ({
     getState: store.getState,
     setState: store.setState,
     subscribe: store.subscribe
@@ -7991,16 +8053,16 @@ function AriaLiveMessage({ rfId }) {
 }
 function A11yDescriptions({ rfId, disableKeyboardA11y }) {
   const ariaLabelConfig = useStore(ariaLabelConfigSelector);
-  return jsxs(Fragment, { children: [jsx("div", { id: `${ARIA_NODE_DESC_KEY}-${rfId}`, style, children: disableKeyboardA11y ? ariaLabelConfig["node.a11yDescription.default"] : ariaLabelConfig["node.a11yDescription.keyboardDisabled"] }), jsx("div", { id: `${ARIA_EDGE_DESC_KEY}-${rfId}`, style, children: ariaLabelConfig["edge.a11yDescription.default"] }), !disableKeyboardA11y && jsx(AriaLiveMessage, { rfId })] });
+  return jsxs(Fragment2, { children: [jsx("div", { id: `${ARIA_NODE_DESC_KEY}-${rfId}`, style, children: disableKeyboardA11y ? ariaLabelConfig["node.a11yDescription.default"] : ariaLabelConfig["node.a11yDescription.keyboardDisabled"] }), jsx("div", { id: `${ARIA_EDGE_DESC_KEY}-${rfId}`, style, children: ariaLabelConfig["edge.a11yDescription.default"] }), !disableKeyboardA11y && jsx(AriaLiveMessage, { rfId })] });
 }
-var Panel = import_react5.forwardRef(({ position = "top-left", children, className, style, ...rest }, ref) => {
+var Panel = forwardRef(({ position = "top-left", children, className, style, ...rest }, ref) => {
   const positionClasses = `${position}`.split("-");
   return jsx("div", { className: cc(["react-flow__panel", className, ...positionClasses]), style, ref, ...rest, children });
 });
 Panel.displayName = "Panel";
 var link = `https://reactflow.dev${"?utm_source=attribution"}`;
 function Attribution({ proOptions, position = "bottom-right" }) {
-  import_react5.useEffect(() => {
+  useEffect(() => {
     if (true) {
       return;
     }
@@ -8033,7 +8095,7 @@ function areEqual$1(a, b) {
 function SelectionListenerInner({ onSelectionChange }) {
   const store = useStoreApi();
   const { selectedNodes, selectedEdges } = useStore(selector$l, areEqual$1);
-  import_react5.useEffect(() => {
+  useEffect(() => {
     const params = { nodes: selectedNodes, edges: selectedEdges };
     onSelectionChange?.(params);
     store.getState().onSelectionChangeHandlers.forEach((fn) => fn(params));
@@ -8133,15 +8195,15 @@ var initPrevValues2 = {
 function StoreUpdater(props) {
   const { setNodes, setEdges, setMinZoom, setMaxZoom, setTranslateExtent, setNodeExtent, reset, setDefaultNodesAndEdges } = useStore(selector$k, shallow$1);
   const store = useStoreApi();
-  import_react5.useEffect(() => {
+  useEffect(() => {
     setDefaultNodesAndEdges(props.defaultNodes, props.defaultEdges);
     return () => {
       previousFields.current = initPrevValues2;
       reset();
     };
   }, []);
-  const previousFields = import_react5.useRef(initPrevValues2);
-  import_react5.useEffect(() => {
+  const previousFields = useRef(initPrevValues2);
+  useEffect(() => {
     for (const fieldName of fieldsToTrack) {
       const fieldValue = props[fieldName];
       const previousFieldValue = previousFields.current[fieldName];
@@ -8181,8 +8243,8 @@ function getMediaQuery() {
   return window.matchMedia("(prefers-color-scheme: dark)");
 }
 function useColorModeClass(colorMode) {
-  const [colorModeClass, setColorModeClass] = import_react5.useState(colorMode === "system" ? null : colorMode);
-  import_react5.useEffect(() => {
+  const [colorModeClass, setColorModeClass] = useState(colorMode === "system" ? null : colorMode);
+  useEffect(() => {
     if (colorMode !== "system") {
       setColorModeClass(colorMode);
       return;
@@ -8199,10 +8261,10 @@ function useColorModeClass(colorMode) {
 }
 var defaultDoc = typeof document !== "undefined" ? document : null;
 function useKeyPress(keyCode = null, options = { target: defaultDoc, actInsideInputWithModifier: true }) {
-  const [keyPressed, setKeyPressed] = import_react5.useState(false);
-  const modifierPressed = import_react5.useRef(false);
-  const pressedKeys = import_react5.useRef(new Set([]));
-  const [keyCodes, keysToWatch] = import_react5.useMemo(() => {
+  const [keyPressed, setKeyPressed] = useState(false);
+  const modifierPressed = useRef(false);
+  const pressedKeys = useRef(new Set([]));
+  const [keyCodes, keysToWatch] = useMemo(() => {
     if (keyCode !== null) {
       const keyCodeArr = Array.isArray(keyCode) ? keyCode : [keyCode];
       const keys = keyCodeArr.filter((kc) => typeof kc === "string").map((kc) => kc.replace(/\+/g, `
@@ -8216,7 +8278,7 @@ function useKeyPress(keyCode = null, options = { target: defaultDoc, actInsideIn
     }
     return [[], []];
   }, [keyCode]);
-  import_react5.useEffect(() => {
+  useEffect(() => {
     const target = options?.target ?? defaultDoc;
     const actInsideInputWithModifier = options?.actInsideInputWithModifier ?? true;
     if (keyCode !== null) {
@@ -8276,7 +8338,7 @@ function useKeyOrCode(eventCode, keysToWatch) {
 }
 var useViewportHelper = () => {
   const store = useStoreApi();
-  return import_react5.useMemo(() => {
+  return useMemo(() => {
     return {
       zoomIn: async (options) => {
         const { panZoom } = store.getState();
@@ -8500,12 +8562,12 @@ function addEdge2(edgeParams, edges, options = {}) {
 var isNode = (element) => isNodeBase(element);
 var isEdge = (element) => isEdgeBase(element);
 function fixedForwardRef(render) {
-  return import_react5.forwardRef(render);
+  return forwardRef(render);
 }
-var useIsomorphicLayoutEffect = typeof window !== "undefined" ? import_react5.useLayoutEffect : import_react5.useEffect;
+var useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 function useQueue(runQueue) {
-  const [serial, setSerial] = import_react5.useState(BigInt(0));
-  const [queue] = import_react5.useState(() => createQueue(() => setSerial((n) => n + BigInt(1))));
+  const [serial, setSerial] = useState(BigInt(0));
+  const [queue] = useState(() => createQueue(() => setSerial((n) => n + BigInt(1))));
   useIsomorphicLayoutEffect(() => {
     const queueItems = queue.get();
     if (queueItems.length) {
@@ -8528,10 +8590,10 @@ function createQueue(cb) {
     }
   };
 }
-var BatchContext = import_react5.createContext(null);
+var BatchContext = createContext(null);
 function BatchProvider({ children }) {
   const store = useStoreApi();
-  const nodeQueueHandler = import_react5.useCallback((queueItems) => {
+  const nodeQueueHandler = useCallback((queueItems) => {
     const { nodes = [], setNodes, hasDefaultNodes, onNodesChange, nodeLookup, fitViewQueued, onNodesChangeMiddlewareMap } = store.getState();
     let next = nodes;
     for (const payload of queueItems) {
@@ -8559,7 +8621,7 @@ function BatchProvider({ children }) {
     }
   }, []);
   const nodeQueue = useQueue(nodeQueueHandler);
-  const edgeQueueHandler = import_react5.useCallback((queueItems) => {
+  const edgeQueueHandler = useCallback((queueItems) => {
     const { edges = [], setEdges, hasDefaultEdges, onEdgesChange, edgeLookup } = store.getState();
     let next = edges;
     for (const payload of queueItems) {
@@ -8575,11 +8637,11 @@ function BatchProvider({ children }) {
     }
   }, []);
   const edgeQueue = useQueue(edgeQueueHandler);
-  const value = import_react5.useMemo(() => ({ nodeQueue, edgeQueue }), []);
+  const value = useMemo(() => ({ nodeQueue, edgeQueue }), []);
   return jsx(BatchContext.Provider, { value, children });
 }
 function useBatchContext() {
-  const batchContext = import_react5.useContext(BatchContext);
+  const batchContext = useContext(BatchContext);
   if (!batchContext) {
     throw new Error("useBatchContext must be used within a BatchProvider");
   }
@@ -8591,7 +8653,7 @@ function useReactFlow() {
   const store = useStoreApi();
   const batchContext = useBatchContext();
   const viewportInitialized = useStore(selector$j);
-  const generalHelper = import_react5.useMemo(() => {
+  const generalHelper = useMemo(() => {
     const getInternalNode = (id) => store.getState().nodeLookup.get(id);
     const setNodes = (payload) => {
       batchContext.nodeQueue.push(payload);
@@ -8743,7 +8805,7 @@ function useReactFlow() {
       }
     };
   }, []);
-  return import_react5.useMemo(() => {
+  return useMemo(() => {
     return {
       ...generalHelper,
       ...viewportHelper,
@@ -8758,20 +8820,20 @@ function useGlobalKeyHandler({ deleteKeyCode, multiSelectionKeyCode }) {
   const { deleteElements } = useReactFlow();
   const deleteKeyPressed = useKeyPress(deleteKeyCode, { actInsideInputWithModifier: false });
   const multiSelectionKeyPressed = useKeyPress(multiSelectionKeyCode, { target: win$1 });
-  import_react5.useEffect(() => {
+  useEffect(() => {
     if (deleteKeyPressed) {
       const { edges, nodes } = store.getState();
       deleteElements({ nodes: nodes.filter(selected), edges: edges.filter(selected) });
       store.setState({ nodesSelectionActive: false });
     }
   }, [deleteKeyPressed]);
-  import_react5.useEffect(() => {
+  useEffect(() => {
     store.setState({ multiSelectionActive: multiSelectionKeyPressed });
   }, [multiSelectionKeyPressed]);
 }
 function useResizeHandler(domNode) {
   const store = useStoreApi();
-  import_react5.useEffect(() => {
+  useEffect(() => {
     const updateDimensions = () => {
       if (!domNode.current || !(domNode.current.checkVisibility?.() ?? true)) {
         return false;
@@ -8810,18 +8872,18 @@ var selector$i = (s) => ({
 });
 function ZoomPane({ onPaneContextMenu, zoomOnScroll = true, zoomOnPinch = true, panOnScroll = false, panActivationKeyPressed, panOnScrollSpeed = 0.5, panOnScrollMode = PanOnScrollMode.Free, zoomOnDoubleClick = true, panOnDrag = true, defaultViewport, translateExtent, minZoom, maxZoom, zoomActivationKeyCode, preventScrolling = true, children, noWheelClassName, noPanClassName, onViewportChange, isControlledViewport, paneClickDistance, selectionOnDrag }) {
   const store = useStoreApi();
-  const zoomPane = import_react5.useRef(null);
+  const zoomPane = useRef(null);
   const { userSelectionActive, lib, connectionInProgress } = useStore(selector$i, shallow$1);
   const zoomActivationKeyPressed = useKeyPress(zoomActivationKeyCode);
-  const panZoom = import_react5.useRef();
+  const panZoom = useRef();
   useResizeHandler(zoomPane);
-  const onTransformChange = import_react5.useCallback((transform) => {
+  const onTransformChange = useCallback((transform) => {
     onViewportChange?.({ x: transform[0], y: transform[1], zoom: transform[2] });
     if (!isControlledViewport) {
       store.setState({ transform });
     }
   }, [onViewportChange, isControlledViewport]);
-  import_react5.useEffect(() => {
+  useEffect(() => {
     if (zoomPane.current) {
       panZoom.current = XYPanZoom({
         domNode: zoomPane.current,
@@ -8857,7 +8919,7 @@ function ZoomPane({ onPaneContextMenu, zoomOnScroll = true, zoomOnPinch = true, 
       };
     }
   }, []);
-  import_react5.useEffect(() => {
+  useEffect(() => {
     panZoom.current?.update({
       onPaneContextMenu,
       zoomOnScroll,
@@ -8934,18 +8996,18 @@ var selector$g = (s) => ({
   autoPanSpeed: s.autoPanSpeed
 });
 function Pane({ isSelecting, selectionKeyPressed, selectionMode = SelectionMode.Full, panOnDrag, autoPanOnSelection, paneClickDistance, selectionOnDrag, onSelectionStart, onSelectionEnd, onPaneClick, onPaneContextMenu, onPaneScroll, onPaneMouseEnter, onPaneMouseMove, onPaneMouseLeave, children }) {
-  const autoPanId = import_react5.useRef(0);
+  const autoPanId = useRef(0);
   const store = useStoreApi();
   const { userSelectionActive, elementsSelectable, dragging, panBy, autoPanSpeed } = useStore(selector$g, shallow$1);
   const isSelectionEnabled = elementsSelectable && (isSelecting || userSelectionActive);
-  const container = import_react5.useRef(null);
-  const containerBounds = import_react5.useRef();
-  const selectedNodeIds = import_react5.useRef(new Set);
-  const selectedEdgeIds = import_react5.useRef(new Set);
-  const connectionEndedOnPane = import_react5.useRef(false);
-  const selectionInProgress = import_react5.useRef(false);
-  const position = import_react5.useRef({ x: 0, y: 0 });
-  const autoPanStarted = import_react5.useRef(false);
+  const container = useRef(null);
+  const containerBounds = useRef();
+  const selectedNodeIds = useRef(new Set);
+  const selectedEdgeIds = useRef(new Set);
+  const connectionEndedOnPane = useRef(false);
+  const selectionInProgress = useRef(false);
+  const position = useRef({ x: 0, y: 0 });
+  const autoPanStarted = useRef(false);
   const onClick = (event) => {
     if (selectionInProgress.current || connectionEndedOnPane.current || store.getState().connection.inProgress) {
       selectionInProgress.current = false;
@@ -9069,7 +9131,7 @@ function Pane({ isSelecting, selectionKeyPressed, selectionMode = SelectionMode.
     autoPanId.current = 0;
     autoPanStarted.current = false;
   };
-  import_react5.useEffect(() => {
+  useEffect(() => {
     return () => cleanupAutoPan();
   }, []);
   const onPointerMove = (event) => {
@@ -9146,9 +9208,9 @@ function handleNodeClick({ id, store, unselect = false, nodeRef }) {
 }
 function useDrag({ nodeRef, disabled = false, noDragClassName, handleSelector, nodeId, isSelectable, nodeClickDistance }) {
   const store = useStoreApi();
-  const [dragging, setDragging] = import_react5.useState(false);
-  const xyDrag = import_react5.useRef();
-  import_react5.useEffect(() => {
+  const [dragging, setDragging] = useState(false);
+  const xyDrag = useRef();
+  useEffect(() => {
     if (disabled) {
       return;
     }
@@ -9173,7 +9235,7 @@ function useDrag({ nodeRef, disabled = false, noDragClassName, handleSelector, n
       xyDrag.current = undefined;
     };
   }, [disabled, store, nodeRef]);
-  import_react5.useEffect(() => {
+  useEffect(() => {
     if (disabled || !nodeRef.current || !xyDrag.current) {
       return;
     }
@@ -9191,7 +9253,7 @@ function useDrag({ nodeRef, disabled = false, noDragClassName, handleSelector, n
 var selectedAndDraggable = (nodesDraggable) => (n) => n.selected && (n.draggable || nodesDraggable && typeof n.draggable === "undefined");
 function useMoveSelectedNodes() {
   const store = useStoreApi();
-  const moveSelectedNodes = import_react5.useCallback((params) => {
+  const moveSelectedNodes = useCallback((params) => {
     const { nodeExtent, snapToGrid, snapGrid, nodesDraggable, onError, updateNodePositions, nodeLookup, nodeOrigin } = store.getState();
     const nodeUpdates = new Map;
     const isSelected = selectedAndDraggable(nodesDraggable);
@@ -9226,11 +9288,11 @@ function useMoveSelectedNodes() {
   }, []);
   return moveSelectedNodes;
 }
-var NodeIdContext = import_react5.createContext(null);
+var NodeIdContext = createContext(null);
 var Provider = NodeIdContext.Provider;
 NodeIdContext.Consumer;
 var useNodeId = () => {
-  const nodeId = import_react5.useContext(NodeIdContext);
+  const nodeId = useContext(NodeIdContext);
   return nodeId;
 };
 var selector$f = (s) => ({
@@ -9238,13 +9300,13 @@ var selector$f = (s) => ({
   noPanClassName: s.noPanClassName,
   rfId: s.rfId
 });
-var HandleConfigContext = import_react5.createContext(null);
+var HandleConfigContext = createContext(null);
 function HandleConfigProvider({ children }) {
   const config = useStore(selector$f, shallow$1);
   return jsx(HandleConfigContext.Provider, { value: config, children });
 }
 function useHandleConfig() {
-  const config = import_react5.useContext(HandleConfigContext);
+  const config = useContext(HandleConfigContext);
   if (!config) {
     throw new Error("useHandleConfig must be used within a HandleConfigProvider");
   }
@@ -9394,18 +9456,18 @@ function HandleComponent({ type = "source", position = Position.Top, isValidConn
     }
   ]), onMouseDown: onPointerDown, onTouchStart: onPointerDown, onClick: connectOnClick ? onClick : undefined, ref, ...rest, children });
 }
-var Handle = import_react5.memo(fixedForwardRef(HandleComponent));
+var Handle = memo(fixedForwardRef(HandleComponent));
 function InputNode({ data, isConnectable, sourcePosition = Position.Bottom }) {
-  return jsxs(Fragment, { children: [data?.label, jsx(Handle, { type: "source", position: sourcePosition, isConnectable })] });
+  return jsxs(Fragment2, { children: [data?.label, jsx(Handle, { type: "source", position: sourcePosition, isConnectable })] });
 }
 function DefaultNode({ data, isConnectable, targetPosition = Position.Top, sourcePosition = Position.Bottom }) {
-  return jsxs(Fragment, { children: [jsx(Handle, { type: "target", position: targetPosition, isConnectable }), data?.label, jsx(Handle, { type: "source", position: sourcePosition, isConnectable })] });
+  return jsxs(Fragment2, { children: [jsx(Handle, { type: "target", position: targetPosition, isConnectable }), data?.label, jsx(Handle, { type: "source", position: sourcePosition, isConnectable })] });
 }
 function GroupNode() {
   return null;
 }
 function OutputNode({ data, isConnectable, targetPosition = Position.Top }) {
-  return jsxs(Fragment, { children: [jsx(Handle, { type: "target", position: targetPosition, isConnectable }), data?.label] });
+  return jsxs(Fragment2, { children: [jsx(Handle, { type: "target", position: targetPosition, isConnectable }), data?.label] });
 }
 var arrowKeyDiffs = {
   ArrowUp: { x: 0, y: -1 },
@@ -9446,8 +9508,8 @@ function NodesSelection({ onSelectionContextMenu, noPanClassName, disableKeyboar
   const store = useStoreApi();
   const { width, height, transformString, userSelectionActive } = useStore(selector$e, shallow$1);
   const moveSelectedNodes = useMoveSelectedNodes();
-  const nodeRef = import_react5.useRef(null);
-  import_react5.useEffect(() => {
+  const nodeRef = useRef(null);
+  useEffect(() => {
     if (!disableKeyboardA11y) {
       nodeRef.current?.focus({
         preventScroll: true
@@ -9498,18 +9560,18 @@ function FlowRendererComponent({ children, onPaneClick, onPaneMouseEnter, onPane
   return jsx(ZoomPane, { onPaneContextMenu, elementsSelectable, zoomOnScroll, zoomOnPinch, panOnScroll, panActivationKeyPressed, panOnScrollSpeed, panOnScrollMode, zoomOnDoubleClick, panOnDrag: !selectionKeyPressed && panOnDrag, defaultViewport, translateExtent, minZoom, maxZoom, zoomActivationKeyCode, preventScrolling, noWheelClassName, noPanClassName, onViewportChange, isControlledViewport, paneClickDistance, selectionOnDrag: _selectionOnDrag, children: jsxs(Pane, { onSelectionStart, onSelectionEnd, onPaneClick, onPaneMouseEnter, onPaneMouseMove, onPaneMouseLeave, onPaneContextMenu, onPaneScroll, panOnDrag, autoPanOnSelection, isSelecting: !!isSelecting, selectionMode, selectionKeyPressed, paneClickDistance, selectionOnDrag: _selectionOnDrag, children: [children, nodesSelectionActive && jsx(NodesSelection, { onSelectionContextMenu, noPanClassName, disableKeyboardA11y })] }) });
 }
 FlowRendererComponent.displayName = "FlowRenderer";
-var FlowRenderer = import_react5.memo(FlowRendererComponent);
+var FlowRenderer = memo(FlowRendererComponent);
 var selector$c = (onlyRenderVisible) => (s) => {
   return onlyRenderVisible ? getNodesInside(s.nodeLookup, { x: 0, y: 0, width: s.width, height: s.height }, s.transform, true).map((node) => node.id) : Array.from(s.nodeLookup.keys());
 };
 function useVisibleNodeIds(onlyRenderVisible) {
-  const nodeIds = useStore(import_react5.useCallback(selector$c(onlyRenderVisible), [onlyRenderVisible]), shallow$1);
+  const nodeIds = useStore(useCallback(selector$c(onlyRenderVisible), [onlyRenderVisible]), shallow$1);
   return nodeIds;
 }
 var selector$b = (s) => s.updateNodeInternals;
 function useResizeObserver() {
   const updateNodeInternals = useStore(selector$b);
-  const [resizeObserver] = import_react5.useState(() => {
+  const [resizeObserver] = useState(() => {
     if (typeof ResizeObserver === "undefined") {
       return null;
     }
@@ -9526,7 +9588,7 @@ function useResizeObserver() {
       updateNodeInternals(updates);
     });
   });
-  import_react5.useEffect(() => {
+  useEffect(() => {
     return () => {
       resizeObserver?.disconnect();
     };
@@ -9535,13 +9597,13 @@ function useResizeObserver() {
 }
 function useNodeObserver({ node, nodeType, hasDimensions, resizeObserver }) {
   const store = useStoreApi();
-  const nodeRef = import_react5.useRef(null);
-  const observedNode = import_react5.useRef(null);
-  const prevSourcePosition = import_react5.useRef(node.sourcePosition);
-  const prevTargetPosition = import_react5.useRef(node.targetPosition);
-  const prevType = import_react5.useRef(nodeType);
+  const nodeRef = useRef(null);
+  const observedNode = useRef(null);
+  const prevSourcePosition = useRef(node.sourcePosition);
+  const prevTargetPosition = useRef(node.targetPosition);
+  const prevType = useRef(nodeType);
   const isInitialized = hasDimensions && !!node.internals.handleBounds;
-  import_react5.useEffect(() => {
+  useEffect(() => {
     if (nodeRef.current && !node.hidden && (!isInitialized || observedNode.current !== nodeRef.current)) {
       if (observedNode.current) {
         resizeObserver?.unobserve(observedNode.current);
@@ -9550,7 +9612,7 @@ function useNodeObserver({ node, nodeType, hasDimensions, resizeObserver }) {
       observedNode.current = nodeRef.current;
     }
   }, [isInitialized, node.hidden]);
-  import_react5.useEffect(() => {
+  useEffect(() => {
     return () => {
       if (observedNode.current) {
         resizeObserver?.unobserve(observedNode.current);
@@ -9558,7 +9620,7 @@ function useNodeObserver({ node, nodeType, hasDimensions, resizeObserver }) {
       }
     };
   }, []);
-  import_react5.useEffect(() => {
+  useEffect(() => {
     if (nodeRef.current) {
       const typeChanged = prevType.current !== nodeType;
       const sourcePosChanged = prevSourcePosition.current !== node.sourcePosition;
@@ -9697,7 +9759,7 @@ function NodeWrapper({ id, onClick, onMouseEnter, onMouseMove, onMouseLeave, onC
     ...inlineDimensions
   }, "data-id": id, "data-testid": `rf__node-${id}`, onMouseEnter: onMouseEnterHandler, onMouseMove: onMouseMoveHandler, onMouseLeave: onMouseLeaveHandler, onContextMenu: onContextMenuHandler, onClick: onSelectNodeHandler, onDoubleClick: onDoubleClickHandler, onKeyDown: isFocusable ? onKeyDown : undefined, tabIndex: isFocusable ? 0 : undefined, onFocus: isFocusable ? onFocus : undefined, role: node.ariaRole ?? (isFocusable ? "group" : undefined), "aria-roledescription": "node", "aria-describedby": disableKeyboardA11y ? undefined : `${ARIA_NODE_DESC_KEY}-${rfId}`, "aria-label": node.ariaLabel, ...node.domAttributes, children: jsx(Provider, { value: id, children: jsx(NodeComponent, { id, data: node.data, type: nodeType, positionAbsoluteX: internals.positionAbsolute.x, positionAbsoluteY: internals.positionAbsolute.y, selected: node.selected ?? false, selectable: isSelectable, draggable: isDraggable, deletable: node.deletable ?? true, isConnectable, sourcePosition: node.sourcePosition, targetPosition: node.targetPosition, dragging, dragHandle: node.dragHandle, zIndex: internals.z, parentId: node.parentId, ...nodeDimensions }) }) });
 }
-var NodeWrapper$1 = import_react5.memo(NodeWrapper);
+var NodeWrapper$1 = memo(NodeWrapper);
 var selector$a = (s) => ({
   nodesConnectable: s.nodesConnectable,
   nodesFocusable: s.nodesFocusable,
@@ -9713,9 +9775,9 @@ function NodeRendererComponent(props) {
   }) });
 }
 NodeRendererComponent.displayName = "NodeRenderer";
-var NodeRenderer = import_react5.memo(NodeRendererComponent);
+var NodeRenderer = memo(NodeRendererComponent);
 function useVisibleEdgeIds(onlyRenderVisible) {
-  const edgeIds = useStore(import_react5.useCallback((s) => {
+  const edgeIds = useStore(useCallback((s) => {
     if (!onlyRenderVisible) {
       return s.edges.map((edge) => edge.id);
     }
@@ -9759,7 +9821,7 @@ var MarkerSymbols = {
 };
 function useMarkerSymbol(type) {
   const store = useStoreApi();
-  const symbol = import_react5.useMemo(() => {
+  const symbol = useMemo(() => {
     const symbolExists = Object.prototype.hasOwnProperty.call(MarkerSymbols, type);
     if (!symbolExists) {
       store.getState().onError?.("009", errorMessages["error009"](type));
@@ -9779,7 +9841,7 @@ var Marker = ({ id, type, color, width = 12.5, height = 12.5, markerUnits = "str
 var MarkerDefinitions = ({ defaultColor, rfId }) => {
   const edges = useStore((s) => s.edges);
   const defaultEdgeOptions = useStore((s) => s.defaultEdgeOptions);
-  const markers = import_react5.useMemo(() => {
+  const markers = useMemo(() => {
     const markers = createMarkerIds(edges, {
       id: rfId,
       defaultColor,
@@ -9794,12 +9856,12 @@ var MarkerDefinitions = ({ defaultColor, rfId }) => {
   return jsx("svg", { className: "react-flow__marker", "aria-hidden": "true", children: jsx("defs", { children: markers.map((marker) => jsx(Marker, { id: marker.id, type: marker.type, color: marker.color, width: marker.width, height: marker.height, markerUnits: marker.markerUnits, strokeWidth: marker.strokeWidth, orient: marker.orient }, marker.id)) }) });
 };
 MarkerDefinitions.displayName = "MarkerDefinitions";
-var MarkerDefinitions$1 = import_react5.memo(MarkerDefinitions);
+var MarkerDefinitions$1 = memo(MarkerDefinitions);
 function EdgeTextComponent({ x, y, label, labelStyle, labelShowBg = true, labelBgStyle, labelBgPadding = [2, 4], labelBgBorderRadius = 2, children, className, ...rest }) {
-  const [edgeTextBbox, setEdgeTextBbox] = import_react5.useState({ x: 1, y: 0, width: 0, height: 0 });
+  const [edgeTextBbox, setEdgeTextBbox] = useState({ x: 1, y: 0, width: 0, height: 0 });
   const edgeTextClasses = cc(["react-flow__edge-textwrapper", className]);
-  const edgeTextRef = import_react5.useRef(null);
-  import_react5.useEffect(() => {
+  const edgeTextRef = useRef(null);
+  useEffect(() => {
     if (edgeTextRef.current) {
       const textBbox = edgeTextRef.current.getBBox();
       setEdgeTextBbox({
@@ -9816,9 +9878,9 @@ function EdgeTextComponent({ x, y, label, labelStyle, labelShowBg = true, labelB
   return jsxs("g", { transform: `translate(${x - edgeTextBbox.width / 2} ${y - edgeTextBbox.height / 2})`, className: edgeTextClasses, visibility: edgeTextBbox.width ? "visible" : "hidden", ...rest, children: [labelShowBg && jsx("rect", { width: edgeTextBbox.width + 2 * labelBgPadding[0], x: -labelBgPadding[0], y: -labelBgPadding[1], height: edgeTextBbox.height + 2 * labelBgPadding[1], className: "react-flow__edge-textbg", style: labelBgStyle, rx: labelBgBorderRadius, ry: labelBgBorderRadius }), jsx("text", { className: "react-flow__edge-text", y: edgeTextBbox.height / 2, dy: "0.3em", ref: edgeTextRef, style: labelStyle, children: label }), children] });
 }
 EdgeTextComponent.displayName = "EdgeText";
-var EdgeText = import_react5.memo(EdgeTextComponent);
+var EdgeText = memo(EdgeTextComponent);
 function BaseEdge({ path, labelX, labelY, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius, interactionWidth = 20, ...props }) {
-  return jsxs(Fragment, { children: [jsx("path", { ...props, d: path, fill: "none", className: cc(["react-flow__edge-path", props.className]) }), interactionWidth ? jsx("path", { d: path, fill: "none", strokeOpacity: 0, strokeWidth: interactionWidth, className: "react-flow__edge-interaction" }) : null, label && isNumeric(labelX) && isNumeric(labelY) ? jsx(EdgeText, { x: labelX, y: labelY, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius }) : null] });
+  return jsxs(Fragment2, { children: [jsx("path", { ...props, d: path, fill: "none", className: cc(["react-flow__edge-path", props.className]) }), interactionWidth ? jsx("path", { d: path, fill: "none", strokeOpacity: 0, strokeWidth: interactionWidth, className: "react-flow__edge-interaction" }) : null, label && isNumeric(labelX) && isNumeric(labelY) ? jsx(EdgeText, { x: labelX, y: labelY, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius }) : null] });
 }
 function getControl({ pos, x1, y1, x2, y2 }) {
   if (pos === Position.Left || pos === Position.Right) {
@@ -9860,7 +9922,7 @@ function getSimpleBezierPath({ sourceX, sourceY, sourcePosition = Position.Botto
   ];
 }
 function createSimpleBezierEdge(params) {
-  return import_react5.memo(({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius, style, markerEnd, markerStart, interactionWidth }) => {
+  return memo(({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius, style, markerEnd, markerStart, interactionWidth }) => {
     const [path, labelX, labelY] = getSimpleBezierPath({
       sourceX,
       sourceY,
@@ -9878,7 +9940,7 @@ var SimpleBezierEdgeInternal = createSimpleBezierEdge({ isInternal: true });
 SimpleBezierEdge.displayName = "SimpleBezierEdge";
 SimpleBezierEdgeInternal.displayName = "SimpleBezierEdgeInternal";
 function createSmoothStepEdge(params) {
-  return import_react5.memo(({ id, sourceX, sourceY, targetX, targetY, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius, style, sourcePosition = Position.Bottom, targetPosition = Position.Top, markerEnd, markerStart, pathOptions, interactionWidth }) => {
+  return memo(({ id, sourceX, sourceY, targetX, targetY, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius, style, sourcePosition = Position.Bottom, targetPosition = Position.Top, markerEnd, markerStart, pathOptions, interactionWidth }) => {
     const [path, labelX, labelY] = getSmoothStepPath({
       sourceX,
       sourceY,
@@ -9899,9 +9961,9 @@ var SmoothStepEdgeInternal = createSmoothStepEdge({ isInternal: true });
 SmoothStepEdge.displayName = "SmoothStepEdge";
 SmoothStepEdgeInternal.displayName = "SmoothStepEdgeInternal";
 function createStepEdge(params) {
-  return import_react5.memo(({ id, ...props }) => {
+  return memo(({ id, ...props }) => {
     const _id = params.isInternal ? undefined : id;
-    return jsx(SmoothStepEdge, { ...props, id: _id, pathOptions: import_react5.useMemo(() => ({ borderRadius: 0, offset: props.pathOptions?.offset }), [props.pathOptions?.offset]) });
+    return jsx(SmoothStepEdge, { ...props, id: _id, pathOptions: useMemo(() => ({ borderRadius: 0, offset: props.pathOptions?.offset }), [props.pathOptions?.offset]) });
   });
 }
 var StepEdge = createStepEdge({ isInternal: false });
@@ -9909,7 +9971,7 @@ var StepEdgeInternal = createStepEdge({ isInternal: true });
 StepEdge.displayName = "StepEdge";
 StepEdgeInternal.displayName = "StepEdgeInternal";
 function createStraightEdge(params) {
-  return import_react5.memo(({ id, sourceX, sourceY, targetX, targetY, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius, style, markerEnd, markerStart, interactionWidth }) => {
+  return memo(({ id, sourceX, sourceY, targetX, targetY, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius, style, markerEnd, markerStart, interactionWidth }) => {
     const [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY });
     const _id = params.isInternal ? undefined : id;
     return jsx(BaseEdge, { id: _id, path, labelX, labelY, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius, style, markerEnd, markerStart, interactionWidth });
@@ -9920,7 +9982,7 @@ var StraightEdgeInternal = createStraightEdge({ isInternal: true });
 StraightEdge.displayName = "StraightEdge";
 StraightEdgeInternal.displayName = "StraightEdgeInternal";
 function createBezierEdge(params) {
-  return import_react5.memo(({ id, sourceX, sourceY, targetX, targetY, sourcePosition = Position.Bottom, targetPosition = Position.Top, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius, style, markerEnd, markerStart, pathOptions, interactionWidth }) => {
+  return memo(({ id, sourceX, sourceY, targetX, targetY, sourcePosition = Position.Bottom, targetPosition = Position.Top, label, labelStyle, labelShowBg, labelBgStyle, labelBgPadding, labelBgBorderRadius, style, markerEnd, markerStart, pathOptions, interactionWidth }) => {
     const [path, labelX, labelY] = getBezierPath({
       sourceX,
       sourceY,
@@ -10020,7 +10082,7 @@ function EdgeUpdateAnchors({ isReconnectable, reconnectRadius, edge, sourceX, so
   const onReconnectTargetMouseDown = (event) => handleEdgeUpdater(event, { nodeId: edge.source, id: edge.sourceHandle ?? null, type: "source" });
   const onReconnectMouseEnter = () => setUpdateHover(true);
   const onReconnectMouseOut = () => setUpdateHover(false);
-  return jsxs(Fragment, { children: [(isReconnectable === true || isReconnectable === "source") && jsx(EdgeAnchor, { position: sourcePosition, centerX: sourceX, centerY: sourceY, radius: reconnectRadius, onMouseDown: onReconnectSourceMouseDown, onMouseEnter: onReconnectMouseEnter, onMouseOut: onReconnectMouseOut, type: "source" }), (isReconnectable === true || isReconnectable === "target") && jsx(EdgeAnchor, { position: targetPosition, centerX: targetX, centerY: targetY, radius: reconnectRadius, onMouseDown: onReconnectTargetMouseDown, onMouseEnter: onReconnectMouseEnter, onMouseOut: onReconnectMouseOut, type: "target" })] });
+  return jsxs(Fragment2, { children: [(isReconnectable === true || isReconnectable === "source") && jsx(EdgeAnchor, { position: sourcePosition, centerX: sourceX, centerY: sourceY, radius: reconnectRadius, onMouseDown: onReconnectSourceMouseDown, onMouseEnter: onReconnectMouseEnter, onMouseOut: onReconnectMouseOut, type: "source" }), (isReconnectable === true || isReconnectable === "target") && jsx(EdgeAnchor, { position: targetPosition, centerX: targetX, centerY: targetY, radius: reconnectRadius, onMouseDown: onReconnectTargetMouseDown, onMouseEnter: onReconnectMouseEnter, onMouseOut: onReconnectMouseOut, type: "target" })] });
 }
 function EdgeWrapper({ id, edgesFocusable, edgesReconnectable, elementsSelectable, onClick, onDoubleClick, onContextMenu, onMouseEnter, onMouseMove, onMouseLeave, reconnectRadius, onReconnect, onReconnectStart, onReconnectEnd, rfId, edgeTypes, noPanClassName, onError, disableKeyboardA11y }) {
   let edge = useStore((s) => s.edgeLookup.get(id));
@@ -10036,11 +10098,11 @@ function EdgeWrapper({ id, edgesFocusable, edgesReconnectable, elementsSelectabl
   const isFocusable = !!(edge.focusable || edgesFocusable && typeof edge.focusable === "undefined");
   const isReconnectable = typeof onReconnect !== "undefined" && (edge.reconnectable || edgesReconnectable && typeof edge.reconnectable === "undefined");
   const isSelectable = !!(edge.selectable || elementsSelectable && typeof edge.selectable === "undefined");
-  const edgeRef = import_react5.useRef(null);
-  const [updateHover, setUpdateHover] = import_react5.useState(false);
-  const [reconnecting, setReconnecting] = import_react5.useState(false);
+  const edgeRef = useRef(null);
+  const [updateHover, setUpdateHover] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const store = useStoreApi();
-  const { zIndex = edge.zIndex, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = useStore(import_react5.useCallback((store) => {
+  const { zIndex = edge.zIndex, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = useStore(useCallback((store) => {
     const sourceNode = store.nodeLookup.get(edge.source);
     const targetNode = store.nodeLookup.get(edge.target);
     if (!sourceNode || !targetNode) {
@@ -10068,8 +10130,8 @@ function EdgeWrapper({ id, edgesFocusable, edgesReconnectable, elementsSelectabl
       zIndex
     };
   }, [edge.source, edge.target, edge.sourceHandle, edge.targetHandle, edge.selected, edge.zIndex, onError]), shallow$1);
-  const markerStartUrl = import_react5.useMemo(() => edge.markerStart ? `url('#${getMarkerId(edge.markerStart, rfId)}')` : undefined, [edge.markerStart, rfId]);
-  const markerEndUrl = import_react5.useMemo(() => edge.markerEnd ? `url('#${getMarkerId(edge.markerEnd, rfId)}')` : undefined, [edge.markerEnd, rfId]);
+  const markerStartUrl = useMemo(() => edge.markerStart ? `url('#${getMarkerId(edge.markerStart, rfId)}')` : undefined, [edge.markerStart, rfId]);
+  const markerEndUrl = useMemo(() => edge.markerEnd ? `url('#${getMarkerId(edge.markerEnd, rfId)}')` : undefined, [edge.markerEnd, rfId]);
   if (edge.hidden || sourceX === null || sourceY === null || targetX === null || targetY === null) {
     return null;
   }
@@ -10129,7 +10191,7 @@ function EdgeWrapper({ id, edgesFocusable, edgesReconnectable, elementsSelectabl
     }
   ]), onClick: onEdgeClick, onDoubleClick: onEdgeDoubleClick, onContextMenu: onEdgeContextMenu, onMouseEnter: onEdgeMouseEnter, onMouseMove: onEdgeMouseMove, onMouseLeave: onEdgeMouseLeave, onKeyDown: isFocusable ? onKeyDown : undefined, tabIndex: isFocusable ? 0 : undefined, role: edge.ariaRole ?? (isFocusable ? "group" : "img"), "aria-roledescription": "edge", "data-id": id, "data-testid": `rf__edge-${id}`, "aria-label": edge.ariaLabel === null ? undefined : edge.ariaLabel || `Edge from ${edge.source} to ${edge.target}`, "aria-describedby": isFocusable ? `${ARIA_EDGE_DESC_KEY}-${rfId}` : undefined, ref: edgeRef, ...edge.domAttributes, children: [!reconnecting && jsx(EdgeComponent, { id, source: edge.source, target: edge.target, type: edge.type, selected: edge.selected, animated: edge.animated, selectable: isSelectable, deletable: edge.deletable ?? true, label: edge.label, labelStyle: edge.labelStyle, labelShowBg: edge.labelShowBg, labelBgStyle: edge.labelBgStyle, labelBgPadding: edge.labelBgPadding, labelBgBorderRadius: edge.labelBgBorderRadius, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data: edge.data, style: edge.style, sourceHandleId: edge.sourceHandle, targetHandleId: edge.targetHandle, markerStart: markerStartUrl, markerEnd: markerEndUrl, pathOptions: "pathOptions" in edge ? edge.pathOptions : undefined, interactionWidth: edge.interactionWidth }), isReconnectable && jsx(EdgeUpdateAnchors, { edge, isReconnectable, reconnectRadius, onReconnect, onReconnectStart, onReconnectEnd, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, setUpdateHover, setReconnecting })] }) });
 }
-var EdgeWrapper$1 = import_react5.memo(EdgeWrapper);
+var EdgeWrapper$1 = memo(EdgeWrapper);
 var selector$9 = (s) => ({
   edgesFocusable: s.edgesFocusable,
   edgesReconnectable: s.edgesReconnectable,
@@ -10145,12 +10207,12 @@ function EdgeRendererComponent({ defaultMarkerColor, onlyRenderVisibleElements, 
   })] });
 }
 EdgeRendererComponent.displayName = "EdgeRenderer";
-var EdgeRenderer = import_react5.memo(EdgeRendererComponent);
+var EdgeRenderer = memo(EdgeRendererComponent);
 var toTransformString = (transform) => `translate(${transform[0]}px,${transform[1]}px) scale(${transform[2]})`;
 function Viewport({ children }) {
   const store = useStoreApi();
-  const viewportRef = import_react5.useRef(null);
-  const [initialTransform] = import_react5.useState(() => store.getState().transform);
+  const viewportRef = useRef(null);
+  const [initialTransform] = useState(() => store.getState().transform);
   useIsomorphicLayoutEffect(() => {
     let prevTransform = null;
     const applyTransform = () => {
@@ -10170,8 +10232,8 @@ function Viewport({ children }) {
 }
 function useOnInitHandler(onInit) {
   const rfInstance = useReactFlow();
-  const isInitialized = import_react5.useRef(false);
-  import_react5.useEffect(() => {
+  const isInitialized = useRef(false);
+  useEffect(() => {
     if (!isInitialized.current && rfInstance.viewportInitialized && onInit) {
       setTimeout(() => onInit(rfInstance), 1);
       isInitialized.current = true;
@@ -10182,7 +10244,7 @@ var selector$8 = (state) => state.panZoom?.syncViewport;
 function useViewportSync(viewport) {
   const syncViewport = useStore(selector$8);
   const store = useStoreApi();
-  import_react5.useEffect(() => {
+  useEffect(() => {
     if (viewport) {
       syncViewport?.(viewport);
       store.setState({ transform: [viewport.x, viewport.y, viewport.zoom] });
@@ -10263,16 +10325,16 @@ var ConnectionLine = ({ style, type = ConnectionLineType.Bezier, CustomComponent
 ConnectionLine.displayName = "ConnectionLine";
 var emptyTypes = {};
 function useNodeOrEdgeTypesWarning(nodeOrEdgeTypes = emptyTypes) {
-  const typesRef = import_react5.useRef(nodeOrEdgeTypes);
+  const typesRef = useRef(nodeOrEdgeTypes);
   const store = useStoreApi();
-  import_react5.useEffect(() => {
+  useEffect(() => {
     if (false) {}
   }, [nodeOrEdgeTypes]);
 }
 function useStylesLoadedWarning() {
   const store = useStoreApi();
-  const checked = import_react5.useRef(false);
-  import_react5.useEffect(() => {
+  const checked = useRef(false);
+  useEffect(() => {
     if (false) {}
   }, []);
 }
@@ -10285,7 +10347,7 @@ function GraphViewComponent({ nodeTypes, edgeTypes, onInit, onNodeClick, onEdgeC
   return jsx(FlowRenderer, { onPaneClick, onPaneMouseEnter, onPaneMouseMove, onPaneMouseLeave, onPaneContextMenu, onPaneScroll, paneClickDistance, deleteKeyCode, selectionKeyCode, selectionOnDrag, selectionMode, onSelectionStart, onSelectionEnd, multiSelectionKeyCode, panActivationKeyCode, zoomActivationKeyCode, elementsSelectable, zoomOnScroll, zoomOnPinch, zoomOnDoubleClick, panOnScroll, panOnScrollSpeed, panOnScrollMode, panOnDrag, autoPanOnSelection, defaultViewport, translateExtent, minZoom, maxZoom, onSelectionContextMenu, preventScrolling, noDragClassName, noWheelClassName, noPanClassName, disableKeyboardA11y, onViewportChange, isControlledViewport: !!viewport, children: jsxs(Viewport, { children: [jsx(EdgeRenderer, { edgeTypes, onEdgeClick, onEdgeDoubleClick, onReconnect, onReconnectStart, onReconnectEnd, onlyRenderVisibleElements, onEdgeContextMenu, onEdgeMouseEnter, onEdgeMouseMove, onEdgeMouseLeave, reconnectRadius, defaultMarkerColor, noPanClassName, disableKeyboardA11y, rfId }), jsx(ConnectionLineWrapper, { style: connectionLineStyle, type: connectionLineType, component: connectionLineComponent, containerStyle: connectionLineContainerStyle }), jsx("div", { className: "react-flow__edgelabel-renderer" }), jsx(NodeRenderer, { nodeTypes, onNodeClick, onNodeDoubleClick, onNodeMouseEnter, onNodeMouseMove, onNodeMouseLeave, onNodeContextMenu, nodeClickDistance, onlyRenderVisibleElements, noPanClassName, noDragClassName, disableKeyboardA11y, nodeExtent, rfId, nodesDraggable }), jsx("div", { className: "react-flow__viewport-portal" })] }) });
 }
 GraphViewComponent.displayName = "GraphView";
-var GraphView = import_react5.memo(GraphViewComponent);
+var GraphView = memo(GraphViewComponent);
 var devWarn = createDevWarn("React Flow", "https://reactflow.dev/");
 var getInitialState = ({ nodes, edges, defaultNodes, defaultEdges, width, height, fitView, fitViewOptions, minZoom = 0.5, maxZoom = 2, nodeOrigin, nodeExtent, zIndexMode = "basic" } = {}) => {
   const nodeLookup = new Map;
@@ -10672,7 +10734,7 @@ var createStore2 = ({ nodes, edges, defaultNodes, defaultEdges, width, height, f
   };
 }, Object.is);
 function ReactFlowProvider({ initialNodes: nodes, initialEdges: edges, defaultNodes, defaultEdges, initialWidth: width, initialHeight: height, initialMinZoom: minZoom, initialMaxZoom: maxZoom, initialFitViewOptions: fitViewOptions, fitView, nodeOrigin, nodeExtent, zIndexMode, children }) {
-  const [store] = import_react5.useState(() => createStore2({
+  const [store] = useState(() => createStore2({
     nodes,
     edges,
     defaultNodes,
@@ -10690,9 +10752,9 @@ function ReactFlowProvider({ initialNodes: nodes, initialEdges: edges, defaultNo
   return jsx(Provider$1, { value: store, children: jsx(BatchProvider, { children: jsx(HandleConfigProvider, { children }) }) });
 }
 function Wrapper({ children, nodes, edges, defaultNodes, defaultEdges, width, height, fitView, fitViewOptions, minZoom, maxZoom, nodeOrigin, nodeExtent, zIndexMode }) {
-  const isWrapped = import_react5.useContext(StoreContext);
+  const isWrapped = useContext(StoreContext);
   if (isWrapped) {
-    return jsx(Fragment, { children });
+    return jsx(Fragment2, { children });
   }
   return jsx(ReactFlowProvider, { initialNodes: nodes, initialEdges: edges, defaultNodes, defaultEdges, initialWidth: width, initialHeight: height, fitView, initialFitViewOptions: fitViewOptions, initialMinZoom: minZoom, initialMaxZoom: maxZoom, nodeOrigin, nodeExtent, zIndexMode, children });
 }
@@ -10706,7 +10768,7 @@ var wrapperStyle = {
 function ReactFlow({ nodes, edges, defaultNodes, defaultEdges, className, nodeTypes, edgeTypes, onNodeClick, onEdgeClick, onInit, onMove, onMoveStart, onMoveEnd, onConnect, onConnectStart, onConnectEnd, onClickConnectStart, onClickConnectEnd, onNodeMouseEnter, onNodeMouseMove, onNodeMouseLeave, onNodeContextMenu, onNodeDoubleClick, onNodeDragStart, onNodeDrag, onNodeDragStop, onNodesDelete, onEdgesDelete, onDelete, onSelectionChange, onSelectionDragStart, onSelectionDrag, onSelectionDragStop, onSelectionContextMenu, onSelectionStart, onSelectionEnd, onBeforeDelete, connectionMode, connectionLineType = ConnectionLineType.Bezier, connectionLineStyle, connectionLineComponent, connectionLineContainerStyle, deleteKeyCode = "Backspace", selectionKeyCode = "Shift", selectionOnDrag = false, selectionMode = SelectionMode.Full, panActivationKeyCode = "Space", multiSelectionKeyCode = isMacOs() ? "Meta" : "Control", zoomActivationKeyCode = isMacOs() ? "Meta" : "Control", snapToGrid, snapGrid, onlyRenderVisibleElements = false, selectNodesOnDrag, nodesDraggable, autoPanOnNodeFocus, nodesConnectable, nodesFocusable, nodeOrigin = defaultNodeOrigin, edgesFocusable, edgesReconnectable, elementsSelectable = true, defaultViewport: defaultViewport$1 = defaultViewport, minZoom = 0.5, maxZoom = 2, translateExtent = infiniteExtent, preventScrolling = true, nodeExtent, defaultMarkerColor = "#b1b1b7", zoomOnScroll = true, zoomOnPinch = true, panOnScroll = false, panOnScrollSpeed = 0.5, panOnScrollMode = PanOnScrollMode.Free, zoomOnDoubleClick = true, panOnDrag = true, onPaneClick, onPaneMouseEnter, onPaneMouseMove, onPaneMouseLeave, onPaneScroll, onPaneContextMenu, paneClickDistance = 1, nodeClickDistance = 0, children, onReconnect, onReconnectStart, onReconnectEnd, onEdgeContextMenu, onEdgeDoubleClick, onEdgeMouseEnter, onEdgeMouseMove, onEdgeMouseLeave, reconnectRadius = 10, onNodesChange, onEdgesChange, noDragClassName = "nodrag", noWheelClassName = "nowheel", noPanClassName = "nopan", fitView, fitViewOptions, connectOnClick, attributionPosition, proOptions, defaultEdgeOptions, elevateNodesOnSelect = true, elevateEdgesOnSelect = false, disableKeyboardA11y = false, autoPanOnConnect, autoPanOnNodeDrag, autoPanOnSelection = true, autoPanSpeed, connectionRadius, isValidConnection, onError, style, id, nodeDragThreshold, connectionDragThreshold, viewport, onViewportChange, width, height, colorMode = "light", debug, onScroll, ariaLabelConfig, zIndexMode = "basic", ...rest }, ref) {
   const rfId = id || "1";
   const colorModeClassName = useColorModeClass(colorMode);
-  const wrapperOnScroll = import_react5.useCallback((e) => {
+  const wrapperOnScroll = useCallback((e) => {
     e.currentTarget.scrollTo({ top: 0, left: 0, behavior: "instant" });
     onScroll?.(e);
   }, [onScroll]);
@@ -10722,13 +10784,13 @@ function ViewportPortal({ children }) {
   return createPortal(children, viewPortalDiv);
 }
 function useNodesState(initialNodes) {
-  const [nodes, setNodes] = import_react5.useState(initialNodes);
-  const onNodesChange = import_react5.useCallback((changes) => setNodes((nds) => applyNodeChanges(changes, nds)), []);
+  const [nodes, setNodes] = useState(initialNodes);
+  const onNodesChange = useCallback((changes) => setNodes((nds) => applyNodeChanges(changes, nds)), []);
   return [nodes, setNodes, onNodesChange];
 }
 function useEdgesState(initialEdges) {
-  const [edges, setEdges] = import_react5.useState(initialEdges);
-  const onEdgesChange = import_react5.useCallback((changes) => setEdges((eds) => applyEdgeChanges(changes, eds)), []);
+  const [edges, setEdges] = useState(initialEdges);
+  const onEdgesChange = useCallback((changes) => setEdges((eds) => applyEdgeChanges(changes, eds)), []);
   return [edges, setEdges, onEdgesChange];
 }
 var error014 = errorMessages["error014"]();
@@ -10763,7 +10825,7 @@ function BackgroundComponent({
   className,
   patternClassName
 }) {
-  const ref = import_react5.useRef(null);
+  const ref = useRef(null);
   const { transform, patternId } = useStore(selector$3, shallow$1);
   const patternSize = size || defaultSize[variant];
   const isDots = variant === BackgroundVariant.Dots;
@@ -10786,7 +10848,7 @@ function BackgroundComponent({
   }, ref, "data-testid": "rf__background", children: [jsx("pattern", { id: _patternId, x: transform[0] % scaledGap[0], y: transform[1] % scaledGap[1], width: scaledGap[0], height: scaledGap[1], patternUnits: "userSpaceOnUse", patternTransform: `translate(-${scaledOffset[0]},-${scaledOffset[1]})`, children: isDots ? jsx(DotPattern, { radius: scaledSize / 2, className: patternClassName }) : jsx(LinePattern, { dimensions: patternDimensions, lineWidth, variant, className: patternClassName }) }), jsx("rect", { x: "0", y: "0", width: "100%", height: "100%", fill: `url(#${_patternId})` })] });
 }
 BackgroundComponent.displayName = "Background";
-var Background = import_react5.memo(BackgroundComponent);
+var Background = memo(BackgroundComponent);
 function PlusIcon() {
   return jsx("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 32 32", children: jsx("path", { d: "M32 18.133H18.133V32h-4.266V18.133H0v-4.266h13.867V0h4.266v13.867H32z" }) });
 }
@@ -10836,10 +10898,10 @@ function ControlsComponent({ style, showZoom = true, showFitView = true, showInt
     onInteractiveChange?.(!isInteractive);
   };
   const orientationClass = orientation === "horizontal" ? "horizontal" : "vertical";
-  return jsxs(Panel, { className: cc(["react-flow__controls", orientationClass, className]), position, style, "data-testid": "rf__controls", "aria-label": ariaLabel ?? ariaLabelConfig["controls.ariaLabel"], children: [showZoom && jsxs(Fragment, { children: [jsx(ControlButton, { onClick: onZoomInHandler, className: "react-flow__controls-zoomin", title: ariaLabelConfig["controls.zoomIn.ariaLabel"], "aria-label": ariaLabelConfig["controls.zoomIn.ariaLabel"], disabled: maxZoomReached, children: jsx(PlusIcon, {}) }), jsx(ControlButton, { onClick: onZoomOutHandler, className: "react-flow__controls-zoomout", title: ariaLabelConfig["controls.zoomOut.ariaLabel"], "aria-label": ariaLabelConfig["controls.zoomOut.ariaLabel"], disabled: minZoomReached, children: jsx(MinusIcon, {}) })] }), showFitView && jsx(ControlButton, { className: "react-flow__controls-fitview", onClick: onFitViewHandler, title: ariaLabelConfig["controls.fitView.ariaLabel"], "aria-label": ariaLabelConfig["controls.fitView.ariaLabel"], children: jsx(FitViewIcon, {}) }), showInteractive && jsx(ControlButton, { className: "react-flow__controls-interactive", onClick: onToggleInteractivity, title: ariaLabelConfig["controls.interactive.ariaLabel"], "aria-label": ariaLabelConfig["controls.interactive.ariaLabel"], children: isInteractive ? jsx(UnlockIcon, {}) : jsx(LockIcon, {}) }), children] });
+  return jsxs(Panel, { className: cc(["react-flow__controls", orientationClass, className]), position, style, "data-testid": "rf__controls", "aria-label": ariaLabel ?? ariaLabelConfig["controls.ariaLabel"], children: [showZoom && jsxs(Fragment2, { children: [jsx(ControlButton, { onClick: onZoomInHandler, className: "react-flow__controls-zoomin", title: ariaLabelConfig["controls.zoomIn.ariaLabel"], "aria-label": ariaLabelConfig["controls.zoomIn.ariaLabel"], disabled: maxZoomReached, children: jsx(PlusIcon, {}) }), jsx(ControlButton, { onClick: onZoomOutHandler, className: "react-flow__controls-zoomout", title: ariaLabelConfig["controls.zoomOut.ariaLabel"], "aria-label": ariaLabelConfig["controls.zoomOut.ariaLabel"], disabled: minZoomReached, children: jsx(MinusIcon, {}) })] }), showFitView && jsx(ControlButton, { className: "react-flow__controls-fitview", onClick: onFitViewHandler, title: ariaLabelConfig["controls.fitView.ariaLabel"], "aria-label": ariaLabelConfig["controls.fitView.ariaLabel"], children: jsx(FitViewIcon, {}) }), showInteractive && jsx(ControlButton, { className: "react-flow__controls-interactive", onClick: onToggleInteractivity, title: ariaLabelConfig["controls.interactive.ariaLabel"], "aria-label": ariaLabelConfig["controls.interactive.ariaLabel"], children: isInteractive ? jsx(UnlockIcon, {}) : jsx(LockIcon, {}) }), children] });
 }
 ControlsComponent.displayName = "Controls";
-var Controls = import_react5.memo(ControlsComponent);
+var Controls = memo(ControlsComponent);
 function MiniMapNodeComponent({ id, x, y, width, height, style, color, strokeColor, strokeWidth, className, borderRadius, shapeRendering, selected, onClick }) {
   const { background, backgroundColor } = style || {};
   const fill = color || background || backgroundColor;
@@ -10849,7 +10911,7 @@ function MiniMapNodeComponent({ id, x, y, width, height, style, color, strokeCol
     strokeWidth
   }, shapeRendering, onClick: onClick ? (event) => onClick(event, id) : undefined });
 }
-var MiniMapNode = import_react5.memo(MiniMapNodeComponent);
+var MiniMapNode = memo(MiniMapNodeComponent);
 var selectorNodeIds = (s) => s.nodes.map((node) => node.id);
 var getAttrFunction = (func) => func instanceof Function ? func : () => func;
 function MiniMapNodes({
@@ -10866,7 +10928,7 @@ function MiniMapNodes({
   const nodeStrokeColorFunc = getAttrFunction(nodeStrokeColor);
   const nodeClassNameFunc = getAttrFunction(nodeClassName);
   const shapeRendering = typeof window === "undefined" || !!window.chrome ? "crispEdges" : "geometricPrecision";
-  return jsx(Fragment, { children: nodeIds.map((nodeId) => jsx(NodeComponentWrapper, { id: nodeId, nodeColorFunc, nodeStrokeColorFunc, nodeClassNameFunc, nodeBorderRadius, nodeStrokeWidth, NodeComponent, onClick, shapeRendering }, nodeId)) });
+  return jsx(Fragment2, { children: nodeIds.map((nodeId) => jsx(NodeComponentWrapper, { id: nodeId, nodeColorFunc, nodeStrokeColorFunc, nodeClassNameFunc, nodeBorderRadius, nodeStrokeWidth, NodeComponent, onClick, shapeRendering }, nodeId)) });
 }
 function NodeComponentWrapperInner({ id, nodeColorFunc, nodeStrokeColorFunc, nodeClassNameFunc, nodeBorderRadius, nodeStrokeWidth, shapeRendering, NodeComponent, onClick }) {
   const { node, x, y, width, height } = useStore((s) => {
@@ -10890,8 +10952,8 @@ function NodeComponentWrapperInner({ id, nodeColorFunc, nodeStrokeColorFunc, nod
   }
   return jsx(NodeComponent, { x, y, width, height, style: node.style, selected: !!node.selected, className: nodeClassNameFunc(node), color: nodeColorFunc(node), borderRadius: nodeBorderRadius, strokeColor: nodeStrokeColorFunc(node), strokeWidth: nodeStrokeWidth, shapeRendering, onClick, id: node.id });
 }
-var NodeComponentWrapper = import_react5.memo(NodeComponentWrapperInner);
-var MiniMapNodes$1 = import_react5.memo(MiniMapNodes);
+var NodeComponentWrapper = memo(NodeComponentWrapperInner);
+var MiniMapNodes$1 = memo(MiniMapNodes);
 var defaultWidth = 200;
 var defaultHeight = 150;
 var filterHidden = (node) => !node.hidden;
@@ -10947,7 +11009,7 @@ function MiniMapComponent({
   offsetScale = 5
 }) {
   const store = useStoreApi();
-  const svg = import_react5.useRef(null);
+  const svg = useRef(null);
   const { boundingRect, panZoom, viewBB, rfId, translateExtent, flowWidth, flowHeight, ariaLabelConfig } = useStore(selector$1, areEqual);
   const elementWidth = style?.width ?? defaultWidth;
   const elementHeight = style?.height ?? defaultHeight;
@@ -10962,10 +11024,10 @@ function MiniMapComponent({
   const width = viewWidth + offset * 2;
   const height = viewHeight + offset * 2;
   const labelledBy = `${ARIA_LABEL_KEY}-${rfId}`;
-  const viewScaleRef = import_react5.useRef(0);
-  const minimapInstance = import_react5.useRef();
+  const viewScaleRef = useRef(0);
+  const minimapInstance = useRef();
   viewScaleRef.current = viewScale;
-  import_react5.useEffect(() => {
+  useEffect(() => {
     const currentPanZoom = store.getState().panZoom;
     if (svg.current && currentPanZoom) {
       minimapInstance.current = XYMinimap({
@@ -10979,7 +11041,7 @@ function MiniMapComponent({
       };
     }
   }, [panZoom]);
-  import_react5.useEffect(() => {
+  useEffect(() => {
     minimapInstance.current?.update({
       translateExtent,
       width: flowWidth,
@@ -10994,7 +11056,7 @@ function MiniMapComponent({
     const [x, y] = minimapInstance.current?.pointer(event) || [0, 0];
     onClick(event, { x, y });
   } : undefined;
-  const nodeClickHandler = import_react5.useCallback((event, nodeId) => {
+  const nodeClickHandler = useCallback((event, nodeId) => {
     const node = store.getState().nodeLookup.get(nodeId).internals.userNode;
     onNodeClick?.(event, node);
   }, [onNodeClick]);
@@ -11013,7 +11075,7 @@ function MiniMapComponent({
         M${viewBB.x},${viewBB.y}h${viewBB.width}v${viewBB.height}h${-viewBB.width}z`, fillRule: "evenodd", pointerEvents: "none" })] }) });
 }
 MiniMapComponent.displayName = "MiniMap";
-var MiniMap = import_react5.memo(MiniMapComponent);
+var MiniMap = memo(MiniMapComponent);
 var scaleSelector = (calculateScale) => (store) => calculateScale ? `${Math.max(1 / store.transform[2], 1)}` : undefined;
 var defaultPositions = {
   [ResizeControlVariant.Line]: "right",
@@ -11023,12 +11085,12 @@ function ResizeControl({ nodeId, position, variant = ResizeControlVariant.Handle
   const contextNodeId = useNodeId();
   const id = typeof nodeId === "string" ? nodeId : contextNodeId;
   const store = useStoreApi();
-  const resizeControlRef = import_react5.useRef(null);
+  const resizeControlRef = useRef(null);
   const isHandleControl = variant === ResizeControlVariant.Handle;
-  const scale = useStore(import_react5.useCallback(scaleSelector(isHandleControl && autoScale), [isHandleControl, autoScale]), shallow$1);
-  const resizer = import_react5.useRef(null);
+  const scale = useStore(useCallback(scaleSelector(isHandleControl && autoScale), [isHandleControl, autoScale]), shallow$1);
+  const resizer = useRef(null);
   const controlPosition = position ?? defaultPositions[variant];
-  import_react5.useEffect(() => {
+  useEffect(() => {
     if (!resizeControlRef.current || !id) {
       return;
     }
@@ -11155,16 +11217,16 @@ function ResizeControl({ nodeId, position, variant = ResizeControlVariant.Handle
     ...color && { [isHandleControl ? "backgroundColor" : "borderColor"]: color }
   }, children });
 }
-var NodeResizeControl = import_react5.memo(ResizeControl);
+var NodeResizeControl = memo(ResizeControl);
 function NodeResizer({ nodeId, isVisible = true, handleClassName, handleStyle, lineClassName, lineStyle, color, minWidth = 10, minHeight = 10, maxWidth = Number.MAX_VALUE, maxHeight = Number.MAX_VALUE, keepAspectRatio = false, autoScale = true, shouldResize, onResizeStart, onResize, onResizeEnd }) {
   if (!isVisible) {
     return null;
   }
-  return jsxs(Fragment, { children: [XY_RESIZER_LINE_POSITIONS.map((position) => jsx(NodeResizeControl, { className: lineClassName, style: lineStyle, nodeId, position, variant: ResizeControlVariant.Line, color, minWidth, minHeight, maxWidth, maxHeight, onResizeStart, keepAspectRatio, autoScale, shouldResize, onResize, onResizeEnd }, position)), XY_RESIZER_HANDLE_POSITIONS.map((position) => jsx(NodeResizeControl, { className: handleClassName, style: handleStyle, nodeId, position, color, minWidth, minHeight, maxWidth, maxHeight, onResizeStart, keepAspectRatio, autoScale, shouldResize, onResize, onResizeEnd }, position))] });
+  return jsxs(Fragment2, { children: [XY_RESIZER_LINE_POSITIONS.map((position) => jsx(NodeResizeControl, { className: lineClassName, style: lineStyle, nodeId, position, variant: ResizeControlVariant.Line, color, minWidth, minHeight, maxWidth, maxHeight, onResizeStart, keepAspectRatio, autoScale, shouldResize, onResize, onResizeEnd }, position)), XY_RESIZER_HANDLE_POSITIONS.map((position) => jsx(NodeResizeControl, { className: handleClassName, style: handleStyle, nodeId, position, color, minWidth, minHeight, maxWidth, maxHeight, onResizeStart, keepAspectRatio, autoScale, shouldResize, onResize, onResizeEnd }, position))] });
 }
 
 // plugins/event-storming/src/ui/StormPane.tsx
-var import_react11 = __toESM(require_react(), 1);
+init_react();
 
 // plugins/event-storming/src/storm/types.ts
 var STORM_FORMAT = "specdriven-event-storm/1";
@@ -11633,8 +11695,8 @@ function setName(file, name) {
 }
 
 // plugins/event-storming/src/ui/nodes.tsx
-var import_react8 = __toESM(require_react(), 1);
-var WallActionsContext = import_react8.createContext({
+init_react();
+var WallActionsContext = createContext({
   editing: null,
   startEdit: () => {},
   commitText: () => {},
@@ -11659,10 +11721,10 @@ function Writer({
   onCommit,
   onCancel
 }) {
-  const [text, setText] = import_react8.useState(initial);
-  const ref = import_react8.useRef(null);
-  const done = import_react8.useRef(false);
-  import_react8.useEffect(() => {
+  const [text, setText] = useState(initial);
+  const ref = useRef(null);
+  const done = useRef(false);
+  useEffect(() => {
     ref.current?.focus();
     ref.current?.select();
   }, []);
@@ -11700,7 +11762,7 @@ function Writer({
 function StickyView({ data, selected }) {
   const { sticky } = data;
   const info = STICKY[sticky.kind];
-  const actions = import_react8.useContext(WallActionsContext);
+  const actions = useContext(WallActionsContext);
   const editing = actions.editing === sticky.id;
   return /* @__PURE__ */ jsxs("div", {
     className: `storm-sticky storm-${sticky.kind}${sticky.pivotal ? " pivotal" : ""}${selected ? " selected" : ""}`,
@@ -11746,7 +11808,7 @@ function StickyView({ data, selected }) {
 }
 function AreaView({ id, data, selected }) {
   const { area } = data;
-  const actions = import_react8.useContext(WallActionsContext);
+  const actions = useContext(WallActionsContext);
   const editing = actions.editing === area.id;
   return /* @__PURE__ */ jsxs("div", {
     className: `storm-area${selected ? " selected" : ""}`,
@@ -11783,7 +11845,7 @@ function AreaView({ id, data, selected }) {
 var nodeTypes = { sticky: StickyView, area: AreaView };
 
 // plugins/event-storming/src/ui/store.ts
-var import_react9 = __toESM(require_react(), 1);
+init_react();
 var EMPTY_STORMS = { storms: [], loaded: false, error: null };
 var state = EMPTY_STORMS;
 var listeners = new Set;
@@ -11799,7 +11861,7 @@ var subscribe = (l) => {
   };
 };
 function useStorms() {
-  return import_react9.useSyncExternalStore(subscribe, () => state, () => state);
+  return useSyncExternalStore(subscribe, () => state, () => state);
 }
 function stormsState() {
   return state;
@@ -11883,8 +11945,8 @@ function useColorMode() {
     const t = document.documentElement.dataset.theme;
     return t === "light" || t === "dark" ? t : "system";
   };
-  const [mode, setMode] = import_react11.useState(read);
-  import_react11.useEffect(() => {
+  const [mode, setMode] = useState(read);
+  useEffect(() => {
     const observer = new MutationObserver(() => setMode(read()));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => observer.disconnect();
@@ -11893,7 +11955,7 @@ function useColorMode() {
 }
 function useLegendOpen() {
   const key = "specdriven.eventStorming.legend";
-  const [open, setOpen] = import_react11.useState(() => {
+  const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(key) !== "closed";
     } catch {
@@ -11937,31 +11999,31 @@ function Wall({
   const flow = useReactFlow();
   const colorMode = useColorMode();
   const [legendOpen, setLegendOpen] = useLegendOpen();
-  const [file, setFile] = import_react11.useState(null);
-  const fileRef = import_react11.useRef(null);
+  const [file, setFile] = useState(null);
+  const fileRef = useRef(null);
   fileRef.current = file;
-  const [error, setError] = import_react11.useState(null);
-  const [saving, setSaving] = import_react11.useState(false);
-  const [savedAt, setSavedAt] = import_react11.useState(null);
-  const savedRef = import_react11.useRef(null);
-  const [dirty, setDirty] = import_react11.useState(false);
-  const [menuOpen, setMenuOpen] = import_react11.useState(false);
-  const [hidden, setHidden] = import_react11.useState(new Set);
-  const [editing, setEditing] = import_react11.useState(null);
-  const [selected, setSelected] = import_react11.useState([]);
-  const past = import_react11.useRef([]);
-  const future = import_react11.useRef([]);
-  const [, setHistoryTick] = import_react11.useState(0);
-  const fresh = import_react11.useRef(null);
-  const pendingSelect = import_react11.useRef(null);
-  const pointer = import_react11.useRef(null);
-  const wallRef = import_react11.useRef(null);
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState(null);
+  const savedRef = useRef(null);
+  const [dirty, setDirty] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [hidden, setHidden] = useState(new Set);
+  const [editing, setEditing] = useState(null);
+  const [selected, setSelected] = useState([]);
+  const past = useRef([]);
+  const future = useRef([]);
+  const [, setHistoryTick] = useState(0);
+  const fresh = useRef(null);
+  const pendingSelect = useRef(null);
+  const pointer = useRef(null);
+  const wallRef = useRef(null);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
-  const saveQueue = import_react11.useRef(createPromiseQueue());
-  const loadGen = import_react11.useRef(0);
-  const closed = import_react11.useRef(false);
-  const derive = import_react11.useCallback((next, hiddenKinds) => {
+  const saveQueue = useRef(createPromiseQueue());
+  const loadGen = useRef(0);
+  const closed = useRef(false);
+  const derive = useCallback((next, hiddenKinds) => {
     const derived = toFlow(next, hiddenKinds);
     const wanted = pendingSelect.current;
     pendingSelect.current = null;
@@ -11976,13 +12038,13 @@ function Wall({
     if (wanted)
       setSelected(wanted);
   }, [setNodes, setEdges]);
-  import_react11.useEffect(() => {
+  useEffect(() => {
     if (file)
       derive(file, hidden);
   }, [file, hidden, derive]);
-  const onClosedRef = import_react11.useRef(onClosed);
+  const onClosedRef = useRef(onClosed);
   onClosedRef.current = onClosed;
-  const load = import_react11.useCallback(async () => {
+  const load = useCallback(async () => {
     const gen = ++loadGen.current;
     const res = await fetch(`/api/storms/${encodeURIComponent(fileName)}`);
     const data = await res.json().catch(() => ({}));
@@ -12013,10 +12075,10 @@ function Wall({
     setFile(data.file);
     setDirty(false);
   }, [fileName]);
-  import_react11.useEffect(() => {
+  useEffect(() => {
     load();
   }, [load, reloadKey]);
-  const save = import_react11.useCallback(async () => {
+  const save = useCallback(async () => {
     if (closed.current)
       return;
     await saveQueue.current.run(async () => {
@@ -12051,9 +12113,9 @@ function Wall({
       }
     });
   }, [fileName]);
-  const saveRef = import_react11.useRef(save);
+  const saveRef = useRef(save);
   saveRef.current = save;
-  const flush = import_react11.useCallback(async () => {
+  const flush = useCallback(async () => {
     try {
       for (let pass = 0;pass < 5; pass++) {
         await saveRef.current();
@@ -12066,18 +12128,18 @@ function Wall({
       closed.current = true;
     }
   }, []);
-  import_react11.useEffect(() => {
+  useEffect(() => {
     onSaveHandle?.({ flush });
     return () => onSaveHandle?.(null);
   }, [flush, onSaveHandle]);
-  import_react11.useEffect(() => {
+  useEffect(() => {
     if (!file || file === savedRef.current)
       return;
     const id = window.setTimeout(() => void saveRef.current(), SAVE_DELAY_MS);
     return () => window.clearTimeout(id);
   }, [file]);
-  import_react11.useEffect(() => () => void saveRef.current(), []);
-  const apply = import_react11.useCallback((next, refused = "That is not allowed here.") => {
+  useEffect(() => () => void saveRef.current(), []);
+  const apply = useCallback((next, refused = "That is not allowed here.") => {
     const current = fileRef.current;
     if (next === null || !current) {
       if (next === null)
@@ -12160,7 +12222,7 @@ function Wall({
     restore(f.before);
     return true;
   };
-  const actions = import_react11.useMemo(() => ({
+  const actions = useMemo(() => ({
     editing,
     startEdit: (id) => setEditing(id),
     commitText: (id, text) => {
@@ -12192,29 +12254,29 @@ function Wall({
         apply(updateArea(fileRef.current, id, box));
     }
   }), [editing, apply]);
-  const onSelectionChange = import_react11.useCallback(({ nodes: picked, edges: arrows }) => {
+  const onSelectionChange = useCallback(({ nodes: picked, edges: arrows }) => {
     setSelected([...picked.map((n) => n.id), ...arrows.map((e) => e.id)]);
   }, []);
-  const onNodeDragStop = import_react11.useCallback((_e, _node, dragged) => {
+  const onNodeDragStop = useCallback((_e, _node, dragged) => {
     const current = fileRef.current;
     if (!current)
       return;
     apply(moveTo(current, new Map(dragged.map((n) => [n.id, n.position]))));
   }, [apply]);
-  const onConnect = import_react11.useCallback((c) => {
+  const onConnect = useCallback((c) => {
     const current = fileRef.current;
     if (current)
       apply(connect(current, c.source, c.target), "Those two are joined already.");
   }, [apply]);
-  const onDelete = import_react11.useCallback(({ nodes: gone, edges: cut }) => {
+  const onDelete = useCallback(({ nodes: gone, edges: cut }) => {
     const current = fileRef.current;
     if (!current || gone.length === 0 && cut.length === 0)
       return;
     apply(removeIds(current, [...gone.map((n) => n.id), ...cut.map((e) => e.id)]));
     setSelected([]);
   }, [apply]);
-  const selectedStickies = import_react11.useMemo(() => file ? file.stickies.filter((s) => selected.includes(s.id)) : [], [file, selected]);
-  const selectedAreas = import_react11.useMemo(() => file ? file.areas.filter((a) => selected.includes(a.id)) : [], [file, selected]);
+  const selectedStickies = useMemo(() => file ? file.stickies.filter((s) => selected.includes(s.id)) : [], [file, selected]);
+  const selectedAreas = useMemo(() => file ? file.areas.filter((a) => selected.includes(a.id)) : [], [file, selected]);
   const recolour = (kind) => {
     let current = fileRef.current;
     if (!current)
@@ -12312,13 +12374,13 @@ function Wall({
       onClosed();
     }
   };
-  const counts = import_react11.useMemo(() => {
+  const counts = useMemo(() => {
     const out = {};
     for (const s of file?.stickies ?? [])
       out[s.kind] = (out[s.kind] ?? 0) + 1;
     return out;
   }, [file]);
-  const bounds = import_react11.useMemo(() => file ? stickyBounds(file) : null, [file]);
+  const bounds = useMemo(() => file ? stickyBounds(file) : null, [file]);
   if (error) {
     return /* @__PURE__ */ jsx("div", {
       className: "storm-pane",
@@ -12556,7 +12618,7 @@ function Wall({
                       className: "storm-selection",
                       "aria-label": "Selection",
                       children: [
-                        selectedStickies.length > 0 && /* @__PURE__ */ jsxs(Fragment, {
+                        selectedStickies.length > 0 && /* @__PURE__ */ jsxs(Fragment2, {
                           children: [
                             /* @__PURE__ */ jsx("span", {
                               className: "storm-selection-swatches",
@@ -12918,8 +12980,8 @@ async function newBoard(prompt, seed = {}, initial = "") {
 }
 function StormsSidebar({ active, prompt, confirm, onNavigate, onCopyLink, onClosed }) {
   const store = useStorms();
-  const [menu, setMenu] = import_react11.useState(null);
-  const fileInput = import_react11.useRef(null);
+  const [menu, setMenu] = useState(null);
+  const fileInput = useRef(null);
   const create = async () => {
     const fileName = await newBoard(prompt);
     if (fileName)
@@ -13082,7 +13144,7 @@ var subscribeReload = (l) => {
     reloadListeners.delete(l);
   };
 };
-var useReloadKey = () => import_react12.useSyncExternalStore(subscribeReload, () => reloadKey, () => 0);
+var useReloadKey = () => useSyncExternalStore(subscribeReload, () => reloadKey, () => 0);
 var flushOpen = async () => {};
 var bindSave = (handle) => {
   flushOpen = handle?.flush ?? (async () => {});
@@ -13222,5 +13284,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=3CADE633949F84C764756E2164756E21
+//# debugId=94B911C9358DF59364756E2164756E21
 //# sourceMappingURL=client.js.map

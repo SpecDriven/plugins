@@ -2,6 +2,16 @@
   "plugin": "event-storming",
   "releases": [
     {
+      "version": "1.0.2",
+      "file": "event-storming-1.0.2.zip",
+      "sha256": "518010c7f884c6e2d792f6c2a90472f6b188ce29242aa5b860160d38544687b5",
+      "size": 119179,
+      "date": "2026-12-23",
+      "api": "1",
+      "minAppVersion": "0.1.87",
+      "notes": "The Event Storming tab is back: 1.0.1 failed to load in the browser. The plugin's own code is unchanged"
+    },
+    {
       "version": "1.0.1",
       "file": "event-storming-1.0.1.zip",
       "sha256": "f8ce6944bf9cbe23b752055830dce1d2d132268429ea827cb04519bf44bdd986",
