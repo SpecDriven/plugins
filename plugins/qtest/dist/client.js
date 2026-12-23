@@ -1,4 +1,4 @@
-// specdriven-shim:react
+// specdriven-shim:app/react
 var m = globalThis.__specdriven?.modules?.["react"];
 if (!m)
   throw new Error("SpecDriven did not publish react for plugins");
@@ -289,37 +289,175 @@ var __iconData = {
 };
 __iconData.node;
 var ClipboardCheck = createLucideIcon(__iconData);
-// specdriven-shim:@specdriven/client
+// plugins/qtest/node_modules/lucide-react/dist/esm/icons/external-link.mjs
+var __iconData2 = {
+  name: "external-link",
+  size: 24,
+  node: [
+    ["path", { d: "M15 3h6v6", key: "1q9fwt" }],
+    ["path", { d: "M10 14 21 3", key: "gplh6r" }],
+    ["path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", key: "a6xqqp" }]
+  ]
+};
+__iconData2.node;
+var ExternalLink = createLucideIcon(__iconData2);
+// plugins/qtest/node_modules/lucide-react/dist/esm/icons/x.mjs
+var __iconData3 = {
+  name: "x",
+  size: 24,
+  node: [
+    ["path", { d: "M18 6 6 18", key: "1bl5f8" }],
+    ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
+  ]
+};
+__iconData3.node;
+var X = createLucideIcon(__iconData3);
+// plugins/qtest/src/tool.ts
+var PLUGIN_ID = "qtest";
+var QTEST_TOOL = "qTest";
+var QTEST_REFUSAL = "qTest test cases have their own field — not a ticket tool.";
+
+// specdriven-shim:app/@specdriven/client
 var m2 = globalThis.__specdriven?.modules?.["@specdriven/client"];
 if (!m2)
   throw new Error("SpecDriven did not publish @specdriven/client for plugins");
 var client_default = m2.default ?? m2;
+var AiPicker = m2.AiPicker;
 var Breadcrumbs = m2.Breadcrumbs;
 var CONFLUENCE_PUBLISH_SCOPES = m2.CONFLUENCE_PUBLISH_SCOPES;
 var CORE_SETTINGS_ORDER = m2.CORE_SETTINGS_ORDER;
 var ConfluenceConflictNotice = m2.ConfluenceConflictNotice;
 var FailureLine = m2.FailureLine;
+var MAX_PAUSE_SECONDS = m2.MAX_PAUSE_SECONDS;
+var MarkdownEditor = m2.MarkdownEditor;
 var Menu = m2.Menu;
+var ModelSelect = m2.ModelSelect;
 var PageSkeleton = m2.PageSkeleton;
+var Popover = m2.Popover;
+var ProgressRing = m2.ProgressRing;
 var PromptChoices = m2.PromptChoices;
+var SPECS_FOLDER = m2.SPECS_FOLDER;
 var SaveIndicator = m2.SaveIndicator;
+var SectionAction = m2.SectionAction;
+var SidebarRow = m2.SidebarRow;
+var SidebarSection = m2.SidebarSection;
+var StatusIcon = m2.StatusIcon;
 var Tooltip = m2.Tooltip;
+var agentModelsOf = m2.agentModelsOf;
+var agentsFromState = m2.agentsFromState;
+var aiStore = m2.aiStore;
 var backdropDismiss = m2.backdropDismiss;
+var cleanLine = m2.cleanLine;
+var cleanText = m2.cleanText;
 var confluenceParentUrlProblem = m2.confluenceParentUrlProblem;
 var createPromiseQueue = m2.createPromiseQueue;
+var dispositionFileName = m2.dispositionFileName;
+var externalLinkLabel = m2.externalLinkLabel;
 var featurePath = m2.featurePath;
+var featurePluginRecord = m2.featurePluginRecord;
 var fetchConfluenceTokens = m2.fetchConfluenceTokens;
+var formatEstimate = m2.formatEstimate;
+var formatExternalLink = m2.formatExternalLink;
+var formatWhen = m2.formatWhen;
+var isExternalLink = m2.isExternalLink;
+var isTypingTarget = m2.isTypingTarget;
+var linkOfProgram = m2.linkOfProgram;
+var listKeyDown = m2.listKeyDown;
 var markText = m2.markText;
+var modelProblem = m2.modelProblem;
+var normalizeAhaBase = m2.normalizeAhaBase;
+var normalizeConfluenceBase = m2.normalizeConfluenceBase;
+var normalizeJiraBase = m2.normalizeJiraBase;
 var normalizeQtestBase = m2.normalizeQtestBase;
+var oneShotAgents = m2.oneShotAgents;
+var pageFolderClient = m2.pageFolderClient;
+var parseAhaRecordUrl = m2.parseAhaRecordUrl;
+var parseAhaRef = m2.parseAhaRef;
+var parseConfluencePageUrl = m2.parseConfluencePageUrl;
+var parseEstimate = m2.parseEstimate;
+var parseFolderPage = m2.parseFolderPage;
+var parseJiraIssueUrl = m2.parseJiraIssueUrl;
 var parseModuleUrl = m2.parseModuleUrl;
+var pauseSecondsFromDraft = m2.pauseSecondsFromDraft;
 var postConfluencePublish = m2.postConfluencePublish;
+var pushHint = m2.pushHint;
+var sameAhaBase = m2.sameAhaBase;
+var sameConfluenceBase = m2.sameConfluenceBase;
+var sameJiraBase = m2.sameJiraBase;
 var sameQtestBase = m2.sameQtestBase;
+var saveBlob = m2.saveBlob;
+var scenarioPath = m2.scenarioPath;
+var serializeFolderPage = m2.serializeFolderPage;
+var shareUrl = m2.shareUrl;
 var slugify = m2.slugify;
 var toast = m2.toast;
+var useAgentPick = m2.useAgentPick;
+var useAi = m2.useAi;
 var useAppDialog = m2.useAppDialog;
 var useFocusTrap = m2.useFocusTrap;
+var useModalPrompts = m2.useModalPrompts;
+var useRepoReadOnly = m2.useRepoReadOnly;
+var useRevealActive = m2.useRevealActive;
+var useSpellCheck = m2.useSpellCheck;
+var useSyncProblem = m2.useSyncProblem;
+var whenText = m2.whenText;
+var withLinkOfProgram = m2.withLinkOfProgram;
 
-// specdriven-shim:react/jsx-runtime
+// plugins/qtest/src/qtestUrl.ts
+var MODULE_OBJECT = "0";
+function httpUrl(raw) {
+  try {
+    const url = new URL(raw.trim());
+    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+function portal(url) {
+  const m = url.pathname.match(/^(.*?)\/p\/(\d+)\/portal\/project\/?$/);
+  if (!m)
+    return null;
+  return { base: `${url.origin}${m[1]}`.replace(/\/+$/, ""), projectId: m[2] };
+}
+function fragment(url) {
+  return new URLSearchParams(url.hash.replace(/^#/, ""));
+}
+function testDesignId(f, object) {
+  const tab = f.get("tab");
+  if (tab !== null && tab !== "testdesign")
+    return null;
+  const id = f.get("id");
+  return f.get("object") === object && id && /^\d+$/.test(id) ? id : null;
+}
+function parseModuleUrl2(raw) {
+  const url = httpUrl(raw);
+  if (!url)
+    return null;
+  const p = portal(url);
+  if (!p)
+    return null;
+  const id = testDesignId(fragment(url), MODULE_OBJECT);
+  return id ? { ...p, moduleId: id } : null;
+}
+function moduleIdFromUrl(raw) {
+  return parseModuleUrl2(raw)?.moduleId ?? null;
+}
+function normalizeQtestBase2(raw) {
+  const url = httpUrl(raw);
+  if (!url)
+    return null;
+  const p = portal(url);
+  if (p)
+    return p.base;
+  return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
+}
+function sameQtestBase2(a, b) {
+  const x = normalizeQtestBase2(a);
+  const y = normalizeQtestBase2(b);
+  return x !== null && y !== null && x.toLowerCase() === y.toLowerCase();
+}
+
+// specdriven-shim:app/react/jsx-runtime
 var m3 = globalThis.__specdriven?.modules?.["react/jsx-runtime"];
 if (!m3)
   throw new Error("SpecDriven did not publish react/jsx-runtime for plugins");
@@ -336,10 +474,10 @@ var SCOPES = [
 function parentModuleProblem(parentUrl, sites) {
   if (!parentUrl.trim())
     return "Paste the url of the module to create the test cases under.";
-  const ref = parseModuleUrl(parentUrl);
+  const ref = parseModuleUrl2(parentUrl);
   if (!ref)
     return "Not a qTest module url — select the module in Test Design and copy the address.";
-  if (!sites.some((s) => sameQtestBase(s.base, ref.base))) {
+  if (!sites.some((s) => sameQtestBase2(s.base, ref.base))) {
     return `No token for ${ref.base} — add one in Settings → qTest.`;
   }
   return null;
@@ -530,7 +668,7 @@ function QtestTokens({ sites, onChange }) {
   const [details, setDetails] = useState(null);
   const [busy, setBusy] = useState(false);
   const shownBase = base ?? saved?.base ?? "";
-  const cleanBase = normalizeQtestBase(shownBase);
+  const cleanBase = normalizeQtestBase2(shownBase);
   const save = async () => {
     if (!token.trim() || !cleanBase)
       return;
@@ -929,6 +1067,11 @@ function qtestPublishedToast(data) {
   if (data.warning)
     toast.error(data.warning);
 }
+function recordedParentUrl(feature) {
+  const record = featurePluginRecord(feature, PLUGIN_ID);
+  const link = linkOfProgram(feature, QTEST_TOOL);
+  return record && link && moduleIdFromUrl(link.url) === record.id ? record.parentUrl : undefined;
+}
 function QtestDialogs(props) {
   const { file, feature, applyFeature, confluencePublished, openObservability } = props;
   const { open, sites, parentUrl } = useQtestStore();
@@ -973,11 +1116,12 @@ function QtestDialogs(props) {
     openObservability(component);
   };
   const close = () => qtestStore.closeDialog();
-  const initialParentModuleUrl = feature.qtestModule?.parentUrl ?? parentUrl;
+  const initialParentModuleUrl = recordedParentUrl(feature) ?? parentUrl;
+  const linkedModuleUrl = linkOfProgram(feature, QTEST_TOOL)?.url;
   return showing === "qtest" ? /* @__PURE__ */ jsx(QtestPublishDialog, {
     file,
     featureName: feature.name,
-    linkedUrl: feature.qtest?.url,
+    linkedUrl: linkedModuleUrl,
     initialParentUrl: initialParentModuleUrl,
     sites,
     trapRef: qtestTrapRef,
@@ -988,7 +1132,7 @@ function QtestDialogs(props) {
     file,
     featureName: feature.name,
     linkedPageUrl: feature.confluence?.url,
-    linkedModuleUrl: feature.qtest?.url,
+    linkedModuleUrl,
     initialParentPageUrl: feature.confluencePage?.parentUrl ?? "",
     initialParentModuleUrl,
     wikis,
@@ -1033,6 +1177,227 @@ function QtestSettings() {
   });
 }
 
+// plugins/qtest/src/ui/linkDraft.ts
+var EMPTY_DRAFT = { ticket: "", url: "" };
+function draftOf(link) {
+  return link ? { ticket: link.ticket, url: link.url } : EMPTY_DRAFT;
+}
+function isBlankDraft(draft) {
+  return !draft.ticket.trim() && !draft.url.trim();
+}
+var CASE_ID = /\b(TC-\d+)\b/i;
+function caseIdFromUrl(url) {
+  let text = url.trim();
+  try {
+    text = decodeURIComponent(text);
+  } catch {}
+  return text.match(CASE_ID)?.[1]?.toUpperCase() ?? "";
+}
+function withUrl(draft, url) {
+  const followed = !draft.ticket.trim() || draft.ticket === caseIdFromUrl(draft.url);
+  return { url, ticket: followed ? caseIdFromUrl(url) : draft.ticket };
+}
+function resolveDraft(draft) {
+  const ticket = draft.ticket.trim();
+  const url = draft.url.trim();
+  if (!ticket && !url)
+    return { link: null };
+  if (!url)
+    return { link: null, error: "Enter the test case's url." };
+  if (!ticket)
+    return { link: null, error: "Enter the test case id (TC-42)." };
+  if (!/^https?:\/\/\S+$/.test(url))
+    return { link: null, error: `Not a web link: "${url}"` };
+  const link = { program: QTEST_TOOL, ticket, url };
+  if (!isExternalLink(link)) {
+    return {
+      link: null,
+      error: "The test case id can't contain brackets, and the url can't contain spaces or parentheses."
+    };
+  }
+  return { link };
+}
+
+// plugins/qtest/src/ui/QtestLinkFields.tsx
+function CaseFields({
+  draft,
+  onChange,
+  error,
+  autoFocus
+}) {
+  const { link } = resolveDraft(draft);
+  return /* @__PURE__ */ jsxs(Fragment2, {
+    children: [
+      /* @__PURE__ */ jsxs("div", {
+        className: "link-inputs",
+        children: [
+          /* @__PURE__ */ jsx("input", {
+            className: "link-url",
+            value: draft.url,
+            placeholder: "https://acme.qtestnet.com/p/1/portal/project#tab=testdesign&object=1&id=9",
+            "aria-label": "Test case url",
+            spellCheck: false,
+            autoFocus,
+            onChange: (e) => onChange(withUrl(draft, e.target.value))
+          }),
+          /* @__PURE__ */ jsx("input", {
+            className: "link-ticket",
+            value: draft.ticket,
+            placeholder: "TC-42",
+            "aria-label": "Test case id",
+            spellCheck: false,
+            onChange: (e) => onChange({ ...draft, ticket: e.target.value })
+          }),
+          !isBlankDraft(draft) && /* @__PURE__ */ jsx("button", {
+            type: "button",
+            className: "link",
+            title: "Remove the test case link",
+            "aria-label": "Remove the test case link",
+            onClick: () => onChange(EMPTY_DRAFT),
+            children: /* @__PURE__ */ jsx(X, {
+              size: 12,
+              "aria-hidden": "true"
+            })
+          })
+        ]
+      }),
+      error ? /* @__PURE__ */ jsx("p", {
+        className: "error",
+        children: error
+      }) : link ? /* @__PURE__ */ jsxs("p", {
+        className: "hint link-preview",
+        children: [
+          "In the feature file: ",
+          /* @__PURE__ */ jsx("code", {
+            children: formatExternalLink(link)
+          })
+        ]
+      }) : /* @__PURE__ */ jsx("p", {
+        className: "hint link-preview",
+        children: "Paste the qTest test case's url and its id; the id fills in when the url gives it away."
+      })
+    ]
+  });
+}
+function QtestScenarioField({ link, onLink, onProblem, error }) {
+  const [draft, setDraft] = useState(() => draftOf(link));
+  const change = (next) => {
+    setDraft(next);
+    const resolved = resolveDraft(next);
+    onProblem(resolved.error ?? null);
+    onLink(resolved.link);
+  };
+  return /* @__PURE__ */ jsx(CaseFields, {
+    draft,
+    onChange: change,
+    error
+  });
+}
+function QtestFeatureChip({ link, saveLink }) {
+  const [draft, setDraft] = useState(null);
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const close = () => setDraft(null);
+  useAppDialog(draft !== null, close);
+  const save = async () => {
+    if (!draft || saving)
+      return;
+    const resolved = resolveDraft(draft);
+    if (resolved.error) {
+      setError(resolved.error);
+      return;
+    }
+    setSaving(true);
+    const problem = await saveLink(resolved.link);
+    setSaving(false);
+    setError(problem);
+    if (problem === null)
+      close();
+  };
+  return /* @__PURE__ */ jsxs("span", {
+    className: "chip-anchor qtest-anchor",
+    children: [
+      /* @__PURE__ */ jsxs("button", {
+        type: "button",
+        className: `chip${link ? "" : " muted"}`,
+        "aria-haspopup": "dialog",
+        "aria-expanded": draft !== null,
+        onClick: () => {
+          setError(null);
+          setDraft(draft === null ? draftOf(link) : null);
+        },
+        children: [
+          /* @__PURE__ */ jsx(ClipboardCheck, {
+            size: 14,
+            "aria-hidden": "true"
+          }),
+          link ? externalLinkLabel(link) : "Link qTest"
+        ]
+      }),
+      link && /* @__PURE__ */ jsx("a", {
+        className: "chip-ext",
+        href: link.url,
+        target: "_blank",
+        rel: "noreferrer",
+        title: link.url,
+        "aria-label": `Open ${externalLinkLabel(link)}`,
+        children: /* @__PURE__ */ jsx(ExternalLink, {
+          size: 12,
+          "aria-hidden": "true"
+        })
+      }),
+      /* @__PURE__ */ jsx(Popover, {
+        open: draft !== null,
+        onClose: close,
+        label: "qTest test case for this feature",
+        className: "chip-popover",
+        containerSelector: ".qtest-anchor",
+        children: draft !== null && /* @__PURE__ */ jsxs("form", {
+          onSubmit: (e) => {
+            e.preventDefault();
+            save();
+          },
+          children: [
+            /* @__PURE__ */ jsx("p", {
+              className: "hint",
+              children: "The qTest test case that covers this feature. Clear the fields to remove the link."
+            }),
+            /* @__PURE__ */ jsx("div", {
+              className: "link-field",
+              children: /* @__PURE__ */ jsx(CaseFields, {
+                draft,
+                onChange: (next) => {
+                  setError(null);
+                  setDraft(next);
+                },
+                error,
+                autoFocus: true
+              })
+            }),
+            /* @__PURE__ */ jsxs("div", {
+              className: "dialog-actions",
+              children: [
+                /* @__PURE__ */ jsx("button", {
+                  type: "button",
+                  className: "btn btn-secondary",
+                  onClick: close,
+                  children: "Cancel"
+                }),
+                /* @__PURE__ */ jsx("button", {
+                  type: "submit",
+                  className: "btn btn-primary",
+                  disabled: saving,
+                  children: saving ? "Saving…" : link && isBlankDraft(draft) ? "Remove link" : "Save"
+                })
+              ]
+            })
+          ]
+        })
+      })
+    ]
+  });
+}
+
 // plugins/qtest/src/ui/styles.ts
 var QTEST_CSS = `
 .publish-steps {
@@ -1066,11 +1431,10 @@ var QTEST_CSS = `
 `;
 
 // plugins/qtest/src/client.tsx
-var ID = "qtest";
 var canPublish = (ctx) => !ctx.demo && !ctx.hosted;
 var plugin = {
-  name: ID,
-  inject: ["featureActions", "featureDialogs", "settings"],
+  name: PLUGIN_ID,
+  inject: ["featureActions", "featureDialogs", "linkPrograms", "settings"],
   apply(ctx, config) {
     qtestStore.applySettings(config?.settings);
     ctx.on("settings/changed", (state) => qtestStore.applySettings(state));
@@ -1078,12 +1442,21 @@ var plugin = {
     if (typeof document !== "undefined") {
       ctx.effect(() => {
         const style = document.createElement("style");
-        style.dataset.plugin = ID;
+        style.dataset.plugin = PLUGIN_ID;
         style.textContent = QTEST_CSS;
         document.head.appendChild(style);
         return () => style.remove();
       });
     }
+    ctx.effect(() => ctx.need("linkPrograms").add({
+      id: PLUGIN_ID,
+      program: QTEST_TOOL,
+      order: 700,
+      refusal: QTEST_REFUSAL,
+      label: "qTest test case",
+      FeatureChip: QtestFeatureChip,
+      ScenarioField: QtestScenarioField
+    }));
     const actions = ctx.need("featureActions");
     ctx.effect(() => actions.add({
       id: "qtest",
@@ -1132,5 +1505,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=14F9DEB80103E64D64756E2164756E21
+//# debugId=C002BFF27149733564756E2164756E21
 //# sourceMappingURL=client.js.map

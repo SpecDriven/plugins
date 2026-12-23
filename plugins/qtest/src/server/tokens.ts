@@ -7,7 +7,8 @@
 // handed to every plugin's kind by name) — the files qTest kept when it was
 // built in, so a token saved then still counts.
 
-import { sameQtestBase, siteTokens, type SiteTokenKind, type SiteTokenRecord } from "@specdriven/host";
+import { siteTokens, type SiteTokenKind, type SiteTokenRecord } from "@specdriven/host";
+import { sameQtestBase } from "../qtestUrl";
 
 /** qTest's kind of site: its store's name, its file, and when two urls are one site. */
 export const QTEST_TOKENS: SiteTokenKind = { name: "qtest", file: "qtest-tokens.json", same: sameQtestBase };

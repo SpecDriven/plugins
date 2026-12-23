@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { FailureLine, normalizeQtestBase, type FailureDetails } from "@specdriven/client";
+import { FailureLine, type FailureDetails } from "@specdriven/client";
+import { normalizeQtestBase } from "../qtestUrl";
 
 // Settings → qTest (specs/external-links/qtest-test-cases.feature.md "One
 // qTest token is kept on this device"): the qTest site's url, a Bearer token

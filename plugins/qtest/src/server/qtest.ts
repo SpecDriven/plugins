@@ -14,17 +14,22 @@ import {
   failureAttributes,
   getLogger,
   isJiraIssueKey,
-  moduleWebUrl,
-  onQtestBase,
+  linkOfProgram,
   parseJiraIssueUrl,
-  requirementWebUrl,
   scenarioNumbers,
-  testCaseIdFromUrl,
-  testCaseWebUrl,
   type Feature,
   type FailureDetails,
   type Scenario,
 } from "@specdriven/host";
+import {
+  isLinkableUrl,
+  moduleWebUrl,
+  onQtestBase,
+  requirementWebUrl,
+  testCaseIdFromUrl,
+  testCaseWebUrl,
+} from "../qtestUrl";
+import { QTEST_TOOL } from "../tool";
 import { scenarioToTestCase, type TestCaseDraft } from "./qtestSteps";
 
 const log = getLogger("qtest");
@@ -275,7 +280,8 @@ function testCaseInfo(base: string, projectId: string, raw: RawTestCase): TestCa
   return {
     id: String(raw.id),
     pid: raw.pid ?? `TC-${raw.id}`,
-    url: raw.web_url && /^https?:\/\//.test(raw.web_url) ? raw.web_url : testCaseWebUrl(base, projectId, String(raw.id)),
+    // The scenario links it: a url no link line can hold gives way to the portal's own.
+    url: isLinkableUrl(raw.web_url) ? raw.web_url : testCaseWebUrl(base, projectId, String(raw.id)),
   };
 }
 
@@ -775,7 +781,7 @@ async function featureModule(p: {
 
 /** The test case a scenario already links on this site, by its numeric id, if any. */
 function linkedTestCaseId(scenario: Scenario, base: string): string | null {
-  const link = scenario.qtest;
+  const link = linkOfProgram(scenario, QTEST_TOOL);
   if (!link || !onQtestBase(link.url, base)) return null;
   return testCaseIdFromUrl(link.url);
 }

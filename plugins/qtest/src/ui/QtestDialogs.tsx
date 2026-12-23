@@ -7,13 +7,18 @@
 
 import { useEffect, useState } from "react";
 import {
+  featurePluginRecord,
   fetchConfluenceTokens,
+  linkOfProgram,
   toast,
   useAppDialog,
   useFocusTrap,
   type ConfluenceWiki,
+  type Feature,
   type FeatureDialogProps,
 } from "@specdriven/client";
+import { moduleIdFromUrl } from "../qtestUrl";
+import { PLUGIN_ID, QTEST_TOOL } from "../tool";
 import { QtestPublishDialog, type QtestPublishResult } from "./QtestPublishDialog";
 import { fetchQtestTokens } from "./QtestToken";
 import { WikiQtestPublishDialog } from "./WikiQtestPublishDialog";
@@ -43,6 +48,18 @@ export function qtestPublishedToast(data: QtestPublishResult): void {
   // A run refused at its first test case wrote nothing to report.
   if (what || !data.failure) toast.success(`qTest: ${what || "nothing to write"} for “${data.title}”`, { action: open });
   if (data.warning) toast.error(data.warning);
+}
+
+/**
+ * The parent module a feature was last published under, or undefined: the
+ * record the publish left on it, while the feature still links the module
+ * the record is of. One that links another module now, or none, has not been
+ * published under that parent.
+ */
+export function recordedParentUrl(feature: Feature): string | undefined {
+  const record = featurePluginRecord(feature, PLUGIN_ID);
+  const link = linkOfProgram(feature, QTEST_TOOL);
+  return record && link && moduleIdFromUrl(link.url) === record.id ? record.parentUrl : undefined;
 }
 
 export function QtestDialogs(props: FeatureDialogProps) {
@@ -92,13 +109,14 @@ export function QtestDialogs(props: FeatureDialogProps) {
     openObservability(component);
   };
   const close = () => qtestStore.closeDialog();
-  const initialParentModuleUrl = feature.qtestModule?.parentUrl ?? parentUrl;
+  const initialParentModuleUrl = recordedParentUrl(feature) ?? parentUrl;
+  const linkedModuleUrl = linkOfProgram(feature, QTEST_TOOL)?.url;
 
   return showing === "qtest" ? (
     <QtestPublishDialog
       file={file}
       featureName={feature.name}
-      linkedUrl={feature.qtest?.url}
+      linkedUrl={linkedModuleUrl}
       initialParentUrl={initialParentModuleUrl}
       sites={sites}
       trapRef={qtestTrapRef}
@@ -111,7 +129,7 @@ export function QtestDialogs(props: FeatureDialogProps) {
       file={file}
       featureName={feature.name}
       linkedPageUrl={feature.confluence?.url}
-      linkedModuleUrl={feature.qtest?.url}
+      linkedModuleUrl={linkedModuleUrl}
       initialParentPageUrl={feature.confluencePage?.parentUrl ?? ""}
       initialParentModuleUrl={initialParentModuleUrl}
       wikis={wikis}

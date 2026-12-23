@@ -2,6 +2,16 @@
   "plugin": "qtest",
   "releases": [
     {
+      "version": "2.0.0",
+      "file": "qtest-2.0.0.zip",
+      "sha256": "73c6515a1b919912f60349425697666fbd9d379c63c096d47f0fe7544ed53245",
+      "size": 24503,
+      "date": "2026-12-23",
+      "api": "1",
+      "minAppVersion": "0.1.344",
+      "notes": "The qTest links are the plugin's: the Link qTest chip and the scenario editor's qTest test case field leave the app. Works with the app's coming change of how links are stored"
+    },
+    {
       "version": "1.0.1",
       "file": "qtest-1.0.1.zip",
       "sha256": "bc76c771e00846c461fab8894b84a70ca7ffe35091d5118f28330e971f21c10c",

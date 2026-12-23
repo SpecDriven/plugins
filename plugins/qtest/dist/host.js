@@ -1,65 +1,216 @@
-// specdriven-shim:@specdriven/host
+// specdriven-shim:app/@specdriven/host
 var m = globalThis.__specdriven?.modules?.["@specdriven/host"];
 if (!m)
   throw new Error("SpecDriven did not publish @specdriven/host for plugins");
 var host_default = m.default ?? m;
 var A = m.A;
 var AgentError = m.AgentError;
+var AiError = m.AiError;
+var AiModelError = m.AiModelError;
 var BODY_EXCERPT_CHARS = m.BODY_EXCERPT_CHARS;
+var CASE_PRIORITIES = m.CASE_PRIORITIES;
+var CONFLUENCE_PROGRAM = m.CONFLUENCE_PROGRAM;
 var EFFORT_LEVELS = m.EFFORT_LEVELS;
 var HOSTED_REFUSAL = m.HOSTED_REFUSAL;
+var MAX_ESTIMATE_MINUTES = m.MAX_ESTIMATE_MINUTES;
+var MAX_FEATURE_TICKETS = m.MAX_FEATURE_TICKETS;
+var MAX_PAUSE_SECONDS = m.MAX_PAUSE_SECONDS;
 var QTEST_PROGRAM = m.QTEST_PROGRAM;
+var RESULT_STATUSES = m.RESULT_STATUSES;
+var agentConnection = m.agentConnection;
+var agentOfConnection = m.agentOfConnection;
+var agentPick = m.agentPick;
 var agents = m.agents;
+var ahaRecordUrl = m.ahaRecordUrl;
+var ai = m.ai;
 var bodyExcerpt = m.bodyExcerpt;
+var cleanLine = m.cleanLine;
+var cleanSpecName = m.cleanSpecName;
+var cleanText = m.cleanText;
 var commitAndPush = m.commitAndPush;
 var createFeature = m.createFeature;
 var createFileDoc = m.createFileDoc;
+var createTestingDoc = m.createTestingDoc;
+var currentImageName = m.currentImageName;
+var dedupeTicketLinks = m.dedupeTicketLinks;
+var endpointConnection = m.endpointConnection;
 var escapeXml = m.escapeXml;
 var failureAttributes = m.failureAttributes;
+var featurePluginRecord = m.featurePluginRecord;
 var fileDocDirRel = m.fileDocDirRel;
 var fileExists = m.fileExists;
+var formatExternalLink = m.formatExternalLink;
+var getCurrentUser = m.getCurrentUser;
 var getLogger = m.getLogger;
 var hasFileDoc = m.hasFileDoc;
+var htmlToMarkdown = m.htmlToMarkdown;
+var imageMime = m.imageMime;
 var isDemoMode = m.isDemoMode;
+var isEndpointConnection = m.isEndpointConnection;
 var isHostedMode = m.isHostedMode;
 var isJiraIssueKey = m.isJiraIssueKey;
+var isPauseSeconds = m.isPauseSeconds;
 var isPublishScope = m.isPublishScope;
+var jiraIssueUrl = m.jiraIssueUrl;
 var json = m.json;
 var jsonlReader = m.jsonlReader;
+var linkOfProgram = m.linkOfProgram;
+var listFeatures = m.listFeatures;
 var listFileDocs = m.listFileDocs;
 var loadFileDoc = m.loadFileDoc;
+var loadTestingDoc = m.loadTestingDoc;
+var markdownSyntax = m.markdownSyntax;
 var moduleIdFromUrl = m.moduleIdFromUrl;
 var moduleWebUrl = m.moduleWebUrl;
 var newFileDoc = m.newFileDoc;
+var newTestingDoc = m.newTestingDoc;
+var normalizeAhaBase = m.normalizeAhaBase;
+var normalizeConfluenceBase = m.normalizeConfluenceBase;
 var normalizeEffort = m.normalizeEffort;
+var normalizeJiraBase = m.normalizeJiraBase;
 var normalizeModel = m.normalizeModel;
 var normalizePermissionMode = m.normalizePermissionMode;
 var normalizeQtestBase = m.normalizeQtestBase;
+var onConfluenceBase = m.onConfluenceBase;
 var onQtestBase = m.onQtestBase;
+var pageFolderHost = m.pageFolderHost;
+var pageFolderNamed = m.pageFolderNamed;
+var parseAhaRecordUrl = m.parseAhaRecordUrl;
+var parseAhaRef = m.parseAhaRef;
+var parseConfluencePageUrl = m.parseConfluencePageUrl;
+var parseFolderPage = m.parseFolderPage;
 var parseJiraIssueUrl = m.parseJiraIssueUrl;
 var parseModuleUrl = m.parseModuleUrl;
+var parseTestRef = m.parseTestRef;
+var pauseBefore = m.pauseBefore;
+var pluginGate = m.pluginGate;
 var readFeatureView = m.readFeatureView;
+var readFolderPage = m.readFolderPage;
+var readImage = m.readImage;
 var readTextFile = m.readTextFile;
 var removeAndPush = m.removeAndPush;
 var removeFileDoc = m.removeFileDoc;
+var renderTestInEditor = m.renderTestInEditor;
+var requestBody = m.requestBody;
 var requirementWebUrl = m.requirementWebUrl;
 var run = m.run;
+var sameAhaBase = m.sameAhaBase;
+var sameConfluenceBase = m.sameConfluenceBase;
+var sameJiraBase = m.sameJiraBase;
 var sameQtestBase = m.sameQtestBase;
+var saveConfluencePage = m.saveConfluencePage;
 var saveFeature = m.saveFeature;
+var saveFeaturePluginRecord = m.saveFeaturePluginRecord;
 var saveFileDoc = m.saveFileDoc;
 var saveQtestModule = m.saveQtestModule;
+var saveResourceLinks = m.saveResourceLinks;
+var saveTestingDoc = m.saveTestingDoc;
 var scenarioAnchorUrl = m.scenarioAnchorUrl;
 var scenarioNumbers = m.scenarioNumbers;
+var scenarioPolarityOn = m.scenarioPolarityOn;
 var serializeFeature = m.serializeFeature;
 var sessionWorkDir = m.sessionWorkDir;
 var siteTokens = m.siteTokens;
 var slugify = m.slugify;
+var storedImageName = m.storedImageName;
+var switchOnAhaLinks = m.switchOnAhaLinks;
 var testCaseIdFromUrl = m.testCaseIdFromUrl;
 var testCaseWebUrl = m.testCaseWebUrl;
 var titleFromFileName = m.titleFromFileName;
+var unzipEntries = m.unzipEntries;
+var webLinkEnd = m.webLinkEnd;
 var which = m.which;
+var withLinkOfProgram = m.withLinkOfProgram;
 var withSpan = m.withSpan;
 var writeTextFile = m.writeTextFile;
+var zipEntries = m.zipEntries;
+
+// plugins/qtest/src/qtestUrl.ts
+var TEST_CASE_OBJECT = "1";
+var MODULE_OBJECT = "0";
+function httpUrl(raw) {
+  try {
+    const url = new URL(raw.trim());
+    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+function portal(url) {
+  const m = url.pathname.match(/^(.*?)\/p\/(\d+)\/portal\/project\/?$/);
+  if (!m)
+    return null;
+  return { base: `${url.origin}${m[1]}`.replace(/\/+$/, ""), projectId: m[2] };
+}
+function fragment(url) {
+  return new URLSearchParams(url.hash.replace(/^#/, ""));
+}
+function testDesignId(f, object) {
+  const tab = f.get("tab");
+  if (tab !== null && tab !== "testdesign")
+    return null;
+  const id = f.get("id");
+  return f.get("object") === object && id && /^\d+$/.test(id) ? id : null;
+}
+function parseModuleUrl2(raw) {
+  const url = httpUrl(raw);
+  if (!url)
+    return null;
+  const p = portal(url);
+  if (!p)
+    return null;
+  const id = testDesignId(fragment(url), MODULE_OBJECT);
+  return id ? { ...p, moduleId: id } : null;
+}
+function testCaseIdFromUrl2(raw) {
+  const url = httpUrl(raw);
+  if (!url || !portal(url))
+    return null;
+  return testDesignId(fragment(url), TEST_CASE_OBJECT);
+}
+function moduleIdFromUrl2(raw) {
+  return parseModuleUrl2(raw)?.moduleId ?? null;
+}
+function moduleWebUrl2(base, projectId, moduleId) {
+  return `${base}/p/${projectId}/portal/project#tab=testdesign&object=${MODULE_OBJECT}&id=${moduleId}`;
+}
+function testCaseWebUrl2(base, projectId, testCaseId) {
+  return `${base}/p/${projectId}/portal/project#tab=testdesign&object=${TEST_CASE_OBJECT}&id=${testCaseId}`;
+}
+function requirementWebUrl2(base, projectId, requirementId) {
+  return `${base}/p/${projectId}/portal/project#tab=requirements&object=5&id=${requirementId}`;
+}
+function normalizeQtestBase2(raw) {
+  const url = httpUrl(raw);
+  if (!url)
+    return null;
+  const p = portal(url);
+  if (p)
+    return p.base;
+  return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
+}
+function sameQtestBase2(a, b) {
+  const x = normalizeQtestBase2(a);
+  const y = normalizeQtestBase2(b);
+  return x !== null && y !== null && x.toLowerCase() === y.toLowerCase();
+}
+function onQtestBase2(url, base) {
+  const u = httpUrl(url);
+  const b = httpUrl(base);
+  if (!u || !b || u.origin.toLowerCase() !== b.origin.toLowerCase())
+    return false;
+  const prefix = b.pathname.replace(/\/+$/, "").toLowerCase();
+  const path = u.pathname.toLowerCase();
+  return prefix === "" || path === prefix || path.startsWith(`${prefix}/`);
+}
+function isLinkableUrl(url) {
+  return url !== undefined && /^https?:\/\/[^\s()]+$/.test(url);
+}
+
+// plugins/qtest/src/tool.ts
+var PLUGIN_ID = "qtest";
+var QTEST_TOOL = "qTest";
+var QTEST_REFUSAL = "qTest test cases have their own field — not a ticket tool.";
 
 // plugins/qtest/src/server/qtestSteps.ts
 var STEP_LINE = /^\s*(?:[-*+]\s+)?(?:\*\*)?(given|when|then|and|but)(?:\*\*)?:?(?:\s+|$)(.*)$/i;
@@ -260,7 +411,7 @@ function requirementInfo(base, projectId, raw) {
     id: String(raw.id),
     pid: raw.pid ?? `RQ-${raw.id}`,
     name: raw.name ?? "",
-    url: raw.web_url && /^https?:\/\//.test(raw.web_url) ? raw.web_url : requirementWebUrl(base, projectId, String(raw.id))
+    url: raw.web_url && /^https?:\/\//.test(raw.web_url) ? raw.web_url : requirementWebUrl2(base, projectId, String(raw.id))
   };
 }
 function moduleInfo(base, projectId, raw) {
@@ -269,14 +420,14 @@ function moduleInfo(base, projectId, raw) {
     pid: raw.pid ?? `MD-${raw.id}`,
     name: raw.name,
     parentId: raw.parent_id === null || raw.parent_id === undefined ? null : String(raw.parent_id),
-    url: moduleWebUrl(base, projectId, String(raw.id))
+    url: moduleWebUrl2(base, projectId, String(raw.id))
   };
 }
 function testCaseInfo(base, projectId, raw) {
   return {
     id: String(raw.id),
     pid: raw.pid ?? `TC-${raw.id}`,
-    url: raw.web_url && /^https?:\/\//.test(raw.web_url) ? raw.web_url : testCaseWebUrl(base, projectId, String(raw.id))
+    url: isLinkableUrl(raw.web_url) ? raw.web_url : testCaseWebUrl2(base, projectId, String(raw.id))
   };
 }
 var project = (projectId) => `/api/v3/projects/${encodeURIComponent(projectId)}`;
@@ -508,10 +659,10 @@ async function featureModule(p) {
   return { ...await createModule(p.base, p.token, p.projectId, p.parentId, p.name), created: true };
 }
 function linkedTestCaseId(scenario, base) {
-  const link = scenario.qtest;
-  if (!link || !onQtestBase(link.url, base))
+  const link = linkOfProgram(scenario, QTEST_TOOL);
+  if (!link || !onQtestBase2(link.url, base))
     return null;
-  return testCaseIdFromUrl(link.url);
+  return testCaseIdFromUrl2(link.url);
 }
 async function deleteLeftovers(p) {
   let inModule;
@@ -606,7 +757,7 @@ async function publishFeatureTestCases(p) {
 }
 
 // plugins/qtest/src/server/tokens.ts
-var QTEST_TOKENS = { name: "qtest", file: "qtest-tokens.json", same: sameQtestBase };
+var QTEST_TOKENS = { name: "qtest", file: "qtest-tokens.json", same: sameQtestBase2 };
 var QTEST_TOKEN_FILE = QTEST_TOKENS.file;
 function bareQtestToken(pasted) {
   return pasted.trim().replace(/^bearer\s+/i, "").trim();
@@ -630,7 +781,7 @@ var postToken = async (req) => {
   if (!token || token.length > 1024) {
     return json({ error: "Paste a qTest Bearer token" }, 400);
   }
-  const base = typeof body.base === "string" ? normalizeQtestBase(body.base) : null;
+  const base = typeof body.base === "string" ? normalizeQtestBase2(body.base) : null;
   if (!base) {
     return json({ error: "Enter the qTest site's url, like https://acme.qtestnet.com" }, 400);
   }
@@ -660,7 +811,7 @@ var publish = (data, config) => data.withDir(async (dir, req, params) => {
   if (!isPublishScope(scope))
     return json({ error: "scope must be all or published" }, 400);
   const parentUrl = typeof body.parentUrl === "string" ? body.parentUrl.trim() : "";
-  const ref = parseModuleUrl(parentUrl);
+  const ref = parseModuleUrl2(parentUrl);
   if (!ref) {
     return json({
       error: "Paste the parent module's url from qTest, like https://acme.qtestnet.com/p/12/portal/project#tab=testdesign&object=0&id=901"
@@ -675,8 +826,8 @@ var publish = (data, config) => data.withDir(async (dir, req, params) => {
     return json({ error: "Feature not found" }, 404);
   const feature = view.parsed;
   const title = (feature.name.trim() || titleFromFileName(params.file)).slice(0, 255);
-  const linked = feature.qtest;
-  const existingModuleId = linked && onQtestBase(linked.url, ref.base) ? moduleIdFromUrl(linked.url) ?? undefined : undefined;
+  const linked = linkOfProgram(feature, QTEST_TOOL);
+  const existingModuleId = linked && onQtestBase2(linked.url, ref.base) ? moduleIdFromUrl2(linked.url) ?? undefined : undefined;
   let result;
   try {
     result = await publishFeatureTestCases({
@@ -718,18 +869,18 @@ var publish = (data, config) => data.withDir(async (dir, req, params) => {
     } : {}
   };
   const warned = () => warnings.length > 0 ? { warning: warnings.join(" ") } : {};
-  const moduleLink = { program: QTEST_PROGRAM, ticket: result.module.pid, url: result.module.url };
   const scenarios = feature.scenarios.map((s, index) => {
     const written = result.cases.find((c) => c.index === index);
     if (written)
-      return { ...s, qtest: { program: QTEST_PROGRAM, ticket: written.pid, url: written.url } };
-    if (!result.unlinked.includes(index))
-      return s;
-    const { qtest: _gone, ...rest } = s;
-    return rest;
+      return withLinkOfProgram(s, QTEST_TOOL, { program: QTEST_TOOL, ticket: written.pid, url: written.url });
+    return result.unlinked.includes(index) ? withLinkOfProgram(s, QTEST_TOOL, null) : s;
   });
-  const next = { ...feature, qtest: moduleLink, scenarios };
-  const recorded = () => saveQtestModule(dir, params.file, { id: result.module.id, parentUrl });
+  const next = withLinkOfProgram({ ...feature, scenarios }, QTEST_TOOL, {
+    program: QTEST_TOOL,
+    ticket: result.module.pid,
+    url: result.module.url
+  });
+  const recorded = () => saveFeaturePluginRecord(dir, params.file, PLUGIN_ID, { id: result.module.id, parentUrl });
   if (serializeFeature(next) === serializeFeature(feature)) {
     return json({ ...await recorded(), ...summary, ...warned(), message: "test case links unchanged" });
   }
@@ -742,11 +893,12 @@ var publish = (data, config) => data.withDir(async (dir, req, params) => {
   }
 });
 var plugin = {
-  name: "qtest",
-  inject: ["routes", "data"],
+  name: PLUGIN_ID,
+  inject: ["routes", "data", "linkClaims"],
   async apply(ctx, config) {
     const routes = ctx.need("routes");
     const data = ctx.need("data");
+    ctx.effect(() => ctx.need("linkClaims").add({ program: QTEST_TOOL, refusal: QTEST_REFUSAL }));
     await config.settings.adopt([PARENT_URL_KEY]);
     for (const [method, pattern, handler] of [
       ["GET", "/api/qtest/tokens", getTokens],
@@ -764,5 +916,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=7759D04C5D58B61064756E2164756E21
+//# debugId=B7B5F73016F7EE3264756E2164756E21
 //# sourceMappingURL=host.js.map

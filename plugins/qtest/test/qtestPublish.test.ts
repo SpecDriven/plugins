@@ -17,6 +17,8 @@ import { readState, writeState } from "@specdriven/app/src/server/state";
 import { setProjectionOptions, projectionOptions } from "@specdriven/app/src/server/automerge/project";
 import { createQtestFileBackend, qtestToken, setQtestTokenBackend } from "../src/server/tokens";
 import { queryLogs } from "@specdriven/app/src/server/logs";
+import { featurePluginRecord, linkOfProgram, type Feature } from "@specdriven/client";
+import { recordedParentUrl } from "../src/ui/QtestDialogs";
 import { mountQtest } from "./app";
 import { PARENT_URL_KEY } from "../src/host";
 
@@ -24,6 +26,8 @@ const GOOD = "tok-good";
 const EMPTY = "tok-no-projects";
 const FILE = "specs/quote-policy.feature.md";
 const PROJECT = "12";
+/** The test case or module a scenario or a feature links. */
+const qtestLink = (holder: Parameters<typeof linkOfProgram>[0]) => linkOfProgram(holder, "qTest");
 
 const SAMPLE = `# Quote Policy
 
@@ -82,6 +86,8 @@ let revoked: boolean;
 let fieldsStatus: number | null;
 /** What the stub answers a test case delete with, when it does not delete. */
 let deleteStatus: number | null;
+/** What the stub's test case urls end with, for a site that decorates them. */
+let caseUrlTail: string;
 
 const problem = (status: number, message: string) => Response.json({ message }, { status });
 
@@ -91,7 +97,7 @@ const rawCase = (c: StubCase) => ({
   pid: `TC-${c.id}`,
   parent_id: c.parent_id,
   name: c.name,
-  web_url: `${site}/p/${PROJECT}/portal/project#tab=testdesign&object=1&id=${c.id}`,
+  web_url: `${site}/p/${PROJECT}/portal/project#tab=testdesign&object=1&id=${c.id}${caseUrlTail}`,
 });
 const rawRequirement = (r: StubRequirement) => ({
   id: r.id,
@@ -295,6 +301,7 @@ beforeEach(async () => {
   seen = [];
   revoked = false;
   fieldsStatus = null;
+  caseUrlTail = "";
   deleteStatus = null;
   searchStatus = null;
   linkStatus = null;
@@ -451,27 +458,27 @@ describe("creating a feature's test cases", () => {
     expect(file).toContain(`# Quote Policy\n\n[qTest:MD-1000](${moduleUrl(1000)})\n\nQuotes for potential customers.`);
     expect(file).toContain(`## S1: Basic Quote @v1 [proposed]\n\n[qTest:TC-1001](${caseUrl(1001)})\n`);
     expect(file).toContain(`## S2: Declined Quote @v2 [published]\n\n[qTest:TC-1002](${caseUrl(1002)})\n`);
-    const parsed = res.body.parsed as { qtest: unknown; qtestModule: unknown; scenarios: { qtest: unknown }[] };
-    expect(parsed.qtest).toEqual({ program: "qTest", ticket: "MD-1000", url: moduleUrl(1000) });
-    expect(parsed.scenarios[1]!.qtest).toEqual({ program: "qTest", ticket: "TC-1002", url: caseUrl(1002) });
+    const parsed = res.body.parsed as Feature;
+    expect(qtestLink(parsed)).toEqual({ program: "qTest", ticket: "MD-1000", url: moduleUrl(1000) });
+    expect(qtestLink(parsed.scenarios[1]!)).toEqual({ program: "qTest", ticket: "TC-1002", url: caseUrl(1002) });
     // Remembered in the plugin's own settings, which the dialog reads.
     expect((await readState(root)).pluginSettings?.qtest?.[PARENT_URL_KEY]).toBe(moduleUrl(1));
     const state = (await call("GET", "/api/state")).body as { pluginSettings: Record<string, Record<string, unknown>> };
     expect(state.pluginSettings.qtest![PARENT_URL_KEY]).toBe(moduleUrl(1));
     // The module and its parent, kept with the feature for the next dialog.
-    expect(parsed.qtestModule).toEqual({ id: "1000", parentUrl: moduleUrl(1) });
+    expect(featurePluginRecord(parsed, "qtest")).toEqual({ id: "1000", parentUrl: moduleUrl(1) });
   });
 
   test("a feature published before offers the parent module it was published under, kept with the feature", async () => {
     await saveToken();
     await publish(moduleUrl(1));
-    const recorded = async () => (await readFeatureView(data, FILE))!.parsed.qtestModule;
-    expect(await recorded()).toEqual({ id: "1000", parentUrl: moduleUrl(1) });
+    const recorded = async () => recordedParentUrl((await readFeatureView(data, FILE))!.parsed);
+    expect(await recorded()).toBe(moduleUrl(1));
     // Publishing again under another parent remembers that one, even with no link line to change.
     const again = await publish(moduleUrl(2));
     expect(again.body.message).toBe("test case links unchanged");
-    expect((again.body.parsed as { qtestModule: unknown }).qtestModule).toEqual({ id: "1000", parentUrl: moduleUrl(2) });
-    expect(await recorded()).toEqual({ id: "1000", parentUrl: moduleUrl(2) });
+    expect(recordedParentUrl(again.body.parsed as Feature)).toBe(moduleUrl(2));
+    expect(await recorded()).toBe(moduleUrl(2));
     // A module link changed by hand leaves the earlier module's parent unoffered.
     await saveFeature(data, FILE, (await readFeature(data, FILE))!.replace(`[qTest:MD-1000](${moduleUrl(1000)})`, `[qTest:MD-77](${moduleUrl(77)})`));
     expect(await recorded()).toBeUndefined();
@@ -600,7 +607,7 @@ describe("creating a feature's test cases", () => {
     expect(file).not.toContain("TC-1001");
     expect(file).toContain("[qTest:TC-1002]");
     const view = (await readFeatureView(data, FILE))!.parsed;
-    expect(view.scenarios[0]!.qtest).toBeUndefined();
+    expect(qtestLink(view.scenarios[0]!)).toBeUndefined();
   });
 
   test("every page of the module's test cases is read, so a module of many is emptied of leftovers", async () => {
@@ -652,6 +659,14 @@ describe("creating a feature's test cases", () => {
     expect(cases.has(5000)).toBe(true);
   });
 
+  test("a test case url no link line can hold gives way to the portal's own, so publishing again finds the test case", async () => {
+    caseUrlTail = "&name=Quotes (new)";
+    await saveToken();
+    expect((await publish(moduleUrl(1))).body).toMatchObject({ created: 2 });
+    expect((await readFeature(data, FILE))!).toContain(`[qTest:TC-1001](${caseUrl(1001)})\n`);
+    expect((await publish(moduleUrl(1))).body).toMatchObject({ created: 0, updated: 2, deleted: 0 });
+  });
+
   test("published only leaves the proposed scenarios out, keeping the numbers the app shows", async () => {
     await saveToken();
     const res = await publish(moduleUrl(1), "published");
@@ -660,8 +675,8 @@ describe("creating a feature's test cases", () => {
     ]);
     expect(posts("/api/v3/projects/12/test-cases")[0]!.body).toMatchObject({ name: "S2: Declined Quote" });
     const view = (await readFeatureView(data, FILE))!.parsed;
-    expect(view.scenarios[0]!.qtest).toBeUndefined();
-    expect(view.scenarios[1]!.qtest).toMatchObject({ ticket: "TC-1001" });
+    expect(qtestLink(view.scenarios[0]!)).toBeUndefined();
+    expect(qtestLink(view.scenarios[1]!)).toMatchObject({ ticket: "TC-1001" });
   });
 
   test("a feature on a Confluence page links each test case to its scenario there, not to the file", async () => {
@@ -716,8 +731,8 @@ describe("creating a feature's test cases", () => {
     expect((await publish(moduleUrl(1))).status).toBe(200);
     expect((await readFeature(data, FILE))!).not.toContain("qTest:");
     const view = (await readFeatureView(data, FILE))!.parsed;
-    expect(view.qtest).toMatchObject({ ticket: "MD-1000" });
-    expect(view.scenarios[0]!.qtest).toMatchObject({ ticket: "TC-1001" });
+    expect(qtestLink(view)).toMatchObject({ ticket: "MD-1000" });
+    expect(qtestLink(view.scenarios[0]!)).toMatchObject({ ticket: "TC-1001" });
   });
 
   test("what cannot be published says why", async () => {

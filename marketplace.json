@@ -38,8 +38,8 @@
     {
       "name": "qtest",
       "source": "./plugins/qtest",
-      "description": "A feature's scenarios published as qTest test cases, with the qTest token in Settings — formerly built in",
-      "version": "1.0.1",
+      "description": "qTest test cases linked from features and scenarios, and a feature's scenarios published as test cases, with the qTest token in Settings — formerly built in",
+      "version": "2.0.0",
       "category": "integrations",
       "api": "1"
     },
