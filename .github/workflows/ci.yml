@@ -93,6 +93,12 @@ jobs:
       - name: Check marketplace.json and the release folders
         working-directory: plugins
         run: bun scripts/check-index.ts
+      # Every listed plugin, also the experimental ones the plugin job left
+      # out: what is committed is what users have.
+      - name: Load every built browser half
+        timeout-minutes: 2
+        working-directory: plugins
+        run: bun scripts/check-load.ts
       - name: Test the scripts
         working-directory: plugins
         run: bun test scripts
@@ -136,6 +142,11 @@ jobs:
         working-directory: plugins/${{ matrix.dir }}
         run: |
           if [ -d test ]; then bun test --timeout 20000; else echo "no tests"; fi
+      # Before the checks below, which rebuild dist/: this is the committed one.
+      - name: The built browser half loads
+        timeout-minutes: 2
+        working-directory: plugins
+        run: bun scripts/check-load.ts ${{ matrix.dir }}
       # Both checks run the app's `plugin build`, which takes a second but
       # now and then hangs inside Bun.build: fail in two minutes, not after
       # the job's six-hour default.

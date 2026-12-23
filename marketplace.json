@@ -9,7 +9,7 @@
       "name": "event-model",
       "source": "./plugins/event-model",
       "description": "Event Models drawn on a canvas, sliced into specs — the Event Models tab, formerly built in",
-      "version": "2.1.1",
+      "version": "2.1.2",
       "category": "modeling",
       "tags": [
         "experimental"
@@ -20,7 +20,7 @@
       "name": "event-storming",
       "source": "./plugins/event-storming",
       "description": "Classic Event Storming: a wall of sticky notes — domain events on a timeline, commands, actors, policies, aggregates, read models, external systems and hotspots",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "category": "modeling",
       "tags": [
         "experimental"

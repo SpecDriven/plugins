@@ -131,13 +131,17 @@ the app, checked out beside this repository at three refs:
   nightly run requires it, so an app change that breaks a plugin is caught
   before it ships.
 
+At each ref the committed `dist/client.js`, and every part the plugin loads
+on demand, is also loaded over the React and the SDK that app publishes: a
+bundle can match its source and still throw as it loads.
+
 A plugin tagged `experimental` is not built for every change. On a pull
 request or a push to `main`, `scripts/ci-matrix.ts` puts it in the matrix
 only when the change touches its folder — or when it cannot tell what
 changed. The nightly run and a run started from the Actions tab build every
 plugin, experimental or not, and so does `bun scripts/ci-matrix.ts` on your
 own machine. The index check below covers every row and release folder in
-every run.
+every run, and the load check every built browser half.
 
 `scripts/check-index.ts` checks each row against its package.json with the
 app's own parsers: id, version and api must match, `dist/` must exist, and
@@ -148,12 +152,14 @@ size it claims and holds the plugin and version its row says, nothing
 unlisted is in the folder, the newest version is the one package.json
 names, and no zip differs from the one `main` has.
 `scripts/check-release.ts` checks that a plugin's newest zip holds the
-manifest and the bundles in the tree. Run the scripts locally with the app
-checked out at `../specdriven-app`, or point `SPECDRIVEN_APP` at another
-checkout:
+manifest and the bundles in the tree. `scripts/check-load.ts` loads the
+built browser halves, of every listed plugin or of the one named. Run the
+scripts locally with the app checked out at `../specdriven-app`, or point
+`SPECDRIVEN_APP` at another checkout:
 
 ```bash
 bun scripts/check-index.ts
+bun scripts/check-load.ts
 bun scripts/check-dist.ts plugins/event-model
 bun scripts/check-release.ts plugins/event-model
 bun test scripts

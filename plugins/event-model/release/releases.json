@@ -2,6 +2,16 @@
   "plugin": "event-model",
   "releases": [
     {
+      "version": "2.1.2",
+      "file": "event-model-2.1.2.zip",
+      "sha256": "53ffa954dccafc69732098b109b4d3138faad482e0cf0cc87c966ec18948c8e7",
+      "size": 170762,
+      "date": "2026-12-23",
+      "api": "1",
+      "minAppVersion": "0.1.87",
+      "notes": "The Event Models tab is back: 2.1.1 failed to load in the browser. The plugin's own code is unchanged"
+    },
+    {
       "version": "2.1.1",
       "file": "event-model-2.1.1.zip",
       "sha256": "829da237754a54211cfbc8c1bed5f21d1474d4ddabc65eeb33b46e432b4a95b1",
