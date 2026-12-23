@@ -1,0 +1,15 @@
+{
+  "plugin": "roadmap",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "file": "roadmap-1.0.0.zip",
+      "sha256": "43626fd91ee2139f4e495b3c531000b48f027f150da04419eeb91a801c6865ea",
+      "size": 7486,
+      "date": "2026-12-23",
+      "api": "1",
+      "minAppVersion": "0.1.340",
+      "notes": "Roadmap pages, as built into SpecDriven until now"
+    }
+  ]
+}

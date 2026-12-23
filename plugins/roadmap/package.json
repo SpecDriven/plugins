@@ -1,0 +1,54 @@
+{
+  "name": "@specdriven/plugin-roadmap",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "description": "Markdown roadmap pages on their own tab",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./dist/host.js",
+    "./client": "./dist/client.js"
+  },
+  "scripts": {
+    "build": "specdriven plugin build",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "specdriven": {
+    "id": "roadmap",
+    "api": "1",
+    "displayName": "Roadmap",
+    "description": "Markdown roadmap pages on their own tab: kept in the data folder, ordered by dragging, and archived when done with",
+    "host": "./dist/host.js",
+    "client": "./dist/client.js",
+    "src": {
+      "host": "./src/host.ts",
+      "client": "./src/client.tsx"
+    },
+    "minAppVersion": "0.1.340",
+    "defaultEnabled": false,
+    "paths": [
+      "/roadmap"
+    ],
+    "permissions": [
+      "data:read",
+      "data:write",
+      "git:commit"
+    ]
+  },
+  "dependencies": {
+    "lucide-react": "^1.89.0"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/bun": "~1.4.5",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "happy-dom": "^21.0.4",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "^5"
+  }
+}

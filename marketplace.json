@@ -76,6 +76,14 @@
       "api": "1"
     },
     {
+      "name": "roadmap",
+      "source": "./plugins/roadmap",
+      "description": "Markdown roadmap pages on their own tab: kept in the data folder, ordered by dragging, and archived when done with — formerly built in",
+      "version": "1.0.0",
+      "category": "productivity",
+      "api": "1"
+    },
+    {
       "name": "excalidraw",
       "source": "./plugins/excalidraw",
       "description": "Diagrams drawn in Excalidraw from any Markdown editor's toolbar and kept as images in the data folder, and boxes and arrows drawn over an image already in the text",
