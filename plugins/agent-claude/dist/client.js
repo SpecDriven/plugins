@@ -1,4 +1,4 @@
-// specdriven-shim:@specdriven/client
+// specdriven-shim:app/@specdriven/client
 var m = globalThis.__specdriven?.modules?.["@specdriven/client"];
 if (!m)
   throw new Error("SpecDriven did not publish @specdriven/client for plugins");
@@ -10,21 +10,35 @@ var CORE_SETTINGS_ORDER = m.CORE_SETTINGS_ORDER;
 var ConfluenceConflictNotice = m.ConfluenceConflictNotice;
 var FailureLine = m.FailureLine;
 var MAX_PAUSE_SECONDS = m.MAX_PAUSE_SECONDS;
+var MarkdownEditor = m.MarkdownEditor;
 var Menu = m.Menu;
 var ModelSelect = m.ModelSelect;
 var PageSkeleton = m.PageSkeleton;
+var Popover = m.Popover;
+var ProgressRing = m.ProgressRing;
 var PromptChoices = m.PromptChoices;
+var SPECS_FOLDER = m.SPECS_FOLDER;
 var SaveIndicator = m.SaveIndicator;
+var SectionAction = m.SectionAction;
+var SidebarRow = m.SidebarRow;
+var SidebarSection = m.SidebarSection;
+var StatusIcon = m.StatusIcon;
 var Tooltip = m.Tooltip;
 var agentModelsOf = m.agentModelsOf;
 var agentsFromState = m.agentsFromState;
 var aiStore = m.aiStore;
 var backdropDismiss = m.backdropDismiss;
+var cleanLine = m.cleanLine;
+var cleanText = m.cleanText;
 var confluenceParentUrlProblem = m.confluenceParentUrlProblem;
 var createPromiseQueue = m.createPromiseQueue;
 var dispositionFileName = m.dispositionFileName;
 var featurePath = m.featurePath;
 var fetchConfluenceTokens = m.fetchConfluenceTokens;
+var formatEstimate = m.formatEstimate;
+var formatWhen = m.formatWhen;
+var isTypingTarget = m.isTypingTarget;
+var listKeyDown = m.listKeyDown;
 var markText = m.markText;
 var modelProblem = m.modelProblem;
 var normalizeAhaBase = m.normalizeAhaBase;
@@ -32,28 +46,39 @@ var normalizeConfluenceBase = m.normalizeConfluenceBase;
 var normalizeJiraBase = m.normalizeJiraBase;
 var normalizeQtestBase = m.normalizeQtestBase;
 var oneShotAgents = m.oneShotAgents;
+var pageFolderClient = m.pageFolderClient;
 var parseAhaRecordUrl = m.parseAhaRecordUrl;
 var parseAhaRef = m.parseAhaRef;
 var parseConfluencePageUrl = m.parseConfluencePageUrl;
+var parseEstimate = m.parseEstimate;
+var parseFolderPage = m.parseFolderPage;
 var parseJiraIssueUrl = m.parseJiraIssueUrl;
 var parseModuleUrl = m.parseModuleUrl;
 var pauseSecondsFromDraft = m.pauseSecondsFromDraft;
 var postConfluencePublish = m.postConfluencePublish;
+var pushHint = m.pushHint;
 var sameAhaBase = m.sameAhaBase;
 var sameConfluenceBase = m.sameConfluenceBase;
 var sameJiraBase = m.sameJiraBase;
 var sameQtestBase = m.sameQtestBase;
 var saveBlob = m.saveBlob;
+var scenarioPath = m.scenarioPath;
+var serializeFolderPage = m.serializeFolderPage;
+var shareUrl = m.shareUrl;
 var slugify = m.slugify;
 var toast = m.toast;
 var useAgentPick = m.useAgentPick;
 var useAi = m.useAi;
 var useAppDialog = m.useAppDialog;
 var useFocusTrap = m.useFocusTrap;
+var useModalPrompts = m.useModalPrompts;
 var useRepoReadOnly = m.useRepoReadOnly;
+var useRevealActive = m.useRevealActive;
+var useSpellCheck = m.useSpellCheck;
+var useSyncProblem = m.useSyncProblem;
 var whenText = m.whenText;
 
-// specdriven-shim:react
+// specdriven-shim:app/react
 var m2 = globalThis.__specdriven?.modules?.["react"];
 if (!m2)
   throw new Error("SpecDriven did not publish react for plugins");
@@ -126,7 +151,7 @@ function inList(model, all, listed) {
 var CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 var CLAUDE_MODEL_ALIASES = ["opus", "sonnet", "haiku", "opusplan"];
 
-// specdriven-shim:react/jsx-runtime
+// specdriven-shim:app/react/jsx-runtime
 var m3 = globalThis.__specdriven?.modules?.["react/jsx-runtime"];
 if (!m3)
   throw new Error("SpecDriven did not publish react/jsx-runtime for plugins");
@@ -545,5 +570,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=EE8C080805CB9DAC64756E2164756E21
+//# debugId=06077580A2641B9964756E2164756E21
 //# sourceMappingURL=client.js.map
