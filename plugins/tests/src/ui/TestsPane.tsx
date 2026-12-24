@@ -344,12 +344,17 @@ function AssigneeChip({
 /** The ⋯ button and its menu, positioned inside its own anchor. */
 function MoreMenu({ label, items }: { label: string; items: MenuItem[] }) {
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  // A row near the foot of a long list drops its menu below the fold.
+  useEffect(() => {
+    if (open) root.current?.querySelector('[role="menu"]')?.scrollIntoView({ block: "nearest" });
+  }, [open]);
   return (
-    <span className="tree-row-menu tests-more">
+    <span ref={root} className="tree-row-menu tests-more tests-more-anchor">
       <Tooltip label="More actions">
         <button
           type="button"
-          className="tree-menu-btn"
+          className="ibtn"
           aria-label={label}
           aria-haspopup="menu"
           aria-expanded={open}
@@ -543,13 +548,13 @@ function PlansView({ store, repoCrumb, prompt, confirm, onNavigate, assignments 
             <ViewLink to={{ kind: "cases" }} go={onNavigate} className="tests-link">
               {store.cases.length} test case{store.cases.length === 1 ? "" : "s"}
             </ViewLink>
-            <button type="button" className="primary-action" onClick={() => void newPlanFlow(prompt, onNavigate)}>
+            <button type="button" className="btn btn-primary" onClick={() => void newPlanFlow(prompt, onNavigate)}>
               <Plus size={14} aria-hidden="true" /> New plan
             </button>
           </>
         }
       />
-      <div className="tests-body">
+      <div className="tests-body tests-fill">
         {store.plans.length === 0 ? (
           <div className="tests-empty">
             <FlaskConical size={28} aria-hidden="true" />
@@ -557,7 +562,7 @@ function PlansView({ store, repoCrumb, prompt, confirm, onNavigate, assignments 
             <p className="hint">
               A plan groups test cases from the library; each run of it records a result per case.
             </p>
-            <button type="button" onClick={() => void newPlanFlow(prompt, onNavigate)}>
+            <button type="button" className="btn btn-primary" onClick={() => void newPlanFlow(prompt, onNavigate)}>
               + New plan
             </button>
           </div>
@@ -716,18 +721,18 @@ function CasesView({ store, features, repoCrumb, prompt, confirm, onNavigate }: 
         crumbs={[repoCrumb, testsCrumb(onNavigate)]}
         tail="Test cases"
         actions={
-          <button type="button" className="primary-action" onClick={() => void newCaseFlow(prompt, onNavigate)}>
+          <button type="button" className="btn btn-primary" onClick={() => void newCaseFlow(prompt, onNavigate)}>
             <Plus size={14} aria-hidden="true" /> New case
           </button>
         }
       />
-      <div className="tests-body">
+      <div className="tests-body tests-fill">
         {store.cases.length === 0 ? (
           <div className="tests-empty">
             <FlaskConical size={28} aria-hidden="true" />
             <p>No test cases yet.</p>
             <p className="hint">A case is what a tester checks; it can point at the features and scenarios it covers.</p>
-            <button type="button" onClick={() => void newCaseFlow(prompt, onNavigate)}>
+            <button type="button" className="btn btn-primary" onClick={() => void newCaseFlow(prompt, onNavigate)}>
               + New case
             </button>
           </div>
@@ -1014,7 +1019,7 @@ function PlanView({ store, plan, features, members, assignments, repoCrumb, auto
         actions={
           <>
             <SaveIndicator saving={description.saving} savedAt={description.savedAt} dirty={description.dirty} />
-            <button type="button" className="primary-action" disabled={plan.caseIds.length === 0} title={plan.caseIds.length === 0 ? "Add test cases first" : "Start a run of this plan"} onClick={() => void startRun()}>
+            <button type="button" className="btn btn-primary" disabled={plan.caseIds.length === 0} title={plan.caseIds.length === 0 ? "Add test cases first" : "Start a run of this plan"} onClick={() => void startRun()}>
               <Play size={14} aria-hidden="true" /> Start run
             </button>
             <MoreMenu
@@ -1049,7 +1054,7 @@ function PlanView({ store, plan, features, members, assignments, repoCrumb, auto
           </span>
         )}
       </div>
-      <div className="tests-body">
+      <div className="tests-body tests-fill">
         <section className="tests-section">
           <MarkdownEditor
             value={description.draft}
@@ -1061,7 +1066,7 @@ function PlanView({ store, plan, features, members, assignments, repoCrumb, auto
           <div className="tests-section-head">
             <h3>Test cases</h3>
             <span className="chip-anchor tests-add-anchor">
-              <button type="button" className="secondary" aria-haspopup="dialog" aria-expanded={addOpen} onClick={() => setAddOpen((o) => !o)}>
+              <button type="button" className="btn btn-secondary" aria-haspopup="dialog" aria-expanded={addOpen} onClick={() => setAddOpen((o) => !o)}>
                 <Plus size={13} aria-hidden="true" /> Add cases
               </button>
               <Popover open={addOpen} onClose={() => setAddOpen(false)} label="Add test cases" className="chip-popover case-picker" containerSelector=".tests-add-anchor">
@@ -1232,11 +1237,11 @@ function RunView({ store, run, features, members, assignments, repoCrumb, prompt
         actions={
           <>
             {run.finishedAt ? (
-              <button type="button" className="secondary" onClick={() => void testing.updateExecution(run.id, { finish: false })}>
+              <button type="button" className="btn btn-secondary" onClick={() => void testing.updateExecution(run.id, { finish: false })}>
                 Reopen
               </button>
             ) : (
-              <button type="button" className="primary-action" onClick={() => void finish()}>
+              <button type="button" className="btn btn-primary" onClick={() => void finish()}>
                 <Check size={14} aria-hidden="true" /> Finish run
               </button>
             )}
@@ -1270,7 +1275,7 @@ function RunView({ store, run, features, members, assignments, repoCrumb, prompt
           {run.finishedAt ? `Finished ${formatWhen(run.finishedAt)}` : `Started ${formatWhen(run.startedAt)}`}
         </span>
       </div>
-      <div className="tests-body">
+      <div className="tests-body tests-fill">
         <p className="hint runner-hint">
           Record a verdict per case. With a row focused, <kbd>p</kbd> passed, <kbd>f</kbd> failed, <kbd>b</kbd> blocked, <kbd>s</kbd> skipped, <kbd>u</kbd> untested.
         </p>

@@ -2,6 +2,16 @@
   "plugin": "tests",
   "releases": [
     {
+      "version": "1.0.1",
+      "file": "tests-1.0.1.zip",
+      "sha256": "a636a660104afdedfa50284c78ce8c6922966e8e2d7938779a5fb91f1a1f7ec2",
+      "size": 27829,
+      "date": "2026-12-24",
+      "api": "1",
+      "minAppVersion": "0.1.339",
+      "notes": "The Tests tab's buttons have the app's look, and the ⋯ menu shows on a case, a plan, a run and on the lists' rows."
+    },
+    {
       "version": "1.0.0",
       "file": "tests-1.0.0.zip",
       "sha256": "bce58a14787eb86ac175af1951b247b7d4e47df19f7c7be24a3e5074bedef030",
