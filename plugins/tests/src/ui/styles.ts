@@ -326,6 +326,17 @@ export const TESTS_CSS = `
   color: var(--text-2);
 }
 
+/* The ⋯ button's menu drops from the button, not from the window. */
+.tests-more-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+/* To the pane's foot, so a short list does not cut its rows' menus off. */
+.tests-fill {
+  flex: 1 1 auto;
+}
+
 /* The "Add cases" popover opens from the section's right edge; anchored on
    the left it would push the scrolling pane sideways. */
 .tests-add-anchor .popover {

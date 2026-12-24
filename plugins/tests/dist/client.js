@@ -1,4 +1,4 @@
-// specdriven-shim:react
+// specdriven-shim:app/react
 var m = globalThis.__specdriven?.modules?.["react"];
 if (!m)
   throw new Error("SpecDriven did not publish react for plugins");
@@ -519,7 +519,7 @@ function testsPath(view) {
   }
 }
 
-// specdriven-shim:@specdriven/client
+// specdriven-shim:app/@specdriven/client
 var m2 = globalThis.__specdriven?.modules?.["@specdriven/client"];
 if (!m2)
   throw new Error("SpecDriven did not publish @specdriven/client for plugins");
@@ -554,32 +554,40 @@ var cleanText = m2.cleanText;
 var confluenceParentUrlProblem = m2.confluenceParentUrlProblem;
 var createPromiseQueue = m2.createPromiseQueue;
 var dispositionFileName = m2.dispositionFileName;
+var externalLinkLabel = m2.externalLinkLabel;
 var featurePath = m2.featurePath;
+var featurePluginRecord = m2.featurePluginRecord;
 var fetchConfluenceTokens = m2.fetchConfluenceTokens;
+var formatEstimate = m2.formatEstimate;
+var formatExternalLink = m2.formatExternalLink;
 var formatWhen = m2.formatWhen;
+var isExternalLink = m2.isExternalLink;
 var isTypingTarget = m2.isTypingTarget;
+var linkOfProgram = m2.linkOfProgram;
 var listKeyDown = m2.listKeyDown;
 var markText = m2.markText;
 var modelProblem = m2.modelProblem;
 var normalizeAhaBase = m2.normalizeAhaBase;
 var normalizeConfluenceBase = m2.normalizeConfluenceBase;
 var normalizeJiraBase = m2.normalizeJiraBase;
-var normalizeQtestBase = m2.normalizeQtestBase;
 var oneShotAgents = m2.oneShotAgents;
+var pageFolderClient = m2.pageFolderClient;
 var parseAhaRecordUrl = m2.parseAhaRecordUrl;
 var parseAhaRef = m2.parseAhaRef;
 var parseConfluencePageUrl = m2.parseConfluencePageUrl;
+var parseEstimate = m2.parseEstimate;
+var parseFolderPage = m2.parseFolderPage;
 var parseJiraIssueUrl = m2.parseJiraIssueUrl;
-var parseModuleUrl = m2.parseModuleUrl;
 var pauseSecondsFromDraft = m2.pauseSecondsFromDraft;
 var postConfluencePublish = m2.postConfluencePublish;
 var pushHint = m2.pushHint;
+var renderMarkdown = m2.renderMarkdown;
 var sameAhaBase = m2.sameAhaBase;
 var sameConfluenceBase = m2.sameConfluenceBase;
 var sameJiraBase = m2.sameJiraBase;
-var sameQtestBase = m2.sameQtestBase;
 var saveBlob = m2.saveBlob;
 var scenarioPath = m2.scenarioPath;
+var serializeFolderPage = m2.serializeFolderPage;
 var shareUrl = m2.shareUrl;
 var slugify = m2.slugify;
 var toast = m2.toast;
@@ -593,6 +601,7 @@ var useRevealActive = m2.useRevealActive;
 var useSpellCheck = m2.useSpellCheck;
 var useSyncProblem = m2.useSyncProblem;
 var whenText = m2.whenText;
+var withLinkOfProgram = m2.withLinkOfProgram;
 
 // plugins/tests/src/ui/store.ts
 var EMPTY_TESTING = {
@@ -904,7 +913,7 @@ ${c.body}`)) {
   return hits.slice(0, limit);
 }
 
-// specdriven-shim:react/jsx-runtime
+// specdriven-shim:app/react/jsx-runtime
 var m3 = globalThis.__specdriven?.modules?.["react/jsx-runtime"];
 if (!m3)
   throw new Error("SpecDriven did not publish react/jsx-runtime for plugins");
@@ -1159,14 +1168,20 @@ function AssigneeChip({
 }
 function MoreMenu({ label, items }) {
   const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  useEffect(() => {
+    if (open)
+      root.current?.querySelector('[role="menu"]')?.scrollIntoView({ block: "nearest" });
+  }, [open]);
   return /* @__PURE__ */ jsxs("span", {
-    className: "tree-row-menu tests-more",
+    ref: root,
+    className: "tree-row-menu tests-more tests-more-anchor",
     children: [
       /* @__PURE__ */ jsx(Tooltip, {
         label: "More actions",
         children: /* @__PURE__ */ jsx("button", {
           type: "button",
-          className: "tree-menu-btn",
+          className: "ibtn",
           "aria-label": label,
           "aria-haspopup": "menu",
           "aria-expanded": open,
@@ -1387,7 +1402,7 @@ function PlansView({ store, repoCrumb, prompt, confirm, onNavigate, assignments 
             }),
             /* @__PURE__ */ jsxs("button", {
               type: "button",
-              className: "primary-action",
+              className: "btn btn-primary",
               onClick: () => void newPlanFlow(prompt, onNavigate),
               children: [
                 /* @__PURE__ */ jsx(Plus, {
@@ -1401,7 +1416,7 @@ function PlansView({ store, repoCrumb, prompt, confirm, onNavigate, assignments 
         })
       }),
       /* @__PURE__ */ jsxs("div", {
-        className: "tests-body",
+        className: "tests-body tests-fill",
         children: [
           store.plans.length === 0 ? /* @__PURE__ */ jsxs("div", {
             className: "tests-empty",
@@ -1419,6 +1434,7 @@ function PlansView({ store, repoCrumb, prompt, confirm, onNavigate, assignments 
               }),
               /* @__PURE__ */ jsx("button", {
                 type: "button",
+                className: "btn btn-primary",
                 onClick: () => void newPlanFlow(prompt, onNavigate),
                 children: "+ New plan"
               })
@@ -1644,7 +1660,7 @@ function CasesView({ store, features, repoCrumb, prompt, confirm, onNavigate }) 
         tail: "Test cases",
         actions: /* @__PURE__ */ jsxs("button", {
           type: "button",
-          className: "primary-action",
+          className: "btn btn-primary",
           onClick: () => void newCaseFlow(prompt, onNavigate),
           children: [
             /* @__PURE__ */ jsx(Plus, {
@@ -1656,7 +1672,7 @@ function CasesView({ store, features, repoCrumb, prompt, confirm, onNavigate }) 
         })
       }),
       /* @__PURE__ */ jsx("div", {
-        className: "tests-body",
+        className: "tests-body tests-fill",
         children: store.cases.length === 0 ? /* @__PURE__ */ jsxs("div", {
           className: "tests-empty",
           children: [
@@ -1673,6 +1689,7 @@ function CasesView({ store, features, repoCrumb, prompt, confirm, onNavigate }) 
             }),
             /* @__PURE__ */ jsx("button", {
               type: "button",
+              className: "btn btn-primary",
               onClick: () => void newCaseFlow(prompt, onNavigate),
               children: "+ New case"
             })
@@ -2082,7 +2099,7 @@ function PlanView({ store, plan, features, members, assignments, repoCrumb, auto
             }),
             /* @__PURE__ */ jsxs("button", {
               type: "button",
-              className: "primary-action",
+              className: "btn btn-primary",
               disabled: plan.caseIds.length === 0,
               title: plan.caseIds.length === 0 ? "Add test cases first" : "Start a run of this plan",
               onClick: () => void startRun(),
@@ -2141,7 +2158,7 @@ function PlanView({ store, plan, features, members, assignments, repoCrumb, auto
         ]
       }),
       /* @__PURE__ */ jsxs("div", {
-        className: "tests-body",
+        className: "tests-body tests-fill",
         children: [
           /* @__PURE__ */ jsx("section", {
             className: "tests-section",
@@ -2165,7 +2182,7 @@ function PlanView({ store, plan, features, members, assignments, repoCrumb, auto
                     children: [
                       /* @__PURE__ */ jsxs("button", {
                         type: "button",
-                        className: "secondary",
+                        className: "btn btn-secondary",
                         "aria-haspopup": "dialog",
                         "aria-expanded": addOpen,
                         onClick: () => setAddOpen((o) => !o),
@@ -2457,12 +2474,12 @@ function RunView({ store, run, features, members, assignments, repoCrumb, prompt
           children: [
             run.finishedAt ? /* @__PURE__ */ jsx("button", {
               type: "button",
-              className: "secondary",
+              className: "btn btn-secondary",
               onClick: () => void testing.updateExecution(run.id, { finish: false }),
               children: "Reopen"
             }) : /* @__PURE__ */ jsxs("button", {
               type: "button",
-              className: "primary-action",
+              className: "btn btn-primary",
               onClick: () => void finish(),
               children: [
                 /* @__PURE__ */ jsx(Check, {
@@ -2514,7 +2531,7 @@ function RunView({ store, run, features, members, assignments, repoCrumb, prompt
         ]
       }),
       /* @__PURE__ */ jsxs("div", {
-        className: "tests-body",
+        className: "tests-body tests-fill",
         children: [
           /* @__PURE__ */ jsxs("p", {
             className: "hint runner-hint",
@@ -3143,6 +3160,17 @@ var TESTS_CSS = `
   color: var(--text-2);
 }
 
+/* The ⋯ button's menu drops from the button, not from the window. */
+.tests-more-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+/* To the pane's foot, so a short list does not cut its rows' menus off. */
+.tests-fill {
+  flex: 1 1 auto;
+}
+
 /* The "Add cases" popover opens from the section's right edge; anchored on
    the left it would push the scrolling pane sideways. */
 .tests-add-anchor .popover {
@@ -3253,5 +3281,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=1A454F31519EDAC864756E2164756E21
+//# debugId=7CDEDDD77D73342064756E2164756E21
 //# sourceMappingURL=client.js.map
