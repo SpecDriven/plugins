@@ -1,0 +1,15 @@
+{
+  "plugin": "tasks",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "file": "tasks-1.0.0.zip",
+      "sha256": "57438ef93471d2c89e32e73ed3417940ed3f8d6931944be978012cdbec3f10c3",
+      "size": 13534,
+      "date": "2026-12-24",
+      "api": "1",
+      "minAppVersion": "0.1.340",
+      "notes": "Tasks as built into SpecDriven until now"
+    }
+  ]
+}
