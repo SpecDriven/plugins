@@ -1,0 +1,15 @@
+{
+  "plugin": "github-issues",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "file": "github-issues-1.0.0.zip",
+      "sha256": "01ad5c233c4d9063d64aa7d8ce54667177e401c69c18d2b651e412309dedf5a3",
+      "size": 21996,
+      "date": "2026-12-24",
+      "api": "1",
+      "minAppVersion": "0.1.346",
+      "notes": "GitHub issues, as built into SpecDriven until now"
+    }
+  ]
+}
