@@ -139,54 +139,21 @@ export const ISSUES_CSS = `
   gap: 0.5rem;
 }
 
-.issue-edit {
+/* The ⋯ button's menu drops from the button, not from the window. */
+.issue-more {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.75rem;
-  padding: 0.15rem 0.5rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
 }
 
-.issue-edit:hover {
-  color: var(--text-1);
-  background: var(--hover);
+/* To the pane's foot, so a short list does not cut its rows' menus off. */
+.issues-list {
+  flex: 1 1 auto;
 }
 
 .issue-form-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-}
-
-.issue-form-actions button {
-  font: inherit;
-  font-size: 0.8125rem;
-  padding: 0.3rem 0.75rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
-  color: var(--text-1);
-  cursor: pointer;
-}
-
-.issue-form-actions button.primary-action {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-
-.issue-form-actions button.primary-action:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-
-.issue-form-actions button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .issue-markdown {

@@ -269,3 +269,60 @@ describe("the New issue form", () => {
     expect((host.querySelector("input.issue-title-input") as HTMLInputElement).value).toBe("");
   });
 });
+
+// --- The buttons' look -----------------------------------------------------------------
+
+/**
+ * The text buttons in the pane that lack the app's one button style (`.btn`
+ * and a variant), which leaves them grey and square, or that wear the 28px
+ * icon button's, which cuts their text off. The Open / Closed / All switch has
+ * a look of its own, and so have the app's error note and text editor.
+ */
+const unstyled = (host: HTMLElement) =>
+  [...host.querySelectorAll("button")]
+    .filter((b) => b.textContent?.trim() && b.getAttribute("role") !== "radio" && !b.closest(".view-error-actions, .md-editor"))
+    .filter((b) => !/\bbtn btn-(primary|secondary|ghost|danger)\b/.test(b.className) || /\bibtn\b/.test(b.className))
+    .map((b) => `${b.textContent!.trim()}: ${b.className || "no class"}`);
+
+describe("the pane's buttons", () => {
+  test("carry the app's button style on the list, the form and an issue", async () => {
+    const open = created(1, "Open one");
+    const closed: Issue = { ...created(2, "Closed one"), state: "closed", stateReason: "completed" };
+    globalThis.fetch = (async (url: string) => {
+      if (/\/1(\?|$)/.test(url)) return Response.json({ issue: open, comments: [] });
+      if (/\/2(\?|$)/.test(url)) return Response.json({ issue: closed, comments: [] });
+      return Response.json({ repo: REPO, state: "open", issues: [] });
+    }) as unknown as typeof fetch;
+    await issues.load();
+
+    let host = await openForm({ kind: "list" });
+    expect([...host.querySelectorAll("button")].filter((b) => b.textContent?.includes("New issue"))).toHaveLength(2);
+    expect(unstyled(host)).toEqual([]);
+    unmount();
+
+    saveIssueDraft(REPO, { title: "Half-written", body: "" });
+    host = await openForm();
+    expect(button(host, "Create issue")).toBeDefined();
+    expect(unstyled(host)).toEqual([]);
+    unmount();
+
+    host = await openForm({ kind: "issue", number: 1 });
+    expect(button(host, "Close issue")).toBeDefined();
+    expect(button(host, "Comment")).toBeDefined();
+    // The ⋯ button is not a sidebar row's, which shows only while its row is hovered.
+    expect(host.querySelector('[aria-label="Menu for #1"]')?.className).toBe("ibtn");
+    // Its menu is anchored by .issue-more; without that it opens at the window's foot.
+    await click(host.querySelector('[aria-label="Menu for #1"]')!);
+    expect(host.querySelector('.issue-more [role="menu"]')?.textContent).toContain("Close as not planned");
+    await click(host.querySelector('[aria-label="Menu for #1"]')!);
+    expect(unstyled(host)).toEqual([]);
+    await click(button(host, "Edit")!);
+    expect(button(host, "Save")).toBeDefined();
+    expect(unstyled(host)).toEqual([]);
+    unmount();
+
+    host = await openForm({ kind: "issue", number: 2 });
+    expect(button(host, "Reopen")).toBeDefined();
+    expect(unstyled(host)).toEqual([]);
+  });
+});

@@ -47,7 +47,7 @@
       "name": "github-issues",
       "source": "./plugins/github-issues",
       "description": "The code repo's GitHub issues on their own tab: listed, created, edited, commented on and closed as the signed-in user — formerly built in",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "integrations",
       "api": "1"
     },
