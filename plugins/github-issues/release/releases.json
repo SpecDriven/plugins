@@ -2,6 +2,16 @@
   "plugin": "github-issues",
   "releases": [
     {
+      "version": "1.0.1",
+      "file": "github-issues-1.0.1.zip",
+      "sha256": "ca290cf62e055b30a3bbc0de0d5d213939a20cb6a6d3d84bbb0ada574c518516",
+      "size": 22049,
+      "date": "2026-12-24",
+      "api": "1",
+      "minAppVersion": "0.1.346",
+      "notes": "The Issues tab's buttons have the app's look: Edit is no longer cut off, and the ⋯ menu shows on an issue and on the list's rows."
+    },
+    {
       "version": "1.0.0",
       "file": "github-issues-1.0.0.zip",
       "sha256": "01ad5c233c4d9063d64aa7d8ce54667177e401c69c18d2b651e412309dedf5a3",

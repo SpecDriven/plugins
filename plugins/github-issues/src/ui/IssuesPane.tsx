@@ -156,12 +156,17 @@ export function LabelChip({ label }: { label: { name: string; color: string } })
 
 function MoreMenu({ label, items }: { label: string; items: MenuItem[] }) {
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  // A row near the foot of a long list drops its menu below the fold.
+  useEffect(() => {
+    if (open) root.current?.querySelector('[role="menu"]')?.scrollIntoView({ block: "nearest" });
+  }, [open]);
   return (
-    <span className="tree-row-menu tests-more">
+    <span ref={root} className="tree-row-menu tests-more issue-more">
       <Tooltip label="More actions">
         <button
           type="button"
-          className="tree-menu-btn"
+          className="ibtn"
           aria-label={label}
           aria-haspopup="menu"
           aria-expanded={open}
@@ -307,14 +312,14 @@ function ListView({ store, repoCrumb, prompt, confirm, onNavigate, onOpenSetting
             <RepoLink store={store} />
             <StateFilter filter={store.filter} onChange={(s) => void issues.load(s)} />
             {!store.readOnly && (
-              <button type="button" className="primary-action" onClick={() => onNavigate({ kind: "new" }, { push: true })}>
+              <button type="button" className="btn btn-primary" onClick={() => onNavigate({ kind: "new" }, { push: true })}>
                 <Plus size={14} aria-hidden="true" /> New issue
               </button>
             )}
           </>
         }
       />
-      <div className="tests-body">
+      <div className="tests-body issues-list">
         {draft && (
           <DraftNotice
             draft={draft}
@@ -337,7 +342,7 @@ function ListView({ store, repoCrumb, prompt, confirm, onNavigate, onOpenSetting
                 : "; what is created here shows up there at once."}
             </p>
             {!store.readOnly && (
-              <button type="button" onClick={() => onNavigate({ kind: "new" }, { push: true })}>
+              <button type="button" className="btn btn-primary" onClick={() => onNavigate({ kind: "new" }, { push: true })}>
                 + New issue
               </button>
             )}
@@ -527,13 +532,13 @@ function NewView({ repoCrumb, onNavigate, store, confirm }: ViewProps) {
             )}
             <button
               type="button"
-              className="secondary"
+              className="btn btn-secondary"
               title={draft ? "Leave the form; the draft stays for later" : undefined}
               onClick={() => onNavigate({ kind: "list" }, { push: true })}
             >
               Cancel
             </button>
-            <button type="button" className="primary-action" disabled={!title.trim() || busy} onClick={() => void submit()}>
+            <button type="button" className="btn btn-primary" disabled={!title.trim() || busy} onClick={() => void submit()}>
               <Plus size={14} aria-hidden="true" /> {busy ? "Creating…" : "Create issue"}
             </button>
           </>
@@ -668,11 +673,11 @@ function IssueDetailView({ issue, comments, repoCrumb, prompt, confirm, onNaviga
               GitHub <ExternalLink size={11} aria-hidden="true" />
             </a>
             {store.readOnly ? null : open ? (
-              <button type="button" className="secondary" onClick={() => void closeIssueFlow(issue, confirm)}>
+              <button type="button" className="btn btn-secondary" onClick={() => void closeIssueFlow(issue, confirm)}>
                 <CircleCheck size={14} aria-hidden="true" /> Close issue
               </button>
             ) : (
-              <button type="button" className="secondary" onClick={() => void reopenIssueFlow(issue)}>
+              <button type="button" className="btn btn-secondary" onClick={() => void reopenIssueFlow(issue)}>
                 <RotateCcw size={14} aria-hidden="true" /> Reopen
               </button>
             )}
@@ -705,7 +710,7 @@ function IssueDetailView({ issue, comments, repoCrumb, prompt, confirm, onNaviga
           <div className="tests-section-head">
             <h3 className="issue-section-title">Description</h3>
             {!editing && !store.readOnly && (
-              <button type="button" className="ibtn issue-edit" aria-label="Edit description" onClick={startEdit}>
+              <button type="button" className="btn btn-ghost" aria-label="Edit description" onClick={startEdit}>
                 <Pencil size={13} aria-hidden="true" /> Edit
               </button>
             )}
@@ -714,10 +719,10 @@ function IssueDetailView({ issue, comments, repoCrumb, prompt, confirm, onNaviga
             <>
               <MarkdownEditor value={draft} onChange={setDraft} placeholder="Describe the issue in Markdown…" />
               <div className="issue-form-actions">
-                <button type="button" className="secondary" disabled={saving} onClick={() => setEditing(false)}>
+                <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setEditing(false)}>
                   Cancel
                 </button>
-                <button type="button" className="primary-action" disabled={saving || draft === issue.body} onClick={() => void saveBody()}>
+                <button type="button" className="btn btn-primary" disabled={saving || draft === issue.body} onClick={() => void saveBody()}>
                   {saving ? "Saving…" : "Save"}
                 </button>
               </div>
@@ -741,7 +746,7 @@ function IssueDetailView({ issue, comments, repoCrumb, prompt, confirm, onNaviga
             <div className="issue-comment-form">
               <MarkdownEditor value={comment} onChange={setComment} placeholder="Leave a comment…" />
               <div className="issue-form-actions">
-                <button type="button" className="primary-action" disabled={!comment.trim() || commenting} onClick={() => void addComment()}>
+                <button type="button" className="btn btn-primary" disabled={!comment.trim() || commenting} onClick={() => void addComment()}>
                   <MessageSquare size={14} aria-hidden="true" /> {commenting ? "Commenting…" : "Comment"}
                 </button>
               </div>

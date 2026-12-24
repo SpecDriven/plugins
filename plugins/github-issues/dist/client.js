@@ -952,14 +952,20 @@ function LabelChip({ label }) {
 }
 function MoreMenu({ label, items }) {
   const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  useEffect(() => {
+    if (open)
+      root.current?.querySelector('[role="menu"]')?.scrollIntoView({ block: "nearest" });
+  }, [open]);
   return /* @__PURE__ */ jsxs("span", {
-    className: "tree-row-menu tests-more",
+    ref: root,
+    className: "tree-row-menu tests-more issue-more",
     children: [
       /* @__PURE__ */ jsx(Tooltip, {
         label: "More actions",
         children: /* @__PURE__ */ jsx("button", {
           type: "button",
-          className: "tree-menu-btn",
+          className: "ibtn",
           "aria-label": label,
           "aria-haspopup": "menu",
           "aria-expanded": open,
@@ -1140,7 +1146,7 @@ function ListView({ store, repoCrumb, prompt, confirm, onNavigate, onOpenSetting
             }),
             !store.readOnly && /* @__PURE__ */ jsxs("button", {
               type: "button",
-              className: "primary-action",
+              className: "btn btn-primary",
               onClick: () => onNavigate({ kind: "new" }, { push: true }),
               children: [
                 /* @__PURE__ */ jsx(Plus, {
@@ -1154,7 +1160,7 @@ function ListView({ store, repoCrumb, prompt, confirm, onNavigate, onOpenSetting
         })
       }),
       /* @__PURE__ */ jsxs("div", {
-        className: "tests-body",
+        className: "tests-body issues-list",
         children: [
           draft && /* @__PURE__ */ jsx(DraftNotice, {
             draft,
@@ -1192,6 +1198,7 @@ function ListView({ store, repoCrumb, prompt, confirm, onNavigate, onOpenSetting
               }),
               !store.readOnly && /* @__PURE__ */ jsx("button", {
                 type: "button",
+                className: "btn btn-primary",
                 onClick: () => onNavigate({ kind: "new" }, { push: true }),
                 children: "+ New issue"
               })
@@ -1456,14 +1463,14 @@ function NewView({ repoCrumb, onNavigate, store, confirm }) {
             }),
             /* @__PURE__ */ jsx("button", {
               type: "button",
-              className: "secondary",
+              className: "btn btn-secondary",
               title: draft ? "Leave the form; the draft stays for later" : undefined,
               onClick: () => onNavigate({ kind: "list" }, { push: true }),
               children: "Cancel"
             }),
             /* @__PURE__ */ jsxs("button", {
               type: "button",
-              className: "primary-action",
+              className: "btn btn-primary",
               disabled: !title.trim() || busy,
               onClick: () => void submit(),
               children: [
@@ -1638,7 +1645,7 @@ function IssueDetailView({ issue, comments, repoCrumb, prompt, confirm, onNaviga
             }),
             store.readOnly ? null : open ? /* @__PURE__ */ jsxs("button", {
               type: "button",
-              className: "secondary",
+              className: "btn btn-secondary",
               onClick: () => void closeIssueFlow(issue, confirm),
               children: [
                 /* @__PURE__ */ jsx(CircleCheck, {
@@ -1649,7 +1656,7 @@ function IssueDetailView({ issue, comments, repoCrumb, prompt, confirm, onNaviga
               ]
             }) : /* @__PURE__ */ jsxs("button", {
               type: "button",
-              className: "secondary",
+              className: "btn btn-secondary",
               onClick: () => void reopenIssueFlow(issue),
               children: [
                 /* @__PURE__ */ jsx(RotateCcw, {
@@ -1716,7 +1723,7 @@ function IssueDetailView({ issue, comments, repoCrumb, prompt, confirm, onNaviga
                   }),
                   !editing && !store.readOnly && /* @__PURE__ */ jsxs("button", {
                     type: "button",
-                    className: "ibtn issue-edit",
+                    className: "btn btn-ghost",
                     "aria-label": "Edit description",
                     onClick: startEdit,
                     children: [
@@ -1741,14 +1748,14 @@ function IssueDetailView({ issue, comments, repoCrumb, prompt, confirm, onNaviga
                     children: [
                       /* @__PURE__ */ jsx("button", {
                         type: "button",
-                        className: "secondary",
+                        className: "btn btn-secondary",
                         disabled: saving,
                         onClick: () => setEditing(false),
                         children: "Cancel"
                       }),
                       /* @__PURE__ */ jsx("button", {
                         type: "button",
-                        className: "primary-action",
+                        className: "btn btn-primary",
                         disabled: saving || draft === issue.body,
                         onClick: () => void saveBody(),
                         children: saving ? "Saving…" : "Save"
@@ -1790,7 +1797,7 @@ function IssueDetailView({ issue, comments, repoCrumb, prompt, confirm, onNaviga
                     className: "issue-form-actions",
                     children: /* @__PURE__ */ jsxs("button", {
                       type: "button",
-                      className: "primary-action",
+                      className: "btn btn-primary",
                       disabled: !comment.trim() || commenting,
                       onClick: () => void addComment(),
                       children: [
@@ -2094,54 +2101,21 @@ var ISSUES_CSS = `
   gap: 0.5rem;
 }
 
-.issue-edit {
+/* The ⋯ button's menu drops from the button, not from the window. */
+.issue-more {
+  position: relative;
   display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.75rem;
-  padding: 0.15rem 0.5rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
 }
 
-.issue-edit:hover {
-  color: var(--text-1);
-  background: var(--hover);
+/* To the pane's foot, so a short list does not cut its rows' menus off. */
+.issues-list {
+  flex: 1 1 auto;
 }
 
 .issue-form-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-}
-
-.issue-form-actions button {
-  font: inherit;
-  font-size: 0.8125rem;
-  padding: 0.3rem 0.75rem;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
-  color: var(--text-1);
-  cursor: pointer;
-}
-
-.issue-form-actions button.primary-action {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-
-.issue-form-actions button.primary-action:hover:not(:disabled) {
-  background: var(--accent-hover);
-}
-
-.issue-form-actions button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .issue-markdown {
@@ -2307,5 +2281,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=BCE5CBBE1AE859D764756E2164756E21
+//# debugId=1684547B72C18B3964756E2164756E21
 //# sourceMappingURL=client.js.map
