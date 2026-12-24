@@ -44,6 +44,14 @@
       "api": "1"
     },
     {
+      "name": "github-issues",
+      "source": "./plugins/github-issues",
+      "description": "The code repo's GitHub issues on their own tab: listed, created, edited, commented on and closed as the signed-in user — formerly built in",
+      "version": "1.0.0",
+      "category": "integrations",
+      "api": "1"
+    },
+    {
       "name": "jira",
       "source": "./plugins/jira",
       "description": "Jira through its MCP server, signed in to at the browser: a Jira tab with the hours logged on your issues, worklogs you log, and a chat answered by the model set in Settings → AI; and issues read into a new feature from a folder's ⋯ menu",

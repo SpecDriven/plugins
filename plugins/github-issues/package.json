@@ -1,0 +1,52 @@
+{
+  "name": "@specdriven/plugin-github-issues",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "description": "The code repo's GitHub issues on their own tab",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./dist/host.js",
+    "./client": "./dist/client.js"
+  },
+  "scripts": {
+    "build": "specdriven plugin build",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "specdriven": {
+    "id": "github-issues",
+    "api": "1",
+    "displayName": "GitHub issues",
+    "description": "The code repo's GitHub issues on their own tab: listed, created, edited, commented on and closed as the signed-in user",
+    "host": "./dist/host.js",
+    "client": "./dist/client.js",
+    "src": {
+      "host": "./src/host.ts",
+      "client": "./src/client.tsx"
+    },
+    "minAppVersion": "0.1.346",
+    "defaultEnabled": false,
+    "paths": [
+      "/issues"
+    ],
+    "permissions": [
+      "data:read"
+    ]
+  },
+  "dependencies": {
+    "lucide-react": "^1.89.0"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/bun": "~1.4.5",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "happy-dom": "^21.0.4",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "^5"
+  }
+}
