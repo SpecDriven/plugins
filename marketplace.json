@@ -39,7 +39,7 @@
       "name": "qtest",
       "source": "./plugins/qtest",
       "description": "qTest test cases linked from features and scenarios, and a feature's scenarios published as test cases, with the qTest token in Settings — formerly built in",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "category": "integrations",
       "api": "1"
     },

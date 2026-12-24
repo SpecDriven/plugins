@@ -72,7 +72,7 @@ import { ConfluenceSettings } from "../src/ui/ConfluenceSettings";
 import { confluenceStore } from "../src/ui/store";
 import { featureActions, featureDialogs, visibleFeatureActions } from "@specdriven/app/src/plugins/client/featureActions";
 import { folderActions, visibleFolderActions } from "@specdriven/app/src/plugins/client/folderActions";
-import { sectionsAfter, settingsSections, visibleSettingsSections } from "@specdriven/app/src/plugins/client/settings";
+import { CORE_SETTINGS_ORDER, sectionsAfter, settingsSections, visibleSettingsSections } from "@specdriven/app/src/plugins/client/settings";
 import { parseFeature } from "@specdriven/app/src/server/parser";
 
 let dispose: (() => Promise<void>) | null = null;
@@ -113,7 +113,9 @@ describe("the plugin's browser half", () => {
     expect(folderActions.list().map((a) => a.label)).toEqual([LABEL]);
     expect(featureDialogs.list().map((d) => d.id)).toEqual(["confluence"]);
     expect(settingsSections.list().find((s) => s.id === "confluence")?.title).toBe("Confluence");
-    expect(sectionsAfter(settingsSections.list(), "qtest").map((s) => s.id)).toContain("confluence");
+    // Drawn after one of the app's own sections, qTest's until 0.1.344.
+    const own = Object.keys(CORE_SETTINGS_ORDER) as (keyof typeof CORE_SETTINGS_ORDER)[];
+    expect(own.flatMap((after) => sectionsAfter(settingsSections.list(), after)).map((s) => s.id)).toContain("confluence");
     confluenceStore.openFeature("f");
     await unmount();
     expect([offered(false, false), styles(), featureDialogs.list().length]).toEqual([0, 0, 0]);

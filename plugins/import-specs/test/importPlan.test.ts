@@ -202,7 +202,9 @@ describe("the feature file", () => {
     const feature = parseFeature(text);
     expect(feature.scenarios).toHaveLength(3);
     expect(feature.scenarios[0]!.tests).toEqual([]);
-    expect(feature.scenarios[0]!.link).toBeUndefined();
+    // `link` in an app before 0.1.345, `links` since.
+    const { link, links } = feature.scenarios[0] as { link?: unknown; links?: unknown };
+    expect([link, links]).toEqual([undefined, undefined]);
   });
 });
 

@@ -1,6 +1,6 @@
 {
   "name": "@specdriven/plugin-qtest",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "license": "Apache-2.0",
   "description": "Links to qTest test cases, and a feature's scenarios published as test cases",
   "type": "module",
