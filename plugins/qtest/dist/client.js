@@ -368,7 +368,6 @@ var modelProblem = m2.modelProblem;
 var normalizeAhaBase = m2.normalizeAhaBase;
 var normalizeConfluenceBase = m2.normalizeConfluenceBase;
 var normalizeJiraBase = m2.normalizeJiraBase;
-var normalizeQtestBase = m2.normalizeQtestBase;
 var oneShotAgents = m2.oneShotAgents;
 var pageFolderClient = m2.pageFolderClient;
 var parseAhaRecordUrl = m2.parseAhaRecordUrl;
@@ -377,14 +376,12 @@ var parseConfluencePageUrl = m2.parseConfluencePageUrl;
 var parseEstimate = m2.parseEstimate;
 var parseFolderPage = m2.parseFolderPage;
 var parseJiraIssueUrl = m2.parseJiraIssueUrl;
-var parseModuleUrl = m2.parseModuleUrl;
 var pauseSecondsFromDraft = m2.pauseSecondsFromDraft;
 var postConfluencePublish = m2.postConfluencePublish;
 var pushHint = m2.pushHint;
 var sameAhaBase = m2.sameAhaBase;
 var sameConfluenceBase = m2.sameConfluenceBase;
 var sameJiraBase = m2.sameJiraBase;
-var sameQtestBase = m2.sameQtestBase;
 var saveBlob = m2.saveBlob;
 var scenarioPath = m2.scenarioPath;
 var serializeFolderPage = m2.serializeFolderPage;
@@ -429,7 +426,7 @@ function testDesignId(f, object) {
   const id = f.get("id");
   return f.get("object") === object && id && /^\d+$/.test(id) ? id : null;
 }
-function parseModuleUrl2(raw) {
+function parseModuleUrl(raw) {
   const url = httpUrl(raw);
   if (!url)
     return null;
@@ -440,9 +437,9 @@ function parseModuleUrl2(raw) {
   return id ? { ...p, moduleId: id } : null;
 }
 function moduleIdFromUrl(raw) {
-  return parseModuleUrl2(raw)?.moduleId ?? null;
+  return parseModuleUrl(raw)?.moduleId ?? null;
 }
-function normalizeQtestBase2(raw) {
+function normalizeQtestBase(raw) {
   const url = httpUrl(raw);
   if (!url)
     return null;
@@ -451,9 +448,9 @@ function normalizeQtestBase2(raw) {
     return p.base;
   return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
 }
-function sameQtestBase2(a, b) {
-  const x = normalizeQtestBase2(a);
-  const y = normalizeQtestBase2(b);
+function sameQtestBase(a, b) {
+  const x = normalizeQtestBase(a);
+  const y = normalizeQtestBase(b);
   return x !== null && y !== null && x.toLowerCase() === y.toLowerCase();
 }
 
@@ -474,10 +471,10 @@ var SCOPES = [
 function parentModuleProblem(parentUrl, sites) {
   if (!parentUrl.trim())
     return "Paste the url of the module to create the test cases under.";
-  const ref = parseModuleUrl2(parentUrl);
+  const ref = parseModuleUrl(parentUrl);
   if (!ref)
     return "Not a qTest module url — select the module in Test Design and copy the address.";
-  if (!sites.some((s) => sameQtestBase2(s.base, ref.base))) {
+  if (!sites.some((s) => sameQtestBase(s.base, ref.base))) {
     return `No token for ${ref.base} — add one in Settings → qTest.`;
   }
   return null;
@@ -668,7 +665,7 @@ function QtestTokens({ sites, onChange }) {
   const [details, setDetails] = useState(null);
   const [busy, setBusy] = useState(false);
   const shownBase = base ?? saved?.base ?? "";
-  const cleanBase = normalizeQtestBase2(shownBase);
+  const cleanBase = normalizeQtestBase(shownBase);
   const save = async () => {
     if (!token.trim() || !cleanBase)
       return;
@@ -1505,5 +1502,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=C002BFF27149733564756E2164756E21
+//# debugId=DAF656B5B588069964756E2164756E21
 //# sourceMappingURL=client.js.map

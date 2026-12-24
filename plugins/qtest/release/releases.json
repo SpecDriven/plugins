@@ -2,6 +2,16 @@
   "plugin": "qtest",
   "releases": [
     {
+      "version": "2.0.1",
+      "file": "qtest-2.0.1.zip",
+      "sha256": "f42205afb3a5b1aa039ec708c30a33ed240d742ed65fb0e0ec5e49d313fbc171",
+      "size": 24416,
+      "date": "2026-12-24",
+      "api": "1",
+      "minAppVersion": "0.1.344",
+      "notes": "Rebuilt for SpecDriven 0.1.345, which no longer shares names this plugin had stopped using"
+    },
+    {
       "version": "2.0.0",
       "file": "qtest-2.0.0.zip",
       "sha256": "73c6515a1b919912f60349425697666fbd9d379c63c096d47f0fe7544ed53245",

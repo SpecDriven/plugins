@@ -7,7 +7,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { sectionsAfter, settingsSections, visibleSettingsSections } from "@specdriven/app/src/plugins/client/settings";
+import { CORE_SETTINGS_ORDER, sectionsAfter, settingsSections, visibleSettingsSections } from "@specdriven/app/src/plugins/client/settings";
 import jiraClient from "../src/client";
 import { JiraMcp, deleteJiraMcp, fetchJiraMcp, postJiraMcp, putJiraMcpTool, signInJiraMcp, type JiraMcpServer } from "../src/ui/JiraMcp";
 import { JiraSettings } from "../src/ui/JiraSettings";
@@ -39,7 +39,9 @@ describe("Settings → Jira is the plugin's section", () => {
     expect(section()).toBeUndefined();
     await jiraOn(true);
     expect(section()?.title).toBe("Jira");
-    expect(sectionsAfter(settingsSections.list(), "qtest").map((s) => s.id)).toContain("jira");
+    // Drawn after one of the app's own sections, qTest's until 0.1.344.
+    const own = Object.keys(CORE_SETTINGS_ORDER) as (keyof typeof CORE_SETTINGS_ORDER)[];
+    expect(own.flatMap((after) => sectionsAfter(settingsSections.list(), after)).map((s) => s.id)).toContain("jira");
     // Confluence's section is at 800, the app's own up to 0.1.327 and its plugin's since.
     expect(section()!.order).toBeLessThan(800);
     await jiraOn(false);
