@@ -1,5 +1,5 @@
-// The pane's buttons carry the app's one button style, and the ⋯ menus are
-// anchored by their button. The app has no look for a bare <button>, nor for
+// The pane's buttons carry the app's one button style, its text fields a look
+// that matches the app's, and the ⋯ menus are anchored by their button. The app has no look for a bare <button>, nor for
 // the `secondary` and `primary-action` classes it once had. Every view runs
 // under happy-dom against a stubbed /api/tests.
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
@@ -169,4 +169,42 @@ test("every ⋯ button is visible, and its menu opens from it", async () => {
   }
   // Without this the menu is placed against the window, at its foot.
   expect(TESTS_CSS).toMatch(/\.tests-more-anchor \{\s*position: relative;/);
+});
+
+test("every text field has the plugin's field style", async () => {
+  await load([testCase], [plan], [open, finished]);
+  // The app's text editor brings its own.
+  const fields = (host: HTMLElement) =>
+    [...host.querySelectorAll('input:not([type="checkbox"]), textarea')].filter((f) => !f.closest(".md-editor"));
+  const seen: string[] = [];
+  const check = (host: HTMLElement) => {
+    for (const f of fields(host)) {
+      seen.push(f.getAttribute("aria-label") ?? "");
+      expect(f.classList.contains("tests-input")).toBe(true);
+    }
+  };
+  let host = await show({ kind: "case", id: "a" });
+  await click(buttons(host, "Add reference")[0]!);
+  check(host);
+  host = await show({ kind: "plan", id: "p" });
+  await click(buttons(host, "Add cases")[0]!);
+  check(host);
+  check(await show({ kind: "run", id: "r1" }));
+  check(await show({ kind: "run", id: "r2" }));
+  expect(seen).toEqual([
+    "Filter features and scenarios",
+    "Filter test cases",
+    "Comment for Quote totals",
+    "Comment for Quote totals",
+  ]);
+});
+
+test("a row's references sit in a box inside their cell, so its line runs on", async () => {
+  await load([testCase], [plan], []);
+  for (const view of [{ kind: "cases" }, { kind: "plan", id: "p" }] satisfies TestsRoute[]) {
+    const host = await show(view);
+    expect(host.querySelector("td > .refs-cell")).not.toBeNull();
+    // A flex <td> is not as tall as its row.
+    expect(host.querySelector("td.refs-cell")).toBeNull();
+  }
 });

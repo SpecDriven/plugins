@@ -111,7 +111,7 @@
       "name": "tests",
       "source": "./plugins/tests",
       "description": "Test cases, plans and runs on their own tab: cases that name the scenarios they check, plans that group them, and runs with a result per case — formerly built in",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "category": "productivity",
       "tags": [
         "experimental"
