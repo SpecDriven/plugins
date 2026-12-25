@@ -1737,14 +1737,16 @@ function CasesView({ store, features, repoCrumb, prompt, confirm, onNavigate }) 
                       })
                     }),
                     /* @__PURE__ */ jsx("td", {
-                      className: "refs-cell",
-                      children: c.refs.length === 0 ? /* @__PURE__ */ jsx("span", {
-                        className: "muted",
-                        children: "—"
-                      }) : c.refs.map((r) => /* @__PURE__ */ jsx(RefChip, {
-                        spec: r,
-                        features
-                      }, refKeyOf(r)))
+                      children: /* @__PURE__ */ jsx("div", {
+                        className: "refs-cell",
+                        children: c.refs.length === 0 ? /* @__PURE__ */ jsx("span", {
+                          className: "muted",
+                          children: "—"
+                        }) : c.refs.map((r) => /* @__PURE__ */ jsx(RefChip, {
+                          spec: r,
+                          features
+                        }, refKeyOf(r)))
+                      })
                     }),
                     /* @__PURE__ */ jsx("td", {
                       children: latest ? /* @__PURE__ */ jsxs(Fragment2, {
@@ -1974,6 +1976,7 @@ function RefPicker({
     children: [
       /* @__PURE__ */ jsx("input", {
         type: "search",
+        className: "tests-input",
         placeholder: "Filter features and scenarios…",
         value: filter,
         onChange: (e) => setFilter(e.target.value),
@@ -2267,11 +2270,13 @@ function PlanView({ store, plan, features, members, assignments, repoCrumb, auto
                             })
                           }),
                           /* @__PURE__ */ jsx("td", {
-                            className: "refs-cell",
-                            children: c.refs.map((r) => /* @__PURE__ */ jsx(RefChip, {
-                              spec: r,
-                              features
-                            }, refKeyOf(r)))
+                            children: /* @__PURE__ */ jsx("div", {
+                              className: "refs-cell",
+                              children: c.refs.map((r) => /* @__PURE__ */ jsx(RefChip, {
+                                spec: r,
+                                features
+                              }, refKeyOf(r)))
+                            })
                           }),
                           /* @__PURE__ */ jsx("td", {
                             children: latest ? /* @__PURE__ */ jsx(ResultBadge, {
@@ -2402,6 +2407,7 @@ function CasePicker({ cases, onAdd, onNew }) {
     children: [
       /* @__PURE__ */ jsx("input", {
         type: "search",
+        className: "tests-input",
         placeholder: "Filter test cases…",
         value: filter,
         onChange: (e) => setFilter(e.target.value),
@@ -2686,7 +2692,7 @@ function ResultRow({
         className: "wide",
         children: /* @__PURE__ */ jsx("input", {
           type: "text",
-          className: "result-comment",
+          className: "tests-input result-comment",
           placeholder: readOnly ? "" : "Notes, defect link…",
           value: comment,
           readOnly,
@@ -2974,6 +2980,8 @@ var TESTS_CSS = `
   background: var(--danger-bg);
 }
 
+/* Inside the table's cell, never the cell itself: a flex <td> is not as tall
+   as its row, and the line under it steps up. */
 .refs-cell {
   display: flex;
   flex-wrap: wrap;
@@ -3005,8 +3013,35 @@ var TESTS_CSS = `
   gap: 0.5rem;
 }
 
-.ref-picker-body input[type="search"] {
+/* A text field with the look of the app's own, which it gives only to those in
+   its dialogs and settings; a size down, for a table's row. */
+.tests-input {
+  box-sizing: border-box;
   width: 100%;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.tests-input::placeholder {
+  color: var(--text-3);
+}
+
+.tests-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+/* A finished run's comments. */
+.tests-input:read-only {
+  background: var(--surface-1);
+  border-color: var(--border);
+  color: var(--text-2);
 }
 
 .ref-picker-list {
@@ -3127,9 +3162,7 @@ var TESTS_CSS = `
 }
 
 .result-comment {
-  width: 100%;
   min-width: 10rem;
-  font-size: 0.8125rem;
 }
 
 .result-row:focus {
@@ -3281,5 +3314,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=7CDEDDD77D73342064756E2164756E21
+//# debugId=E9B5EC1601A6AAA064756E2164756E21
 //# sourceMappingURL=client.js.map

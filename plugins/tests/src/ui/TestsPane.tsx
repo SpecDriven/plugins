@@ -760,12 +760,14 @@ function CasesView({ store, features, repoCrumb, prompt, confirm, onNavigate }: 
                     <td>
                       <PriorityChip priority={c.priority} />
                     </td>
-                    <td className="refs-cell">
-                      {c.refs.length === 0 ? (
-                        <span className="muted">—</span>
-                      ) : (
-                        c.refs.map((r) => <RefChip key={refKeyOf(r)} spec={r} features={features} />)
-                      )}
+                    <td>
+                      <div className="refs-cell">
+                        {c.refs.length === 0 ? (
+                          <span className="muted">—</span>
+                        ) : (
+                          c.refs.map((r) => <RefChip key={refKeyOf(r)} spec={r} features={features} />)
+                        )}
+                      </div>
                     </td>
                     <td>
                       {latest ? (
@@ -932,6 +934,7 @@ export function RefPicker({
     <div className="ref-picker-body">
       <input
         type="search"
+        className="tests-input"
         placeholder="Filter features and scenarios…"
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
@@ -1109,10 +1112,12 @@ function PlanView({ store, plan, features, members, assignments, repoCrumb, auto
                       <td>
                         <PriorityChip priority={c.priority} />
                       </td>
-                      <td className="refs-cell">
-                        {c.refs.map((r) => (
-                          <RefChip key={refKeyOf(r)} spec={r} features={features} />
-                        ))}
+                      <td>
+                        <div className="refs-cell">
+                          {c.refs.map((r) => (
+                            <RefChip key={refKeyOf(r)} spec={r} features={features} />
+                          ))}
+                        </div>
                       </td>
                       <td>{latest ? <ResultBadge status={latest.result.status} /> : <ResultBadge status="untested" muted />}</td>
                       <td className="actions row-tools">
@@ -1185,7 +1190,7 @@ export function CasePicker({ cases, onAdd, onNew }: { cases: TestCase[]; onAdd: 
   const shown = cases.filter((c) => !q || c.title.toLowerCase().includes(q));
   return (
     <div className="ref-picker-body">
-      <input type="search" placeholder="Filter test cases…" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter test cases" />
+      <input type="search" className="tests-input" placeholder="Filter test cases…" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter test cases" />
       <ul className="ref-picker-list">
         {shown.length === 0 && (
           <li className="muted">
@@ -1388,7 +1393,7 @@ export function ResultRow({
       <td className="wide">
         <input
           type="text"
-          className="result-comment"
+          className="tests-input result-comment"
           placeholder={readOnly ? "" : "Notes, defect link…"}
           value={comment}
           readOnly={readOnly}

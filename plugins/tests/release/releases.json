@@ -2,6 +2,16 @@
   "plugin": "tests",
   "releases": [
     {
+      "version": "1.0.2",
+      "file": "tests-1.0.2.zip",
+      "sha256": "a8fa09de8a2e4e5e6997c386708cc3045412215463e25b0a5ce839234d4dbde9",
+      "size": 28101,
+      "date": "2026-12-24",
+      "api": "1",
+      "minAppVersion": "0.1.339",
+      "notes": "The run comments and the pickers' filter fields have the app's look, and the line under a table row no longer breaks at Covers."
+    },
+    {
       "version": "1.0.1",
       "file": "tests-1.0.1.zip",
       "sha256": "a636a660104afdedfa50284c78ce8c6922966e8e2d7938779a5fb91f1a1f7ec2",

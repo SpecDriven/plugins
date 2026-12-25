@@ -140,6 +140,8 @@ export const TESTS_CSS = `
   background: var(--danger-bg);
 }
 
+/* Inside the table's cell, never the cell itself: a flex <td> is not as tall
+   as its row, and the line under it steps up. */
 .refs-cell {
   display: flex;
   flex-wrap: wrap;
@@ -171,8 +173,35 @@ export const TESTS_CSS = `
   gap: 0.5rem;
 }
 
-.ref-picker-body input[type="search"] {
+/* A text field with the look of the app's own, which it gives only to those in
+   its dialogs and settings; a size down, for a table's row. */
+.tests-input {
+  box-sizing: border-box;
   width: 100%;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.tests-input::placeholder {
+  color: var(--text-3);
+}
+
+.tests-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+/* A finished run's comments. */
+.tests-input:read-only {
+  background: var(--surface-1);
+  border-color: var(--border);
+  color: var(--text-2);
 }
 
 .ref-picker-list {
@@ -293,9 +322,7 @@ export const TESTS_CSS = `
 }
 
 .result-comment {
-  width: 100%;
   min-width: 10rem;
-  font-size: 0.8125rem;
 }
 
 .result-row:focus {
