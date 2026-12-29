@@ -2,6 +2,16 @@
   "plugin": "confluence",
   "releases": [
     {
+      "version": "1.0.1",
+      "file": "confluence-1.0.1.zip",
+      "sha256": "b182abd25f8b1b8e346557e609f271ebb042be1dbc06a2cd557f35811032676f",
+      "size": 36063,
+      "date": "2026-12-29",
+      "api": "1",
+      "minAppVersion": "0.1.328",
+      "notes": "“Published scenarios only” includes the implemented scenarios: published ones a person has tested"
+    },
+    {
       "version": "1.0.0",
       "file": "confluence-1.0.0.zip",
       "sha256": "7639740636cac8ae11db1e28783eeaa63da8ac9e4a263548dc57fb823821b280",

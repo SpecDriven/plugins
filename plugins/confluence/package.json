@@ -1,6 +1,6 @@
 {
   "name": "@specdriven/plugin-confluence",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Apache-2.0",
   "description": "Features published as pages of a Confluence wiki, and wiki pages read into a new feature",
   "type": "module",

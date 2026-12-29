@@ -12,8 +12,11 @@ import {
   scenariosInScope,
 } from "../src/server/storage";
 import { TEMPLATE_PLACEHOLDERS, type TemplateView } from "../src/server/template";
-import { parseFeature } from "@specdriven/app/src/server/parser";
+import { parseFeature, type Scenario } from "@specdriven/app/src/server/parser";
 import { escapeXml } from "@specdriven/app/src/server/publishText";
+
+/** The status of a published scenario a person has tested; the oldest apps this runs in have no type or chip for it. */
+const IMPLEMENTED = "implemented" as Scenario["status"];
 
 /** The number a scenario heading leads with: an anchor and a link to it. */
 const anchored = (n: number) =>
@@ -178,6 +181,26 @@ describe("the feature", () => {
     const xhtml = renderFeatureStorage(feature, "published");
     expect(xhtml).toContain(`<h2>${anchored(2)}Declined Quote</h2>`);
     expect(xhtml).not.toContain("Basic Quote");
+  });
+
+  test("published only keeps an implemented scenario, a published one that was tested", () => {
+    const feature = parseFeature(SAMPLE);
+    feature.scenarios.push({ name: "Tested Quote", version: 1, status: IMPLEMENTED, body: "", tests: [] });
+    expect(scenariosInScope(feature, "published").map((s) => s.name)).toEqual(["Declined Quote", "Tested Quote"]);
+    const xhtml = renderFeatureStorage(feature, "published");
+    expect(xhtml).toContain(`<h2>${anchored(3)}Tested Quote</h2>`);
+    expect(xhtml).not.toContain("Basic Quote");
+    // A feature whose published scenarios are all implemented is not an empty page.
+    feature.scenarios = feature.scenarios.filter((s) => s.status === IMPLEMENTED);
+    expect(renderFeatureStorage(feature, "published")).not.toContain("No published scenarios yet.");
+  });
+
+  test("a template that shows the status names an implemented scenario so", () => {
+    const feature = parseFeature("# F\n");
+    feature.scenarios.push({ name: "Tested Quote", version: 2, status: IMPLEMENTED, body: "", tests: [] });
+    const template = "{{#scenarios}}<h3>{{name}} — {{status}}, v{{version}}</h3>{{/scenarios}}";
+    expect(renderFeatureStorage(feature, "published", { template })).toBe("<h3>Tested Quote — implemented, v2</h3>");
+    expect(TEMPLATE_PLACEHOLDERS.find((p) => p.name === "status")!.holds).toContain("implemented");
   });
 
   test("each scenario leads with its number, an anchor linking to itself, as in the app", () => {

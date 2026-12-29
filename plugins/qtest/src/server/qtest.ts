@@ -833,6 +833,16 @@ async function deleteLeftovers(p: {
 }
 
 /**
+ * Whether a scenario of this status is published: [published], or
+ * [implemented], a published scenario a person has tested against what the
+ * software does. The status is taken as text, for the apps whose own type
+ * has no "implemented" yet.
+ */
+function isPublished(status: string): boolean {
+  return status === "published" || status === "implemented";
+}
+
+/**
  * Publish a feature's scenarios as test cases: one module named after the
  * feature under the parent, one test case per scenario in scope. A scenario
  * whose link names a test case still in qTest is updated there (and moved
@@ -889,7 +899,7 @@ export async function publishFeatureTestCases(p: {
   const cases: PublishedCase[] = [];
   let failed: PublishResult["failed"];
   for (const [index, scenario] of p.feature.scenarios.entries()) {
-    if (p.scope === "published" && scenario.status !== "published") continue;
+    if (p.scope === "published" && !isPublished(scenario.status)) continue;
     const draft = scenarioToTestCase(scenario, numbers[index] ?? null, source);
     const fields: TestCaseUpdate = { ...draft, parent_id: module.id };
     try {

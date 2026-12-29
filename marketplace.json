@@ -31,7 +31,7 @@
       "name": "confluence",
       "source": "./plugins/confluence",
       "description": "Features published as pages of a Confluence wiki, or as files to copy into it, and wiki pages read into a new feature, with a token per wiki in Settings — formerly built in",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "integrations",
       "api": "1"
     },
@@ -39,7 +39,7 @@
       "name": "qtest",
       "source": "./plugins/qtest",
       "description": "qTest test cases linked from features and scenarios, and a feature's scenarios published as test cases, with the qTest token in Settings — formerly built in",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "category": "integrations",
       "api": "1"
     },

@@ -53,7 +53,7 @@ export const TEMPLATE_PLACEHOLDERS: readonly TemplatePlaceholder[] = [
   { name: "number", where: "scenario", kind: "markup", holds: "the scenario's number, S1, as an anchor a reader can link to; empty for a draft" },
   { name: "name", where: "scenario", kind: "text", holds: "the scenario's name" },
   { name: "body", where: "scenario", kind: "markup", holds: "the scenario's steps" },
-  { name: "status", where: "scenario", kind: "text", holds: "draft, proposed or published" },
+  { name: "status", where: "scenario", kind: "text", holds: "draft, proposed, published or implemented" },
   { name: "version", where: "scenario", kind: "text", holds: "the scenario's version number" },
   { name: "hasTests", where: "scenario", kind: "flag", holds: "whether the scenario links any test" },
   { name: "tests", where: "scenario", kind: "list", holds: "each test the scenario links" },

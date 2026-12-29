@@ -379,6 +379,7 @@ var parseJiraIssueUrl = m2.parseJiraIssueUrl;
 var pauseSecondsFromDraft = m2.pauseSecondsFromDraft;
 var postConfluencePublish = m2.postConfluencePublish;
 var pushHint = m2.pushHint;
+var renderMarkdown = m2.renderMarkdown;
 var sameAhaBase = m2.sameAhaBase;
 var sameConfluenceBase = m2.sameConfluenceBase;
 var sameJiraBase = m2.sameJiraBase;
@@ -465,7 +466,7 @@ var jsxs = m3.jsxs;
 
 // plugins/qtest/src/ui/QtestPublishDialog.tsx
 var SCOPES = [
-  { value: "all", label: "All scenarios", hint: "Published, proposed and draft" },
+  { value: "all", label: "All scenarios", hint: "Published, implemented, proposed and draft" },
   { value: "published", label: "Published scenarios only" }
 ];
 function parentModuleProblem(parentUrl, sites) {
@@ -1502,5 +1503,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=DAF656B5B588069964756E2164756E21
+//# debugId=69563704471C6CB664756E2164756E21
 //# sourceMappingURL=client.js.map

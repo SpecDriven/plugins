@@ -2,6 +2,16 @@
   "plugin": "qtest",
   "releases": [
     {
+      "version": "2.0.2",
+      "file": "qtest-2.0.2.zip",
+      "sha256": "ba54b47e26cd4837fde6ba46c8a4db0090af972462d202dff4ebb7b7f5784ac6",
+      "size": 24526,
+      "date": "2026-12-29",
+      "api": "1",
+      "minAppVersion": "0.1.344",
+      "notes": "“Published scenarios only” includes the implemented scenarios, so publishing again keeps their test cases in qTest"
+    },
+    {
       "version": "2.0.1",
       "file": "qtest-2.0.1.zip",
       "sha256": "f42205afb3a5b1aa039ec708c30a33ed240d742ed65fb0e0ec5e49d313fbc171",
