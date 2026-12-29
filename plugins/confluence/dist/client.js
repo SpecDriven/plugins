@@ -1,4 +1,4 @@
-// specdriven-shim:react
+// specdriven-shim:app/react
 var m = globalThis.__specdriven?.modules?.["react"];
 if (!m)
   throw new Error("SpecDriven did not publish react for plugins");
@@ -288,43 +288,89 @@ var __iconData = {
 };
 __iconData.node;
 var BookOpen = createLucideIcon(__iconData);
-// specdriven-shim:@specdriven/client
+// specdriven-shim:app/@specdriven/client
 var m2 = globalThis.__specdriven?.modules?.["@specdriven/client"];
 if (!m2)
   throw new Error("SpecDriven did not publish @specdriven/client for plugins");
 var client_default = m2.default ?? m2;
+var AiPicker = m2.AiPicker;
 var Breadcrumbs = m2.Breadcrumbs;
 var CONFLUENCE_PUBLISH_SCOPES = m2.CONFLUENCE_PUBLISH_SCOPES;
 var CORE_SETTINGS_ORDER = m2.CORE_SETTINGS_ORDER;
 var ConfluenceConflictNotice = m2.ConfluenceConflictNotice;
 var FailureLine = m2.FailureLine;
 var MAX_PAUSE_SECONDS = m2.MAX_PAUSE_SECONDS;
+var MarkdownEditor = m2.MarkdownEditor;
 var Menu = m2.Menu;
+var ModelSelect = m2.ModelSelect;
 var PageSkeleton = m2.PageSkeleton;
+var Popover = m2.Popover;
+var ProgressRing = m2.ProgressRing;
 var PromptChoices = m2.PromptChoices;
+var SPECS_FOLDER = m2.SPECS_FOLDER;
 var SaveIndicator = m2.SaveIndicator;
+var SectionAction = m2.SectionAction;
+var SidebarRow = m2.SidebarRow;
+var SidebarSection = m2.SidebarSection;
+var StatusIcon = m2.StatusIcon;
 var Tooltip = m2.Tooltip;
+var agentModelsOf = m2.agentModelsOf;
+var agentsFromState = m2.agentsFromState;
+var aiStore = m2.aiStore;
 var backdropDismiss = m2.backdropDismiss;
+var cleanLine = m2.cleanLine;
+var cleanText = m2.cleanText;
 var confluenceParentUrlProblem = m2.confluenceParentUrlProblem;
 var createPromiseQueue = m2.createPromiseQueue;
 var dispositionFileName = m2.dispositionFileName;
+var externalLinkLabel = m2.externalLinkLabel;
 var featurePath = m2.featurePath;
+var featurePluginRecord = m2.featurePluginRecord;
 var fetchConfluenceTokens = m2.fetchConfluenceTokens;
+var formatEstimate = m2.formatEstimate;
+var formatExternalLink = m2.formatExternalLink;
+var formatWhen = m2.formatWhen;
+var isExternalLink = m2.isExternalLink;
+var isTypingTarget = m2.isTypingTarget;
+var linkOfProgram = m2.linkOfProgram;
+var listKeyDown = m2.listKeyDown;
 var markText = m2.markText;
+var modelProblem = m2.modelProblem;
+var normalizeAhaBase = m2.normalizeAhaBase;
 var normalizeConfluenceBase = m2.normalizeConfluenceBase;
 var normalizeJiraBase = m2.normalizeJiraBase;
-var normalizeQtestBase = m2.normalizeQtestBase;
-var parseModuleUrl = m2.parseModuleUrl;
+var oneShotAgents = m2.oneShotAgents;
+var pageFolderClient = m2.pageFolderClient;
+var parseAhaRecordUrl = m2.parseAhaRecordUrl;
+var parseAhaRef = m2.parseAhaRef;
+var parseConfluencePageUrl = m2.parseConfluencePageUrl;
+var parseEstimate = m2.parseEstimate;
+var parseFolderPage = m2.parseFolderPage;
+var parseJiraIssueUrl = m2.parseJiraIssueUrl;
 var pauseSecondsFromDraft = m2.pauseSecondsFromDraft;
 var postConfluencePublish = m2.postConfluencePublish;
-var sameQtestBase = m2.sameQtestBase;
+var pushHint = m2.pushHint;
+var renderMarkdown = m2.renderMarkdown;
+var sameAhaBase = m2.sameAhaBase;
+var sameConfluenceBase = m2.sameConfluenceBase;
+var sameJiraBase = m2.sameJiraBase;
 var saveBlob = m2.saveBlob;
+var scenarioPath = m2.scenarioPath;
+var serializeFolderPage = m2.serializeFolderPage;
+var shareUrl = m2.shareUrl;
 var slugify = m2.slugify;
 var toast = m2.toast;
+var useAgentPick = m2.useAgentPick;
+var useAi = m2.useAi;
 var useAppDialog = m2.useAppDialog;
 var useFocusTrap = m2.useFocusTrap;
+var useModalPrompts = m2.useModalPrompts;
 var useRepoReadOnly = m2.useRepoReadOnly;
+var useRevealActive = m2.useRevealActive;
+var useSpellCheck = m2.useSpellCheck;
+var useSyncProblem = m2.useSyncProblem;
 var whenText = m2.whenText;
+var withLinkOfProgram = m2.withLinkOfProgram;
 
 // plugins/confluence/src/server/pageFile.ts
 var PUBLISH_WARNING_HEADER = "x-specdriven-warning";
@@ -341,7 +387,7 @@ var TEMPLATE_MACRO = new RegExp([
   `</?(?:ac|ri):${ATTRS}>`
 ].join("|"), "g");
 
-// specdriven-shim:react/jsx-runtime
+// specdriven-shim:app/react/jsx-runtime
 var m3 = globalThis.__specdriven?.modules?.["react/jsx-runtime"];
 if (!m3)
   throw new Error("SpecDriven did not publish react/jsx-runtime for plugins");
@@ -1260,7 +1306,7 @@ var TEMPLATE_PLACEHOLDERS = [
   { name: "number", where: "scenario", kind: "markup", holds: "the scenario's number, S1, as an anchor a reader can link to; empty for a draft" },
   { name: "name", where: "scenario", kind: "text", holds: "the scenario's name" },
   { name: "body", where: "scenario", kind: "markup", holds: "the scenario's steps" },
-  { name: "status", where: "scenario", kind: "text", holds: "draft, proposed or published" },
+  { name: "status", where: "scenario", kind: "text", holds: "draft, proposed, published or implemented" },
   { name: "version", where: "scenario", kind: "text", holds: "the scenario's version number" },
   { name: "hasTests", where: "scenario", kind: "flag", holds: "whether the scenario links any test" },
   { name: "tests", where: "scenario", kind: "list", holds: "each test the scenario links" },
@@ -1924,5 +1970,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=395BCA220CFFDD5C64756E2164756E21
+//# debugId=41098C13F194A3E164756E2164756E21
 //# sourceMappingURL=client.js.map

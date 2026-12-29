@@ -11,7 +11,9 @@ var BODY_EXCERPT_CHARS = m.BODY_EXCERPT_CHARS;
 var CASE_PRIORITIES = m.CASE_PRIORITIES;
 var CONFLUENCE_PROGRAM = m.CONFLUENCE_PROGRAM;
 var EFFORT_LEVELS = m.EFFORT_LEVELS;
+var GitHubError = m.GitHubError;
 var HOSTED_REFUSAL = m.HOSTED_REFUSAL;
+var IMAGES_ROUTE = m.IMAGES_ROUTE;
 var MAX_ESTIMATE_MINUTES = m.MAX_ESTIMATE_MINUTES;
 var MAX_FEATURE_TICKETS = m.MAX_FEATURE_TICKETS;
 var MAX_PAUSE_SECONDS = m.MAX_PAUSE_SECONDS;
@@ -41,6 +43,7 @@ var fileExists = m.fileExists;
 var formatExternalLink = m.formatExternalLink;
 var getCurrentUser = m.getCurrentUser;
 var getLogger = m.getLogger;
+var githubApi = m.githubApi;
 var hasFileDoc = m.hasFileDoc;
 var htmlToMarkdown = m.htmlToMarkdown;
 var imageMime = m.imageMime;
@@ -81,7 +84,9 @@ var pluginGate = m.pluginGate;
 var readFeatureView = m.readFeatureView;
 var readFolderPage = m.readFolderPage;
 var readImage = m.readImage;
+var readIssuesRepo = m.readIssuesRepo;
 var readTextFile = m.readTextFile;
+var referencedImageNames = m.referencedImageNames;
 var removeAndPush = m.removeAndPush;
 var removeFileDoc = m.removeFileDoc;
 var renderTestInEditor = m.renderTestInEditor;
@@ -685,6 +690,9 @@ async function deleteLeftovers(p) {
   }
   return deleted;
 }
+function isPublished(status) {
+  return status === "published" || status === "implemented";
+}
 async function publishFeatureTestCases(p) {
   let parent;
   try {
@@ -712,7 +720,7 @@ async function publishFeatureTestCases(p) {
   const cases = [];
   let failed;
   for (const [index, scenario] of p.feature.scenarios.entries()) {
-    if (p.scope === "published" && scenario.status !== "published")
+    if (p.scope === "published" && !isPublished(scenario.status))
       continue;
     const draft = scenarioToTestCase(scenario, numbers[index] ?? null, source);
     const fields = { ...draft, parent_id: module.id };
@@ -905,5 +913,5 @@ export {
   host_default2 as default
 };
 
-//# debugId=D25091E48B39FB0164756E2164756E21
+//# debugId=FE54237AD252867564756E2164756E21
 //# sourceMappingURL=host.js.map

@@ -44,7 +44,7 @@ export interface QtestPublishResult {
 }
 
 const SCOPES = [
-  { value: "all", label: "All scenarios", hint: "Published, proposed and draft" },
+  { value: "all", label: "All scenarios", hint: "Published, implemented, proposed and draft" },
   { value: "published", label: "Published scenarios only" },
 ];
 

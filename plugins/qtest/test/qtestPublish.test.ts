@@ -19,6 +19,7 @@ import { createQtestFileBackend, qtestToken, setQtestTokenBackend } from "../src
 import { queryLogs } from "@specdriven/app/src/server/logs";
 import { featurePluginRecord, linkOfProgram, type Feature } from "@specdriven/client";
 import { recordedParentUrl } from "../src/ui/QtestDialogs";
+import { publishFeatureTestCases } from "../src/server/qtest";
 import { mountQtest } from "./app";
 import { PARENT_URL_KEY } from "../src/host";
 
@@ -677,6 +678,29 @@ describe("creating a feature's test cases", () => {
     const view = (await readFeatureView(data, FILE))!.parsed;
     expect(qtestLink(view.scenarios[0]!)).toBeUndefined();
     expect(qtestLink(view.scenarios[1]!)).toMatchObject({ ticket: "TC-1001" });
+  });
+
+  test("published only writes an implemented scenario, and keeps the test case it had while published", async () => {
+    await saveToken();
+    await publish(moduleUrl(1));
+    // Set on the feature as read: the oldest apps this runs in have no chip for the status.
+    const feature = (await readFeatureView(data, FILE))!.parsed;
+    feature.scenarios[1]!.status = "implemented" as Feature["scenarios"][number]["status"];
+    const again = await publishFeatureTestCases({
+      base: site,
+      token: GOOD,
+      projectId: PROJECT,
+      parentModuleId: "1",
+      existingModuleId: "1000",
+      feature,
+      file: FILE,
+      title: "Quote Policy",
+      scope: "published",
+    });
+    expect(again.cases).toMatchObject([{ scenarioName: "Declined Quote", id: "1002", created: false }]);
+    // Only the proposed scenario's test case goes; the implemented one's stays, with its history in qTest.
+    expect(again.deleted.map((c) => c.id)).toEqual(["1001"]);
+    expect(cases.get(1002)).toMatchObject({ name: "S2: Declined Quote", version: 2 });
   });
 
   test("a feature on a Confluence page links each test case to its scenario there, not to the file", async () => {

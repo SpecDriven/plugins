@@ -250,9 +250,19 @@ function renderBlocks(lines: string[], shift: number): string {
   return out.join("");
 }
 
+/**
+ * Whether a scenario of this status is published: [published], or
+ * [implemented], a published scenario a person has tested against what the
+ * software does. The status is taken as text, for the apps whose own type
+ * has no "implemented" yet.
+ */
+function isPublished(status: string): boolean {
+  return status === "published" || status === "implemented";
+}
+
 /** The scenarios a page in this scope holds, in the feature's order. */
 export function scenariosInScope(feature: Feature, scope: PublishScope): Scenario[] {
-  return scope === "published" ? feature.scenarios.filter((s) => s.status === "published") : feature.scenarios;
+  return scope === "published" ? feature.scenarios.filter((s) => isPublished(s.status)) : feature.scenarios;
 }
 
 /**
