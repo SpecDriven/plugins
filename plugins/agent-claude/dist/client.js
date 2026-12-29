@@ -33,18 +33,22 @@ var cleanText = m.cleanText;
 var confluenceParentUrlProblem = m.confluenceParentUrlProblem;
 var createPromiseQueue = m.createPromiseQueue;
 var dispositionFileName = m.dispositionFileName;
+var externalLinkLabel = m.externalLinkLabel;
 var featurePath = m.featurePath;
+var featurePluginRecord = m.featurePluginRecord;
 var fetchConfluenceTokens = m.fetchConfluenceTokens;
 var formatEstimate = m.formatEstimate;
+var formatExternalLink = m.formatExternalLink;
 var formatWhen = m.formatWhen;
+var isExternalLink = m.isExternalLink;
 var isTypingTarget = m.isTypingTarget;
+var linkOfProgram = m.linkOfProgram;
 var listKeyDown = m.listKeyDown;
 var markText = m.markText;
 var modelProblem = m.modelProblem;
 var normalizeAhaBase = m.normalizeAhaBase;
 var normalizeConfluenceBase = m.normalizeConfluenceBase;
 var normalizeJiraBase = m.normalizeJiraBase;
-var normalizeQtestBase = m.normalizeQtestBase;
 var oneShotAgents = m.oneShotAgents;
 var pageFolderClient = m.pageFolderClient;
 var parseAhaRecordUrl = m.parseAhaRecordUrl;
@@ -53,14 +57,13 @@ var parseConfluencePageUrl = m.parseConfluencePageUrl;
 var parseEstimate = m.parseEstimate;
 var parseFolderPage = m.parseFolderPage;
 var parseJiraIssueUrl = m.parseJiraIssueUrl;
-var parseModuleUrl = m.parseModuleUrl;
 var pauseSecondsFromDraft = m.pauseSecondsFromDraft;
 var postConfluencePublish = m.postConfluencePublish;
 var pushHint = m.pushHint;
+var renderMarkdown = m.renderMarkdown;
 var sameAhaBase = m.sameAhaBase;
 var sameConfluenceBase = m.sameConfluenceBase;
 var sameJiraBase = m.sameJiraBase;
-var sameQtestBase = m.sameQtestBase;
 var saveBlob = m.saveBlob;
 var scenarioPath = m.scenarioPath;
 var serializeFolderPage = m.serializeFolderPage;
@@ -77,6 +80,7 @@ var useRevealActive = m.useRevealActive;
 var useSpellCheck = m.useSpellCheck;
 var useSyncProblem = m.useSyncProblem;
 var whenText = m.whenText;
+var withLinkOfProgram = m.withLinkOfProgram;
 
 // specdriven-shim:app/react
 var m2 = globalThis.__specdriven?.modules?.["react"];
@@ -570,5 +574,5 @@ export {
   client_default2 as default
 };
 
-//# debugId=06077580A2641B9964756E2164756E21
+//# debugId=973C02928A84FBBE64756E2164756E21
 //# sourceMappingURL=client.js.map
